@@ -1,7 +1,10 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, Text, TextInput, View } from 'react-native';
 import {
+  type Availability,
+  type AvailabilityPolicy,
+  availabilityRequest,
   money,
   type Professional,
   publicRequest,
@@ -14,21 +17,31 @@ import { Button, Message, Screen, useTask } from '../../src/ui';
 export default function ServiceDetails() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [selection, setSelection] = useState<Selection | null>(null);
+  const [date, setDate] = useState('');
+  const [availability, setAvailability] = useState<Availability | null>(null);
+  const [selectedStartAt, setSelectedStartAt] = useState('');
   const generation = useRef(0);
   const task = useTask();
   const query = useCatalogQuery(`service-${id}`, async (signal) => {
-    const [service, professionals] = await Promise.all([
+    const [service, professionals, policy] = await Promise.all([
       publicRequest<Service>(`services/${id}`, signal),
       publicRequest<Professional[]>(`services/${id}/professionals`, signal),
+      availabilityRequest<AvailabilityPolicy>('policy', signal),
     ]);
 
-    return { service, professionals };
+    return { service, professionals, policy };
   });
+
+  useEffect(() => {
+    if (query.data?.policy.today && !date) setDate(query.data.policy.today);
+  }, [date, query.data?.policy.today]);
 
   useEffect(() => {
     if (query.isFetching) {
       generation.current++;
       setSelection(null);
+      setAvailability(null);
+      setSelectedStartAt('');
       task.setMessage('');
     }
 
@@ -38,8 +51,10 @@ export default function ServiceDetails() {
   }, [query.isFetching, task.setMessage]);
 
   async function select(professionalId: string) {
-    const version = generation.current;
+    const version = ++generation.current;
     setSelection(null);
+    setAvailability(null);
+    setSelectedStartAt('');
 
     await task.run(async () => {
       const current = await publicRequest<Selection>(
@@ -47,6 +62,25 @@ export default function ServiceDetails() {
       );
 
       if (version === generation.current) setSelection(current);
+    });
+  }
+
+  async function loadAvailability() {
+    if (!selection || !date) return;
+
+    const version = ++generation.current;
+    setAvailability(null);
+    setSelectedStartAt('');
+
+    await task.run(async () => {
+      const params = new URLSearchParams({
+        serviceId: selection.service.id,
+        professionalId: selection.professional.id,
+        date,
+      });
+      const result = await availabilityRequest<Availability>(`slots?${params}`);
+
+      if (version === generation.current) setAvailability(result);
     });
   }
 
@@ -86,9 +120,49 @@ export default function ServiceDetails() {
           ))}
           {task.busy && <Message text="Validando seleção…" />}
           {selection && (
-            <Message
-              text={`${selection.professional.name} selecionado para ${selection.service.name}: ${money(selection.service.priceCents)}, ${selection.service.durationMinutes} minutos. Nenhum horário foi reservado; agendamento será disponibilizado em outra etapa.`}
-            />
+            <View style={{ gap: 12 }}>
+              <Message
+                text={`${selection.professional.name} selecionado para ${selection.service.name}: ${money(selection.service.priceCents)}, ${selection.service.durationMinutes} minutos.`}
+              />
+              <Text accessibilityRole="header">Escolha a data</Text>
+              <Text>
+                Datas no fuso {query.data.policy.timezone}, de {query.data.policy.today} até{' '}
+                {query.data.policy.maximumDate}.
+              </Text>
+              <TextInput
+                accessibilityLabel="Data do atendimento no formato ano mês dia"
+                value={date}
+                placeholder="AAAA-MM-DD"
+                autoCapitalize="none"
+                onChangeText={(value) => {
+                  generation.current++;
+                  setDate(value);
+                  setAvailability(null);
+                  setSelectedStartAt('');
+                  task.setMessage('');
+                }}
+                style={{ borderWidth: 1, borderRadius: 6, padding: 12 }}
+              />
+              <Button
+                title={task.busy ? 'Consultando…' : 'Consultar horários'}
+                disabled={task.busy || !date}
+                onPress={() => void loadAvailability()}
+              />
+              {availability && !availability.slots.length && (
+                <Message text="Não há horários disponíveis nessa data. Escolha outra data ou atualize." />
+              )}
+              {availability?.slots.map((slot) => (
+                <Button
+                  key={slot.startAt}
+                  title={`${slot.localTime}${selectedStartAt === slot.startAt ? ' — selecionado' : ''}`}
+                  disabled={task.busy}
+                  onPress={() => setSelectedStartAt(slot.startAt)}
+                />
+              ))}
+              {selectedStartAt && (
+                <Message text="Horário selecionado. Esta consulta não garante a reserva; a confirmação futura revalidará a disponibilidade no servidor." />
+              )}
+            </View>
           )}
         </>
       )}
