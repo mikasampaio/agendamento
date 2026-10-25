@@ -1,6 +1,6 @@
 # Barbearia — portfólio mobile e front-end
 
-Barbearia fictícia de uma unidade: app React Native/Expo, painel Next.js e API NestJS com PostgreSQL/Prisma. Fundação, autenticação, catálogo, profissionais, expediente, bloqueios e consulta de disponibilidade estão implementados. Confirmação/gestão de reservas, pagamentos e outros fluxos de atendimento ficam para etapas posteriores.
+Barbearia fictícia de uma unidade: app React Native/Expo, painel Next.js e API NestJS com PostgreSQL/Prisma. Fundação, autenticação, catálogo, profissionais, disponibilidade e criação/consulta de agendamentos estão implementados. Cancelamento, reagendamento, gestão do atendimento e pagamentos ficam para etapas posteriores.
 
 ## Requisitos
 
@@ -187,4 +187,16 @@ O painel configura cada profissional com zero ou mais intervalos por dia e bloqu
 
 O app consulta `GET /availability/policy` para obter o fuso, a data local e a janela, e `GET /availability/slots` com serviço, profissional e data. A API retorna início/fim em UTC e `localTime` já calculado em `America/Sao_Paulo`. Slots começam a cada 15 minutos, respeitam a duração integral, almoço, fechamento, bloqueios e reservas não canceladas. Início/fim são intervalos semiabertos, portanto um atendimento pode começar exatamente no fim de outro.
 
-A antecedência mínima é inclusiva em 1 hora; o início do slot deve estar no máximo 30 dias de 24 horas após o relógio do servidor. A consulta é uma fotografia e **não garante reserva**. A tabela mínima `Reservation` existe para cálculo e testes, mas nenhum endpoint de confirmação foi aberto nesta etapa.
+A antecedência mínima é inclusiva em 1 hora; o início do slot deve estar no máximo 30 dias de 24 horas após o relógio do servidor. A consulta é uma fotografia e **não garante reserva**. A confirmação sempre revalida disponibilidade na transação.
+
+## Criar e consultar agendamentos
+
+No app, escolha serviço, profissional, data e horário; revise nome, duração e preço antes de confirmar. A API calcula término e usa os valores atuais do serviço. Se preço, nome ou duração mudarem após a revisão, retorna conflito para o cliente revisar novamente. A reserva nasce como `CONFIRMED` e preserva a fotografia do serviço.
+
+Um duplo toque ou repetição após timeout usa a mesma `Idempotency-Key`. Enquanto o resultado for incerto por falha de rede, o app guarda a tentativa no SecureStore e oferece **Recuperar tentativa sem duplicar** na revisão e em **Meus agendamentos**. Uma chave repetida com o mesmo corpo retorna a mesma reserva; com corpo diferente, retorna 409. Erros determinísticos liberam a tentativa para uma nova escolha.
+
+O app lista próximos, histórico e detalhes somente da conta autenticada. O painel mostra a agenda diária, permite filtrar por profissional e atualiza manualmente, ao ganhar foco e a cada 30 segundos enquanto visível. O polling foi escolhido no lugar de WebSocket porque uma unidade e um painel não justificam infraestrutura de tempo real nesta etapa.
+
+No PostgreSQL, constraints de exclusão com `btree_gist` impedem sobreposição de intervalos por profissional e por cliente, inclusive sob concorrência. Atendimento consecutivo é permitido porque o fim é exclusivo. Reserva, evento de criação e resultado idempotente são gravados na mesma transação. A migração `202610250004_appointments` habilita a extensão, portanto a hospedagem futura precisa oferecer `btree_gist`.
+
+O teste `apps/api/test/appointments.test.mjs`, incluído em `pnpm test:integration`, usa PostgreSQL real e cobre duas confirmações simultâneas, sobreposição parcial, idempotência, propriedade, manipulação do corpo, snapshots e agenda do gestor. Mocks não substituem essa verificação.

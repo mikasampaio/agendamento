@@ -2,11 +2,11 @@
 
 ## Contexto
 
-Fonte: [escopo no Notion](https://app.notion.com/p/4035713e6e4980d18bd7ca6542523e96). Arquitetura aprovada pelo autor em 24/10/2026, com início sem custo. Fundação, autenticação/autorização, catálogo, configuração de profissionais e disponibilidade foram implementados. Confirmação e gestão de reservas continuam fora desta entrega.
+Fonte: [escopo no Notion](https://app.notion.com/p/4035713e6e4980d18bd7ca6542523e96). Arquitetura aprovada pelo autor em 24/10/2026, com início sem custo. Fundação, autenticação/autorização, catálogo, configuração de profissionais, disponibilidade, criação e consulta de agendamentos foram implementados. Cancelamento, reagendamento e gestão operacional do atendimento continuam fora desta entrega.
 
 O objetivo é demonstrar competências mobile/front-end em nível Pleno com um fluxo confiável e decisões defensáveis. Trata-se de barbearia fictícia, sem operação comercial ou métricas de uso reais.
 
-## Decisões aprovadas de produto — implementação futura
+## Decisões aprovadas de produto
 
 - Uma unidade, cliente no app e gestor no painel; profissionais sem conta própria.
 - Um serviço e um profissional por reserva; confirmação automática; pagamento presencial, sem controle financeiro.
@@ -17,7 +17,7 @@ O objetivo é demonstrar competências mobile/front-end em nível Pleno com um f
 - Android primeiro; iOS e push ficam para evolução. Nenhum serviço pago nesta etapa.
 - Conclusão/falta não deve disponibilizar o restante do intervalo previsto.
 
-O restante dos fluxos, permissões, histórico e critérios de qualidade segue o escopo lido. Limites inclusivos de prazos, referência exata dos 30 dias, alinhamento dos slots e resolução de desativações pelo gestor precisam de exemplos de aceite antes da implementação do domínio.
+O restante dos fluxos, permissões, histórico e critérios de qualidade segue o escopo lido. Cancelamento, reagendamento, atendimento imediato e resolução de desativações pelo gestor ainda precisam de aceite específico antes da implementação.
 
 ## Organização
 
@@ -53,7 +53,7 @@ Compose contém PostgreSQL e Mailpit, com portas vinculadas ao loopback. Exemplo
 ## Estratégia de confiabilidade
 
 1. Usar intervalos com início incluso e fim exclusivo e restrições de exclusão por profissional e cliente cadastrado. Isso permite atendimentos consecutivos e impede sobreposição. Custo: SQL explícito nas migrações e suporte a `btree_gist` na hospedagem futura; Prisma sozinho não resolve a regra. [Referência PostgreSQL](https://www.postgresql.org/docs/17/rangetypes.html#RANGETYPES-CONSTRAINT).
-2. Mudanças de expediente/bloqueios já obtêm lock do profissional e validam reservas futuras na mesma transação. A futura confirmação deve obter o mesmo lock antes de validar/inserir, fechando a corrida entre confirmar e cadastrar folga. Custo: breve serialização por profissional.
+2. Mudanças de expediente/bloqueios e confirmações obtêm o mesmo lock do profissional antes de validar/inserir, fechando a corrida entre confirmar e cadastrar folga. A confirmação também bloqueia o cliente para serializar reservas simultâneas da mesma conta. Custo: breve serialização por profissional e cliente.
 3. Persistir idempotência por autor, operação, chave e conteúdo. Reserva, histórico e resultado da tentativa gravados juntos. Após timeout, consultar/repetir a mesma tentativa; chave reutilizada com conteúdo diferente é rejeitada.
 4. Reagendamento em transação única: se destino falhar, preservar original. Transições de status e mudanças de catálogo também exigem validação transacional.
 5. Autenticação implementada conforme escopo: renovação no armazenamento seguro mobile, cookie HttpOnly no painel e sessões revogáveis no servidor. Custo: expiração, renovação, logout e proteção CSRF nas operações web. Implementadas nesta etapa; detalhes e limites em [fluxo de sessão](session.md).
@@ -63,7 +63,7 @@ Compose contém PostgreSQL e Mailpit, com portas vinculadas ao loopback. Exemplo
 
 CI instala com lockfile congelado, prepara ambientes fictícios, sobe banco, valida/aplica migrações, roda lint/tipos/testes e compila os três projetos. Testes sem banco e integração têm comandos distintos; banco ausente causa falha explícita na integração.
 
-Na evolução: testes unitários de políticas/cálculo; integração PostgreSQL real para concorrência, autorização, idempotência e rollback; poucos fluxos ponta a ponta app/painel. Mocks ou SQLite não comprovam garantias PostgreSQL.
+Testes unitários cobrem políticas/cálculo; integração PostgreSQL real cobre concorrência, autorização, idempotência e persistência atômica. Poucos fluxos ponta a ponta app/painel permanecem na evolução. Mocks ou SQLite não comprovam as garantias PostgreSQL.
 
 Build mobile atual exporta JavaScript/assets Android; não gera APK/AAB. Não há publicação automática ou serviço pago contratado. Hospedagem gratuita, provedor de e-mail para recuperação e distribuição instalável permanecem para escolha posterior, verificando limites na ocasião.
 
@@ -71,8 +71,8 @@ Build mobile atual exporta JavaScript/assets Android; não gera APK/AAB. Não h�
 
 1. Contrato/modelo/autenticação e seed fictício reproduzível.
 2. Catálogo, profissionais e disponibilidade.
-3. Reserva completa com concorrência e idempotência.
-4. Gestão de atendimento e histórico.
+3. Criação e consulta de reservas com concorrência e idempotência.
+4. Cancelamento, reagendamento e gestão de atendimento.
 5. Acessibilidade, publicação, build de demonstração e evidências para entrevista.
 
 Registrar decisões futuras com problema, escolha, alternativa relevante, custo e teste comprobatório. Evitar ferramentas e funcionalidades adicionadas apenas para aumentar a complexidade.
@@ -87,7 +87,7 @@ Implementados cadastro restrito a cliente, sessões opacas revogáveis (15 minut
 
 O painel verifica permissão no servidor e na API, sem perfil privado no HTML inicial; o app persiste somente refresh no SecureStore e descarta respostas de sessões antigas. Mailpit é ferramenta local de teste de SMTP, sem entrega externa. Não há integração de produção de e-mail validada.
 
-Os detalhes, decisões de CSRF/cookies, limites, logout offline e testes estão em [session.md](session.md). Permanecem pendentes a validação em aparelho Android e a implantação pública com HTTPS, SMTP externo e topologia de cookies adequada. Nenhuma funcionalidade de agenda foi adicionada.
+Os detalhes, decisões de CSRF/cookies, limites, logout offline e testes estão em [session.md](session.md). Permanecem pendentes a validação em aparelho Android e a implantação pública com HTTPS, SMTP externo e topologia de cookies adequada.
 
 ## Ferramentas de qualidade — Biome
 
@@ -111,6 +111,8 @@ A configuração HTTP dos cookies foi extraída do controller para `SessionCooki
 
 A UI `/docs` é somente consulta e fica desabilitada em produção junto ao JSON HTTP. A restrição de Origin do painel não é ampliada para facilitar testes na UI. O custo é uma dependência de documentação e seus metadados; o benefício é um contrato ligado às rotas reais. O script opcional de telemetria transitivo `@scarf/scarf` permanece desabilitado.
 
+Cada endpoint usa um decorator documental próprio composto com `applyDecorators`, conforme o mecanismo oficial do Nest. Tags e respostas comuns de um controller também ficam em um decorator composto de classe. Controllers mantêm rotas, guards, pipes e comportamento HTTP, mas não importam `@nestjs/swagger` nem repetem pilhas de documentação. Schemas Zod, modelos de resposta e composição permanecem em `http/*.openapi.ts` de cada domínio. O custo é nomear um helper por operação; o benefício é tornar o contrato explícito sem esconder autorização ou efeitos de runtime dentro de um decorator de Swagger.
+
 ## Rate limiting com o módulo do Nest
 
 `@nestjs/throttler` substitui o serviço manual de contagem nos controllers. Guard, decorators e políticas nomeadas (`ip`/`email`) fazem a aplicação HTTP dos limites. Escopos explícitos mantêm o orçamento compartilhado entre login mobile/web e entre as duas rotas de renovação; a chave não depende do nome do handler.
@@ -131,13 +133,13 @@ Referências: [autenticação no Nest](https://docs.nestjs.com/security/authenti
 
 ## Catálogo e configuração de profissionais
 
-Etapa autorizada pelo autor: catálogo, profissionais e unidade nos três projetos. Agenda, expediente e reserva continuam fora desta entrega. `CatalogModule` contém consultas públicas e gestão com DTOs Zod; o módulo importa a autorização existente, sem replicar login ou criar outro banco. `AuthModule` exporta `ManagerGuard` e `SessionsService` para esse consumidor concreto. O guard exige Origin nas escritas autenticadas por cookie, além da permissão atual de gestor consultada no servidor.
+`CatalogModule` contém consultas públicas e gestão de catálogo, profissionais e unidade com DTOs Zod; o módulo importa a autorização existente, sem replicar login ou criar outro banco. `AuthModule` exporta `ManagerGuard` e `SessionsService` para consumidores concretos. O guard exige Origin nas escritas autenticadas por cookie, além da permissão atual de gestor consultada no servidor.
 
 A unidade usa chave fixa 1 e restrição CHECK no PostgreSQL; a API não cria outras unidades. Contato é telefone nesta entrega e o fuso é validado via Intl. Serviços têm valor em centavos e duração inteira em minutos. As constraints do banco também impedem preço negativo e duração fora de 1–1440 minutos; comprimentos e esse teto são limites técnicos, não novas regras de negócio.
 
 `Service` e `Professional` usam `active`; `ProfessionalService` tem chave composta e `enabled`. Desativação não remove registros nem vínculos. Retirar uma habilitação desabilita a linha; adicioná-la novamente reativa a mesma linha. FKs usam RESTRICT e não há endpoints DELETE. Edições simultâneas das habilitações obtêm lock do profissional antes de substituir o conjunto, na mesma transação. O custo é serializar brevemente edições daquele profissional; evita uma união acidental das escolhas de duas requisições. Não há log de auditoria/versionamento nesta etapa; reservas futuras persistirão a fotografia dos valores, conforme a decisão aprovada.
 
-Consultas públicas usam projeções explícitas, omitem estado interno e só oferecem registros ativos. A validação de seleção exige serviço ativo, profissional ativo e habilitação vigente no filtro da API, sem confiar nos dados mantidos pela tela. Essa resposta representa a seleção naquele momento, sem guardar uma reserva ou garantir disponibilidade futura. Ao implementar reservas, a condição precisará ser revalidada na transação de confirmação.
+Consultas públicas usam projeções explícitas, omitem estado interno e só oferecem registros ativos. A validação de seleção exige serviço ativo, profissional ativo e habilitação vigente no filtro da API, sem confiar nos dados mantidos pela tela. Essa resposta representa a seleção naquele momento, sem guardar uma reserva ou garantir disponibilidade futura; a confirmação revalida a condição dentro da transação.
 
 O app usa TanStack Query já instalado, sem persistir catálogo em disco. Faz novas consultas ao focar, retomar ou atualizar manualmente e descarta a seleção durante atualização; cada toque em profissional consulta a combinação atual no servidor. O painel usa a API com cookies e renovação existente. Dados de gestão ficam em memória e seu componente é desmontado ao ocultar/encerrar ou perder a validação da sessão; a verificação periódica em primeiro plano não desmonta formulários válidos. Sem polling do catálogo: atualizar é explícito e o formulário informa sucesso/erro.
 
@@ -151,6 +153,18 @@ Expediente é uma coleção de intervalos em minutos desde meia-noite por dia da
 
 Slots são gerados a cada 15 minutos, sempre contidos em um único intervalo de trabalho. Conflito usa intervalos semiabertos: `início < fimExistente && fim > inícioExistente`. Assim, fim igual ao próximo início é permitido. Reservas `CANCELLED` não ocupam; confirmado, concluído e falta continuam ocupando a duração prevista. A política inicial aceita início exatamente uma hora após o relógio do servidor e até exatamente 30 períodos de 24 horas. Esse limite por instante foi escolhido para ser objetivo; se o produto preferir “fim do 30º dia civil”, o contrato e testes deverão mudar juntos.
 
-A escrita de configuração substitui expediente e bloqueios atomicamente. Primeiro bloqueia a linha do profissional, busca reservas futuras não canceladas e verifica se cada uma continua inteiramente no expediente e fora dos bloqueios propostos. Em conflito, retorna 409 com IDs e instantes e não persiste alteração. A tabela `Reservation` contém somente os campos necessários ao cálculo e à fotografia futura; não existem endpoints de criação nesta etapa.
+A escrita de configuração substitui expediente e bloqueios atomicamente. Primeiro bloqueia a linha do profissional, busca reservas futuras não canceladas e verifica se cada uma continua inteiramente no expediente e fora dos bloqueios propostos. Em conflito, retorna 409 com IDs e instantes e não persiste alteração.
 
-Consultar disponibilidade não cria hold nem garantia. A confirmação futura deve, sob o mesmo lock do profissional, revalidar catálogo, configuração, bloqueios e conflitos antes de inserir. A restrição de exclusão PostgreSQL e idempotência continuam pendentes para a etapa de confirmação; não foram simuladas por uma consulta prévia.
+Consultar disponibilidade não cria hold nem garantia. A confirmação usa o mesmo lock do profissional, revalida catálogo, configuração, bloqueios e conflitos e calcula término com a duração vigente. Nome, preço e duração são copiados para a reserva; campos enviados pelo app servem apenas para detectar mudança desde a revisão e nunca definem o valor autoritativo.
+
+## Criação e consulta de agendamentos
+
+`AppointmentsModule` expõe criação, recuperação de tentativa, próximos, histórico e detalhe do proprietário para o app; no painel, expõe agenda diária filtrável e detalhe protegido por `ManagerGuard`. O painel atualiza em foco, por ação explícita e a cada 30 segundos enquanto visível. Isso mantém a solução simples sem WebSocket; o custo é atraso máximo de polling e consultas periódicas pequenas.
+
+A confirmação bloqueia primeiro o cliente e depois o profissional, sempre nessa ordem. Dentro da transação, valida a chave idempotente, reusa `AvailabilityService`, verifica conflito do cliente, cria a reserva `CONFIRMED`, o evento `CREATED` e o registro idempotente. A ordem fixa evita deadlocks entre confirmações e serializa duplo toque; o lock compartilhado do profissional mantém consistência com mudanças de expediente. A consulta prévia melhora a mensagem, mas as constraints de exclusão com `btree_gist` são a garantia final contra corrida por profissional e cliente. O custo é depender de uma extensão nativa do PostgreSQL e manter SQL de migração que o Prisma não expressa.
+
+Idempotência é escopada por usuário, operação e chave. Um hash do corpo normalizado detecta reutilização para solicitação diferente. Se a resposta se perder, o app guarda chave e corpo da tentativa no SecureStore, consulta o resultado e, quando ele ainda não existe, repete exatamente a mesma operação. Sucesso e erros determinísticos limpam a tentativa; falha de rede a preserva. Isso evita duplicação sem guardar perfil ou token de acesso junto da tentativa.
+
+Consultas do cliente sempre filtram por `clientId`; uma reserva alheia é indistinguível de uma inexistente. Próximos são confirmações com início futuro; histórico reúne início passado ou status não confirmado. Instantes persistem em UTC e as respostas incluem data/hora civil calculadas no fuso do estabelecimento, evitando interpretação pelo fuso do dispositivo.
+
+O teste HTTP `appointments.test.mjs` usa a API compilada e PostgreSQL real. Ele dispara confirmações simultâneas, comprova as constraints, testa sobreposição parcial, conflito do mesmo cliente em profissionais diferentes, repetição/recuperação idempotente, rejeição de chave alterada, snapshots, evento e autorização por proprietário. Não há mock para garantias transacionais.
