@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "Barbearia",
+    "slug": "barbearia-portfolio",
+    "version": "0.1.0",
+    "scheme": "barbearia",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "plugins": ["expo-router", "expo-secure-store"],
+    "android": {
+      "package": "com.portfolio.barbearia"
+    }
+  }
+}

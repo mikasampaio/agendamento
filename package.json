@@ -1,0 +1,37 @@
+{
+  "name": "agendamento",
+  "private": true,
+  "packageManager": "pnpm@11.8.0",
+  "engines": {
+    "node": ">=24.17.0 <25",
+    "pnpm": ">=11.8.0 <12"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "dev:api": "pnpm --filter @agendamento/api dev",
+    "dev:web": "pnpm --filter @agendamento/web dev",
+    "dev:mobile": "pnpm --filter @agendamento/mobile dev",
+    "build": "pnpm -r build",
+    "lint": "biome check . --error-on-warnings",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter @agendamento/api test && pnpm --filter @agendamento/mobile test",
+    "test:integration": "pnpm --filter @agendamento/api test:integration",
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "db:up": "docker compose --env-file infra/.env -f infra/compose.yaml up -d --wait",
+    "db:down": "docker compose --env-file infra/.env -f infra/compose.yaml down",
+    "db:validate": "pnpm --filter @agendamento/api db:validate",
+    "db:migrate": "pnpm --filter @agendamento/api db:migrate",
+    "db:status": "pnpm --filter @agendamento/api db:status",
+    "env:setup": "node scripts/setup-env.mjs",
+    "db:seed": "pnpm --filter @agendamento/api db:seed",
+    "db:generate": "pnpm --filter @agendamento/api db:generate",
+    "lint:fix": "biome check . --write",
+    "format": "biome format . --write",
+    "docs:openapi": "pnpm --filter @agendamento/api docs:openapi"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.3",
+    "@types/node": "^24.0.0",
+    "typescript": "~5.9.2"
+  }
+}

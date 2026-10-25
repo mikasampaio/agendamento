@@ -1,0 +1,17 @@
+packages:
+  - apps/*
+allowBuilds:
+  "@nestjs/core": true
+  "@prisma/engines": true
+  prisma: true
+  argon2: true
+  esbuild: true
+  sharp: true
+  unrs-resolver: true
+  "@scarf/scarf": false
+nodeLinker: hoisted
+saveExact: true
+engineStrict: true
+overrides:
+  "@types/react-dom": "~19.2.0"
+  schema-utils: 4.3.3
