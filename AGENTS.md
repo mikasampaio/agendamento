@@ -4,7 +4,7 @@
 
 - Produto autoral de portfólio para barbearia fictícia, uma unidade. App cliente Expo/React Native, painel Next.js, API NestJS e PostgreSQL/Prisma.
 - Fonte do escopo: https://app.notion.com/p/4035713e6e4980d18bd7ca6542523e96 e decisões humanas registradas em `docs/architecture.md`.
-- Etapa atual autorizada: autenticação/autorização nos três projetos. Não implementar agenda, catálogo ou outros fluxos de negócio sem nova solicitação.
+- Etapa atual autorizada: autenticação/autorização, catálogo, estabelecimento e configuração de profissionais nos três projetos. Não implementar agenda ou outros fluxos de negócio sem nova solicitação.
 - Não adicionar microsserviços, pagamentos, marketplace, múltiplas unidades, push ou infraestrutura paga por iniciativa própria.
 - Não inventar requisitos ausentes. Diferenciar decisões aprovadas, propostas e pendências. Explicar custos relevantes para que o autor consiga defender o projeto em entrevistas.
 
@@ -12,6 +12,9 @@
 
 - Node e pnpm conforme `.nvmrc` e `packageManager`; usar pnpm e versionar `pnpm-lock.yaml`.
 - TypeScript estrito. API é a autoridade de regras, autorização, preços, disponibilidade e status.
+- Na API, seguir por padrão as convenções e soluções recomendadas na documentação oficial do NestJS. Antes de criar infraestrutura própria para configuração, validação, autenticação, autorização, segurança, rate limiting, OpenAPI, módulos, providers, guards, pipes, interceptors ou tratamento de erros, verificar se o NestJS já oferece um padrão adequado.
+- Usar somente a documentação oficial da versão compatível com as dependências do projeto como referência técnica do NestJS. Não copiar exemplos mecanicamente: adaptar ao escopo, manter a solução simples e explicar no documento de arquitetura quando houver motivo concreto para divergir do padrão recomendado.
+- Não adicionar pacotes do ecossistema NestJS apenas para aparentar conformidade. A dependência deve resolver uma necessidade real, ser compatível com a arquitetura aprovada e ter seu custo justificado.
 - Separar módulos por responsabilidade quando houver domínio. Não criar abstrações, pacotes compartilhados ou dependências sem necessidade concreta.
 - Usar Nest CLI no desenvolvimento/build para preservar os metadados de injeção. `tsx` é usado para testes sem injeção por construtor e seed; testes HTTP usam a API compilada.
 - Manter web e mobile com componentes próprios; compartilhar contratos quando existirem, sem acoplar os clientes ao schema Prisma.
@@ -73,3 +76,10 @@
 - Usar `ThrottlerModule`, `ThrottlerGuard` e `Throttle`/`SkipThrottle`; não recolocar contagem manual nos handlers. Declarar políticas sensíveis no arquivo central.
 - Preservar os escopos compartilhados app/painel e a normalização de e-mail. Não usar headers de proxy como identidade sem configuração explícita de proxies confiáveis.
 - O storage PostgreSQL implementa o contrato oficial do pacote. Testar concorrência e persistência com banco real; não substituir silenciosamente por memória.
+
+## Catálogo
+
+- Uma unidade com chave fixa 1. Valores em centavos inteiros, durações em minutos e fuso validado pelo Intl (IANA).
+- Gestão aplica ManagerGuard e Origin obrigatório em escritas por cookie. Público recebe projeções mínimas apenas de registros ativos.
+- Não excluir serviços, profissionais ou habilitações para desativar. Preservar registros e relacionamentos com active/enabled. Seleção deve revalidar serviço, profissional e habilitação juntos na API.
+- Seed usa IDs fixos e não sobrescreve edições/desativações existentes. Agenda, preço/duração históricos de reservas e disponibilidade por horário serão implementados em etapa própria.

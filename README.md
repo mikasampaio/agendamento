@@ -1,6 +1,6 @@
 # Barbearia — portfólio mobile e front-end
 
-Barbearia fictícia de uma unidade: app React Native/Expo, painel Next.js e API NestJS com PostgreSQL/Prisma. A fundação e a autenticação estão implementadas. Agenda, catálogo, pagamentos e outros fluxos de atendimento não fazem parte desta entrega.
+Barbearia fictícia de uma unidade: app React Native/Expo, painel Next.js e API NestJS com PostgreSQL/Prisma. A fundação, autenticação, catálogo e configuração de profissionais e estabelecimento estão implementados. Agenda, pagamentos e outros fluxos de atendimento ficam para etapas posteriores.
 
 ## Requisitos
 
@@ -134,7 +134,7 @@ Passaram lint/tipos, testes unitários do backend e do cliente de sessão mobile
 
 ## Collection para Postman
 
-Importe a [collection de autenticação](postman/Barbearia.postman_collection.json) e o [ambiente local](postman/Barbearia.local.postman_environment.json). Há captura automática de tokens, fluxo do gestor por cookies, testes de autorização/revogação e recuperação opcional pelo Mailpit. Consulte o [guia de execução](postman/README.md).
+Importe a [collection da API](postman/Barbearia.postman_collection.json) e o [ambiente local](postman/Barbearia.local.postman_environment.json). Há captura automática de tokens, fluxo do gestor por cookies, testes de autorização/revogação e recuperação opcional pelo Mailpit. Consulte o [guia de execução](postman/README.md).
 
 ### Configuração da API
 
@@ -155,3 +155,28 @@ Atualize a exportação versionada com `pnpm docs:openapi`. As entradas são doc
 As rotas sensíveis usam guards/decorators do `@nestjs/throttler`. As políticas ficam em `apps/api/src/rate-limit/throttler.config.ts`; login e renovação compartilham limites entre app e painel. O storage continua no PostgreSQL para preservar contadores após reinícios. Não foi adicionada infraestrutura ou migração de schema.
 
 Ao exceder uma política, a API retorna 429 com `Retry-After` em segundos. O bloqueio dura o TTL configurado, sem ser prolongado por tentativas bloqueadas. Os limites e a semântica das janelas estão no [fluxo de sessão](docs/session.md#limite-de-tentativas).
+
+## Catálogo e profissionais
+
+Depois de atualizar o código, execute `pnpm db:migrate` e `pnpm db:seed`, reinicie a API e abra painel/app normalmente. Nenhuma variável ou serviço pago foi adicionado. O seed é idempotente, com IDs fixos: não sobrescreve nomes, preços, habilitações ou desativações feitas pelo gestor. Em um banco novo, cria:
+
+| Serviço        | Valor    | Duração | Profissionais            |
+| -------------- | -------- | ------- | ------------------------ |
+| Corte clássico | R$ 45,00 | 30 min  | André Lima e Bruna Costa |
+| Barba completa | R$ 35,00 | 20 min  | André Lima e Caio Santos |
+| Corte e barba  | R$ 75,00 | 50 min  | André Lima e Bruna Costa |
+
+A unidade fictícia é **Barbearia Aurora**, com endereço/telefone de demonstração e fuso `America/Sao_Paulo`. O contato do estabelecimento nesta entrega é o telefone; o app abre o discador do aparelho. O gestor pode editar todos esses dados no painel.
+
+### Verificar painel → app
+
+1. Entre no painel com o gestor do seed. Em **Catálogo e equipe**, edite um preço, uma duração ou um nome e salve.
+2. No app, abra a página inicial e toque em **Atualizar catálogo**. Os dados também são consultados ao voltar à tela ou ao retomar o app.
+3. Abra um serviço para ver detalhes e somente profissionais habilitados e ativos. A seleção consulta novamente a API; não cria agendamento.
+4. Desative o serviço no painel. Atualize o app: ele sai da lista e seu link direto retorna indisponível.
+5. Reative o serviço pela edição e desative um profissional ou desmarque sua habilitação. Atualize os detalhes: ele sai das opções; uma seleção antiga é rejeitada pela API.
+6. No painel, os registros inativos continuam listados e podem ser reativados. Nenhuma operação de catálogo usa exclusão física.
+
+A gestão está em `/management/catalog/*`; consultas públicas em `/catalog/*`. Dinheiro é enviado como inteiro em centavos, duração em minutos. O formulário do painel informa explicitamente a unidade dos valores. Nomes são limitados a 100 caracteres, descrições/apresentações a 2000; preço não negativo cabe em inteiro PostgreSQL e duração é de 1 a 1440 minutos. Estes são limites técnicos, sem regras de agenda.
+
+`pnpm test:integration` cobre autorização por operação, CSRF por cookie, DTOs estritos, projeções públicas, atualização visível, preservação de registros, retirada de habilitações e edições concorrentes. A pasta 05 da collection Postman demonstra o fluxo de catálogo com dados próprios.

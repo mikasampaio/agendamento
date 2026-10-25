@@ -2,7 +2,7 @@
 
 ## Contexto
 
-Fonte: [escopo no Notion](https://app.notion.com/p/4035713e6e4980d18bd7ca6542523e96). Arquitetura aprovada pelo autor em 24/10/2026, com início sem custo. A fundação e a etapa de autenticação/autorização foram implementadas. Agenda e demais fluxos de atendimento continuam fora desta entrega.
+Fonte: [escopo no Notion](https://app.notion.com/p/4035713e6e4980d18bd7ca6542523e96). Arquitetura aprovada pelo autor em 24/10/2026, com início sem custo. A fundação, a autenticação/autorização e o catálogo com profissionais/estabelecimento foram implementados. Agenda e demais fluxos de atendimento continuam fora desta entrega.
 
 O objetivo é demonstrar competências mobile/front-end em nível Pleno com um fluxo confiável e decisões defensáveis. Trata-se de barbearia fictícia, sem operação comercial ou métricas de uso reais.
 
@@ -42,11 +42,11 @@ Não há microsserviços, filas, Redis ou orquestrador de monorepo. Pacotes comp
 - **Prisma 7:** datasource e mecanismo de migrações preparados. Modelos de usuário, sessão, recuperação e limite de tentativas; cliente gerado com adaptador PostgreSQL. `pg` também atende ao teste simples de conectividade.
 - **Biome / TypeScript / node:test:** lint, tipos e testes de configuração/conexão. `tsx` executa apenas testes atuais sem injeção por construtor. Não há testes artificiais para telas estáticas.
 
-TanStack Query, formulários e validação de entradas serão adicionados com seus primeiros consumidores. O contrato REST de autenticação está em [OpenAPI](openapi.json); um cliente compartilhado será extraído quando necessário. Interfaces não importam modelos Prisma.
+TanStack Query já atende sessão e catálogo no mobile. Formulários usam componentes nativos e validação na API; novas bibliotecas de formulário só serão adicionadas com necessidade concreta. O contrato REST de autenticação está em [OpenAPI](openapi.json); um cliente compartilhado será extraído quando necessário. Interfaces não importam modelos Prisma.
 
 ## Banco e ambiente
 
-Compose contém somente PostgreSQL, com porta vinculada ao loopback. Exemplos contêm valores locais fictícios; `env:setup` não sobrescreve arquivos existentes. Migração de autenticação versionada e seed local de gestor idempotente. Mailpit foi acrescentado como caixa SMTP local para recuperação de senha.
+Compose contém PostgreSQL e Mailpit, com portas vinculadas ao loopback. Exemplos contêm valores locais fictícios; `env:setup` não sobrescreve arquivos existentes. Migração de autenticação versionada e seed local de gestor idempotente. Mailpit foi acrescentado como caixa SMTP local para recuperação de senha.
 
 `/health` verifica o processo da API. `pnpm test:integration` abre conexão e executa consulta PostgreSQL real. O healthcheck do Compose aguarda a inicialização; saúde HTTP não é garantia de persistência.
 
@@ -128,3 +128,17 @@ Custo: consulta ao banco por regra aplicada e um adaptador pequeno de persistên
 `http/` contém o pipe, cookies e documentação OpenAPI; `security/` contém hashing e primitivas de tokens. `auth.types.ts` define a sessão emitida e a projeção explícita do usuário público, impedindo que o hash entre nas respostas. `AuthModule` registra os controllers, serviços, guard e cookies e importa configuração, banco e throttler com storage PostgreSQL. Não exporta providers sem consumidor externo. `AppModule` compõe configuração e autenticação e mantém o health check. As transações, locks de usuário, rotação e revogação continuam nos serviços que executam esses fluxos; não houve mudança de schema ou da estratégia de sessão.
 
 Referências: [autenticação no Nest](https://docs.nestjs.com/security/authentication) e [pipes de validação](https://docs.nestjs.com/pipes#schema-based-validation). Os exemplos são referências de organização; recursos adicionais do tutorial não fazem parte do escopo aprovado.
+
+## Catálogo e configuração de profissionais
+
+Etapa autorizada pelo autor: catálogo, profissionais e unidade nos três projetos. Agenda, expediente e reserva continuam fora desta entrega. `CatalogModule` contém consultas públicas e gestão com DTOs Zod; o módulo importa a autorização existente, sem replicar login ou criar outro banco. `AuthModule` exporta `ManagerGuard` e `SessionsService` para esse consumidor concreto. O guard exige Origin nas escritas autenticadas por cookie, além da permissão atual de gestor consultada no servidor.
+
+A unidade usa chave fixa 1 e restrição CHECK no PostgreSQL; a API não cria outras unidades. Contato é telefone nesta entrega e o fuso é validado via Intl. Serviços têm valor em centavos e duração inteira em minutos. As constraints do banco também impedem preço negativo e duração fora de 1–1440 minutos; comprimentos e esse teto são limites técnicos, não novas regras de negócio.
+
+`Service` e `Professional` usam `active`; `ProfessionalService` tem chave composta e `enabled`. Desativação não remove registros nem vínculos. Retirar uma habilitação desabilita a linha; adicioná-la novamente reativa a mesma linha. FKs usam RESTRICT e não há endpoints DELETE. Edições simultâneas das habilitações obtêm lock do profissional antes de substituir o conjunto, na mesma transação. O custo é serializar brevemente edições daquele profissional; evita uma união acidental das escolhas de duas requisições. Não há log de auditoria/versionamento nesta etapa; reservas futuras persistirão a fotografia dos valores, conforme a decisão aprovada.
+
+Consultas públicas usam projeções explícitas, omitem estado interno e só oferecem registros ativos. A validação de seleção exige serviço ativo, profissional ativo e habilitação vigente no filtro da API, sem confiar nos dados mantidos pela tela. Essa resposta representa a seleção naquele momento, sem guardar uma reserva ou garantir disponibilidade futura. Ao implementar reservas, a condição precisará ser revalidada na transação de confirmação.
+
+O app usa TanStack Query já instalado, sem persistir catálogo em disco. Faz novas consultas ao focar, retomar ou atualizar manualmente e descarta a seleção durante atualização; cada toque em profissional consulta a combinação atual no servidor. O painel usa a API com cookies e renovação existente. Dados de gestão ficam em memória e seu componente é desmontado ao ocultar/encerrar ou perder a validação da sessão; a verificação periódica em primeiro plano não desmonta formulários válidos. Sem polling do catálogo: atualizar é explícito e o formulário informa sucesso/erro.
+
+O seed cria três profissionais e três serviços de durações diferentes com IDs fixos, preservando edições e desativações existentes. Habilitações iniciais só são inseridas ao criar o profissional; executar novamente não restaura vínculos removidos. A migração é aditiva, sem reset do banco. A suíte HTTP usa PostgreSQL real para demonstrar autorização, atualização das projeções públicas e preservação de linhas após desativação; só seus próprios fixtures são removidos na limpeza de testes.

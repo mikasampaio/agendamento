@@ -115,3 +115,7 @@ Em desenvolvimento/teste, `/docs` fornece a UI Swagger e `/docs-json` o contrato
 ### Responsabilidades no código
 
 `AuthService` verifica cadastro/credenciais e atualiza o perfil. `SessionsService` concentra emissão, renovação, autenticação, autorização do gestor e logout. `PasswordRecoveryService` concentra o reset e a revogação transacional de todas as sessões. Entradas HTTP usam classes DTO e `AuthValidationPipe` com os mesmos schemas Zod do OpenAPI. Senhas e tokens não aparecem nas mensagens de validação. As regras de expiração, canal e replay descritas acima permanecem iguais.
+
+### Gestão do catálogo
+
+`/management/catalog/*` reutiliza `ManagerGuard`, que verifica a sessão/papel em cada chamada. Nas escritas com cookie, exige o Origin igual ao WEB_ORIGIN. Clientes recebem 403 em todas as operações, inclusive consulta administrativa. `/catalog/*` é público e só oferece dados necessários de serviços/profissionais ativos. Nenhum token novo é persistido para o catálogo.
