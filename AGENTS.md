@@ -1,0 +1,75 @@
+# Instruções permanentes de desenvolvimento
+
+## Escopo e autorização
+
+- Produto autoral de portfólio para barbearia fictícia, uma unidade. App cliente Expo/React Native, painel Next.js, API NestJS e PostgreSQL/Prisma.
+- Fonte do escopo: https://app.notion.com/p/4035713e6e4980d18bd7ca6542523e96 e decisões humanas registradas em `docs/architecture.md`.
+- Etapa atual autorizada: autenticação/autorização nos três projetos. Não implementar agenda, catálogo ou outros fluxos de negócio sem nova solicitação.
+- Não adicionar microsserviços, pagamentos, marketplace, múltiplas unidades, push ou infraestrutura paga por iniciativa própria.
+- Não inventar requisitos ausentes. Diferenciar decisões aprovadas, propostas e pendências. Explicar custos relevantes para que o autor consiga defender o projeto em entrevistas.
+
+## Ferramentas e organização
+
+- Node e pnpm conforme `.nvmrc` e `packageManager`; usar pnpm e versionar `pnpm-lock.yaml`.
+- TypeScript estrito. API é a autoridade de regras, autorização, preços, disponibilidade e status.
+- Separar módulos por responsabilidade quando houver domínio. Não criar abstrações, pacotes compartilhados ou dependências sem necessidade concreta.
+- Usar Nest CLI no desenvolvimento/build para preservar os metadados de injeção. `tsx` é usado para testes sem injeção por construtor e seed; testes HTTP usam a API compilada.
+- Manter web e mobile com componentes próprios; compartilhar contratos quando existirem, sem acoplar os clientes ao schema Prisma.
+- Toda mudança de banco deve ter migração versionada. Não usar `db push` como processo de entrega. SQL específico do PostgreSQL é aceitável quando necessário para consistência e deve ser documentado/testado.
+
+## Segurança e dados
+
+- Nunca versionar credenciais reais, `.env`, tokens ou dados pessoais. Atualizar apenas exemplos fictícios e documentar cada variável nova.
+- Prefixos públicos de Next/Expo nunca recebem segredos. Evitar logs com dados sensíveis.
+- Não apagar volumes, redefinir banco ou sobrescrever alterações locais sem autorização explícita para a ação destrutiva.
+- Dinheiro em centavos inteiros. Instantes em UTC; políticas e expediente no fuso do estabelecimento. Essas regras serão implementadas com o domínio.
+
+## Verificação e documentação
+
+- Instalação: `pnpm install --frozen-lockfile`; ambientes: `pnpm env:setup`.
+- Rodar `pnpm check` e `pnpm build` após mudanças relevantes. Para infraestrutura/persistência, rodar `pnpm db:up`, `pnpm db:validate`, `pnpm db:migrate` e `pnpm test:integration`.
+- Usar PostgreSQL real em testes de concorrência/transação; mocks não provam essas garantias.
+- Testar comportamento e falhas relevantes, sem testes que apenas copiem a implementação ou exijam banco quando não precisam.
+- Não declarar verificações como concluídas se ferramentas do ambiente impedirem sua execução. Documentar limitações e resultados reais.
+- Atualizar README para qualquer mudança de instalação, comandos ou variáveis. Registrar decisões arquiteturais e justificativas em `docs/architecture.md`.
+- Tratar acessibilidade e estados de carregamento, vazio, erro e recuperação como parte de cada funcionalidade futura.
+
+## Autenticação
+
+- Preservar o cadastro público exclusivamente CLIENT; não aceitar papel/proprietário/hash em corpos de requisição. Gestor vem do seed local, sem promoção implícita.
+- Rotas de gestão devem aplicar ManagerGuard no servidor. Validar identidade/permissão por chamada, além de proteger páginas.
+- Sessões opacas, rotação e revogação conforme `docs/session.md`; alterações precisam de testes de expiração, replay, logout e respostas atrasadas.
+- Não persistir tokens em Web Storage nem perfis privados no dispositivo. Mobile usa SecureStore para refresh e revogação pendente, com acesso em memória e cache limpo na saída/troca de conta.
+- Mailpit é SMTP de desenvolvimento, sem entrega externa. Não descrever captura local como integração de produção.
+- Manter `docs/openapi.json`, `docs/session.md` e exemplos de ambiente coerentes com o comportamento implementado.
+
+## Estilo e análise estática
+
+- Priorizar espaçamento visual: separar métodos, declarações e blocos lógicos com uma linha em branco. Dentro de métodos, separar preparação de dados, consultas/transações, validações, efeitos e retornos; manter juntas apenas as instruções da mesma etapa. Evitar código visualmente compacto e preservar os espaçamentos já adicionados pelo autor.
+
+- Usar Biome na raiz para lint, formatação e organização de imports. `pnpm lint` verifica sem escrever; `pnpm lint:fix` aplica correções seguras; `pnpm format` somente formata. CI usa `pnpm check`.
+- Preservar imports de classes usadas em injeção de dependência no NestJS: `emitDecoratorMetadata` precisa desses valores em runtime. `useImportType` fica desabilitada nos arquivos da API por esse motivo.
+
+## Configuração da API
+
+- Usar `ConfigurationModule`/`ConfigService` tipado. Validar ambiente com Zod uma vez na inicialização e manter os grupos `app`, `database` e `mail`.
+- Não ler `process.env` em serviços/controllers. Entradas independentes (seed/Prisma/testes) podem carregar seu ambiente e devem compartilhar a validação quando precisarem da configuração da API.
+- Erros de ambiente devem informar nomes de variáveis, nunca URLs com credenciais, senhas ou tokens.
+
+## Organização e DTOs de autenticação
+
+- Manter cadastro/login/perfil em `AuthService`, ciclo de sessão em `SessionsService` e recuperação de senha em `PasswordRecoveryService`. Preservar locks/transações ao reorganizar esses fluxos.
+- Corpos HTTP devem usar classes em `auth/dto/` com schema Zod estático e `AuthValidationPipe`. Não confiar apenas na anotação TypeScript; manter rejeição de campos extras e normalização em runtime.
+- Importar DTOs como valores nos handlers para preservar metadados do Nest. Documentar cada corpo com `AuthBody(Dto)` usando o mesmo schema da validação; não duplicar regras com outra biblioteca.
+
+## Cookies e contrato OpenAPI
+
+- Preservar `SessionCookies` como configuração central de emissão/remoção. Manter HttpOnly, SameSite Strict, Secure em produção e opções de path consistentes no logout.
+- `ApiCookieAuth`/`ApiBearerAuth` documentam segurança; nunca substituem autenticação/guards reais. Não aplicar autenticação global a rotas públicas no Swagger.
+- Atualizar `docs/openapi.json` com `pnpm docs:openapi`; não editar a exportação manualmente. Não ampliar Origin nem remover CSRF para permitir execução pela UI Swagger.
+
+## Rate limiting
+
+- Usar `ThrottlerModule`, `ThrottlerGuard` e `Throttle`/`SkipThrottle`; não recolocar contagem manual nos handlers. Declarar políticas sensíveis no arquivo central.
+- Preservar os escopos compartilhados app/painel e a normalização de e-mail. Não usar headers de proxy como identidade sem configuração explícita de proxies confiáveis.
+- O storage PostgreSQL implementa o contrato oficial do pacote. Testar concorrência e persistência com banco real; não substituir silenciosamente por memória.
