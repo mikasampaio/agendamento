@@ -77,5 +77,20 @@ export async function seedCatalog(db: PrismaClient) {
         });
       }
     }
+
+    for (const professional of professionals) {
+      const scheduleExists = await tx.weeklyScheduleInterval.count({
+        where: { professionalId: professional.id },
+      });
+
+      if (scheduleExists) continue;
+
+      await tx.weeklyScheduleInterval.createMany({
+        data: [1, 2, 3, 4, 5, 6].flatMap((weekday) => [
+          { professionalId: professional.id, weekday, startMinute: 9 * 60, endMinute: 12 * 60 },
+          { professionalId: professional.id, weekday, startMinute: 13 * 60, endMinute: 18 * 60 },
+        ]),
+      });
+    }
   });
 }

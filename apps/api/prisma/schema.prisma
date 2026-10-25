@@ -18,6 +18,13 @@ enum SessionChannel {
   WEB
 }
 
+enum ReservationStatus {
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
+
 model User {
   id             String          @id @default(uuid()) @db.Uuid
   email          String          @unique @db.VarChar(254)
@@ -29,6 +36,7 @@ model User {
   updatedAt      DateTime        @updatedAt @db.Timestamptz(3)
   sessions       Session[]
   passwordResets PasswordReset[]
+  reservations   Reservation[]
 }
 
 model Session {
@@ -84,14 +92,61 @@ model Service {
   durationMinutes Int
   active          Boolean               @default(true)
   professionals   ProfessionalService[]
+  reservations    Reservation[]
 }
 
 model Professional {
-  id       String                @id @default(uuid()) @db.Uuid
-  name     String                @db.VarChar(100)
-  bio      String                @db.VarChar(2000)
-  active   Boolean               @default(true)
-  services ProfessionalService[]
+  id           String                   @id @default(uuid()) @db.Uuid
+  name         String                   @db.VarChar(100)
+  bio          String                   @db.VarChar(2000)
+  active       Boolean                  @default(true)
+  services     ProfessionalService[]
+  schedule     WeeklyScheduleInterval[]
+  blocks       ExceptionalBlock[]
+  reservations Reservation[]
+}
+
+model WeeklyScheduleInterval {
+  id             String       @id @default(uuid()) @db.Uuid
+  professionalId String       @db.Uuid
+  professional   Professional @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  weekday        Int
+  startMinute    Int
+  endMinute      Int
+
+  @@index([professionalId, weekday])
+}
+
+model ExceptionalBlock {
+  id             String       @id @default(uuid()) @db.Uuid
+  professionalId String       @db.Uuid
+  professional   Professional @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  date           DateTime     @db.Date
+  startMinute    Int
+  endMinute      Int
+  reason         String       @db.VarChar(200)
+
+  @@index([professionalId, date])
+}
+
+model Reservation {
+  id              String            @id @default(uuid()) @db.Uuid
+  professionalId  String            @db.Uuid
+  professional    Professional      @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  serviceId       String            @db.Uuid
+  service         Service           @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  clientId        String?           @db.Uuid
+  client          User?             @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  startAt         DateTime          @db.Timestamptz(3)
+  endAt           DateTime          @db.Timestamptz(3)
+  status          ReservationStatus @default(CONFIRMED)
+  serviceName     String            @db.VarChar(100)
+  priceCents      Int
+  durationMinutes Int
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+
+  @@index([professionalId, startAt, endAt])
+  @@index([clientId, startAt, endAt])
 }
 
 model ProfessionalService {

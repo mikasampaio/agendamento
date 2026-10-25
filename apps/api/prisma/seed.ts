@@ -27,7 +27,7 @@ async function seed() {
     await seedCatalog(db);
 
     console.log(
-      'Gestor, unidade e catálogo fictícios disponíveis. Dados existentes preservados. Credenciais locais no README.',
+      'Gestor, unidade, catálogo e expedientes fictícios disponíveis. Dados existentes preservados. Credenciais locais no README.',
     );
   } finally {
     await db.$disconnect();
