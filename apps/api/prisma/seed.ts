@@ -3,6 +3,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { hashPassword } from '../src/auth/security/password';
 import { validateConfiguration } from '../src/config/configuration';
 import { PrismaClient } from '../src/generated/prisma/client';
+import { seedCatalog } from './catalog-seed';
 
 async function seed() {
   const config = validateConfiguration(process.env);
@@ -23,8 +24,10 @@ async function seed() {
     });
     if (user.role !== 'MANAGER')
       throw new Error('O e-mail demonstrativo já pertence a cliente; não foi promovido.');
+    await seedCatalog(db);
+
     console.log(
-      'Gestor fictício disponível. Credenciais locais no README. Contas existentes não foram alteradas.',
+      'Gestor, unidade e catálogo fictícios disponíveis. Dados existentes preservados. Credenciais locais no README.',
     );
   } finally {
     await db.$disconnect();

@@ -1,6 +1,7 @@
 import { Controller, Get, Module } from '@nestjs/common';
 import { ApiOkResponse } from '@nestjs/swagger';
 import { AuthModule } from './auth/auth.module';
+import { CatalogModule } from './catalog/catalog.module';
 import { ConfigurationModule } from './config/configuration.module';
 
 @Controller('health')
@@ -18,7 +19,7 @@ class HealthController {
   }
 }
 @Module({
-  imports: [ConfigurationModule, AuthModule],
+  imports: [ConfigurationModule, AuthModule, CatalogModule],
   controllers: [HealthController],
 })
 export class AppModule {}

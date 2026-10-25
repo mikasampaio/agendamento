@@ -275,11 +275,22 @@ export class AuthController {
 
 @Injectable()
 export class ManagerGuard implements CanActivate {
-  constructor(private readonly sessions: SessionsService) {}
+  constructor(
+    private readonly sessions: SessionsService,
+    private readonly config: ConfigService<Configuration, true>,
+  ) {}
+
   async canActivate(context: ExecutionContext) {
     const req = context.switchToHttp().getRequest<Request>();
     const c = credentials(req);
     await this.sessions.manager(c.access, c.channel);
+
+    if (c.channel === 'WEB' && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+      const { webOrigin } = this.config.getOrThrow('app', { infer: true });
+
+      if (req.headers.origin !== webOrigin) throw new ForbiddenException('Origem não permitida.');
+    }
+
     return true;
   }
 }

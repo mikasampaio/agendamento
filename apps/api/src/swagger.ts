@@ -6,7 +6,7 @@ import type { Configuration } from './config/configuration';
 
 export function createApiDocument(app: INestApplication) {
   const options = new DocumentBuilder()
-    .setTitle('Barbearia — autenticação')
+    .setTitle('Barbearia — API')
     .setDescription(
       'Sessões opacas. Bearer no app; cookies HttpOnly no painel. ApiCookieAuth descreve segurança, mas não substitui a autenticação e os guards. Teste os fluxos com o painel/Postman; a UI é somente consulta.',
     )

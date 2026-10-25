@@ -21,6 +21,7 @@ import { SessionsService } from './sessions.service';
       useFactory: createThrottlerOptions,
     }),
   ],
+  exports: [ManagerGuard, SessionsService],
   controllers: [AuthController, ManagementController],
   providers: [
     AuthService,
