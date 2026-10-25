@@ -10,6 +10,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public details?: unknown,
   ) {
     super(message);
   }
@@ -32,6 +33,7 @@ async function send<T>(path: string, body?: unknown, method = 'POST'): Promise<T
     throw new ApiError(
       response.status,
       typeof data.message === 'string' ? data.message : 'Não foi possível concluir a solicitação.',
+      data,
     );
   return data;
 }

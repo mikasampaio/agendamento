@@ -9,6 +9,7 @@ import {
   type Professional,
   type Service,
 } from '../../../lib/catalog';
+import { AvailabilityEditor } from './availability-editor';
 import { EstablishmentEditor } from './establishment-editor';
 import { ProfessionalEditor } from './professional-editor';
 import { ServiceEditor } from './service-editor';
@@ -23,6 +24,7 @@ export function CatalogManager({ onSessionExpired }: { onSessionExpired: () => v
   const [message, setMessage] = useState('');
   const [serviceEditor, setServiceEditor] = useState<Service | null | undefined>();
   const [professionalEditor, setProfessionalEditor] = useState<Professional | null | undefined>();
+  const [availabilityProfessional, setAvailabilityProfessional] = useState<Professional>();
   const mounted = useRef(true);
   const running = useRef(false);
 
@@ -185,6 +187,13 @@ export function CatalogManager({ onSessionExpired }: { onSessionExpired: () => v
                   >
                     Editar {professional.name}
                   </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setAvailabilityProfessional({ id, ...professional })}
+                  >
+                    Configurar expediente de {professional.name}
+                  </button>
                   {professional.active && (
                     <button
                       type="button"
@@ -217,6 +226,14 @@ export function CatalogManager({ onSessionExpired }: { onSessionExpired: () => v
                     professionalEditor ? 'PATCH' : 'POST',
                   )
                 }
+              />
+            )}
+            {availabilityProfessional && (
+              <AvailabilityEditor
+                key={availabilityProfessional.id}
+                professional={availabilityProfessional}
+                close={() => setAvailabilityProfessional(undefined)}
+                onSessionExpired={onSessionExpired}
               />
             )}
           </section>
