@@ -9,64 +9,59 @@ import {
   UseGuards,
   UsePipes,
 } from '@nestjs/common';
-import {
-  ApiBadRequestResponse,
-  ApiBearerAuth,
-  ApiCookieAuth,
-  ApiForbiddenResponse,
-  ApiNotFoundResponse,
-  ApiTags,
-  ApiUnauthorizedResponse,
-} from '@nestjs/swagger';
-import { z } from 'zod';
 import { ManagerGuard } from '../auth/auth.controller';
-import { AUTH_SCHEMES } from '../auth/http/session-cookies';
 import { CatalogService } from './catalog.service';
 import { EstablishmentDto, ProfessionalDto, ServiceDto } from './dto/catalog.dto';
 import {
-  CatalogBody,
-  CatalogResponse,
-  establishmentResponse,
-  professionalResponse,
-  publicProfessionalResponse,
-  publicServiceResponse,
-  selectionResponse,
-  serviceResponse,
+  CreateProfessionalApi,
+  CreateServiceApi,
+  ManagementCatalogApi,
+  ManagementEstablishmentApi,
+  ManagementProfessionalsApi,
+  ManagementServicesApi,
+  PublicCatalogApi,
+  PublicEstablishmentApi,
+  PublicSelectionApi,
+  PublicServiceApi,
+  PublicServiceProfessionalsApi,
+  PublicServicesApi,
+  UpdateEstablishmentApi,
+  UpdateProfessionalApi,
+  UpdateServiceApi,
 } from './http/catalog.openapi';
 import { CatalogValidationPipe } from './http/catalog-validation.pipe';
 
-@ApiTags('Catálogo público')
-@ApiNotFoundResponse({ description: 'Registro indisponível.' })
+@PublicCatalogApi()
 @Controller('catalog')
 export class CatalogController {
   constructor(private readonly catalog: CatalogService) {}
 
   @Get('establishment')
-  @CatalogResponse(establishmentResponse)
+  @PublicEstablishmentApi()
   establishment() {
     return this.catalog.establishment();
   }
 
   @Get('services')
-  @CatalogResponse(z.array(publicServiceResponse))
+  @PublicServicesApi()
   services() {
     return this.catalog.services();
   }
 
   @Get('services/:id')
-  @CatalogResponse(publicServiceResponse)
+  @PublicServiceApi()
   service(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.catalog.service(id);
   }
 
   @Get('services/:id/professionals')
-  @CatalogResponse(z.array(publicProfessionalResponse))
+  @PublicServiceProfessionalsApi()
   professionals(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.catalog.professionals(id);
   }
 
   @Get('services/:id/professionals/:professionalId')
-  @CatalogResponse(selectionResponse)
+  @PublicSelectionApi()
   selection(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Param('professionalId', new ParseUUIDPipe()) professionalId: string,
@@ -75,13 +70,7 @@ export class CatalogController {
   }
 }
 
-@ApiTags('Gestão do catálogo')
-@ApiCookieAuth(AUTH_SCHEMES.access)
-@ApiBearerAuth(AUTH_SCHEMES.mobile)
-@ApiUnauthorizedResponse({ description: 'Sessão inválida ou expirada.' })
-@ApiForbiddenResponse({ description: 'Acesso exclusivo do gestor ou origem não permitida.' })
-@ApiBadRequestResponse({ description: 'Dados inválidos.' })
-@ApiNotFoundResponse({ description: 'Registro não encontrado.' })
+@ManagementCatalogApi()
 @Controller('management/catalog')
 @UseGuards(ManagerGuard)
 @UsePipes(CatalogValidationPipe)
@@ -89,54 +78,49 @@ export class CatalogManagementController {
   constructor(private readonly catalog: CatalogService) {}
 
   @Get('establishment')
-  @CatalogResponse(establishmentResponse)
+  @ManagementEstablishmentApi()
   establishment() {
     return this.catalog.establishment();
   }
 
   @Patch('establishment')
-  @CatalogBody(EstablishmentDto)
-  @CatalogResponse(establishmentResponse)
+  @UpdateEstablishmentApi()
   updateEstablishment(@Body() data: EstablishmentDto) {
     return this.catalog.updateEstablishment(data);
   }
 
   @Get('services')
-  @CatalogResponse(z.array(serviceResponse))
+  @ManagementServicesApi()
   services() {
     return this.catalog.managedServices();
   }
 
   @Post('services')
-  @CatalogBody(ServiceDto)
-  @CatalogResponse(serviceResponse, true)
+  @CreateServiceApi()
   createService(@Body() data: ServiceDto) {
     return this.catalog.createService(data);
   }
 
   @Patch('services/:id')
-  @CatalogBody(ServiceDto)
-  @CatalogResponse(serviceResponse)
+  @UpdateServiceApi()
   updateService(@Param('id', new ParseUUIDPipe()) id: string, @Body() data: ServiceDto) {
     return this.catalog.updateService(id, data);
   }
 
   @Get('professionals')
-  @CatalogResponse(z.array(professionalResponse))
+  @ManagementProfessionalsApi()
   professionals() {
     return this.catalog.managedProfessionals();
   }
 
   @Post('professionals')
-  @CatalogBody(ProfessionalDto)
-  @CatalogResponse(professionalResponse, true)
+  @CreateProfessionalApi()
   createProfessional(@Body() data: ProfessionalDto) {
     return this.catalog.saveProfessional(data);
   }
 
   @Patch('professionals/:id')
-  @CatalogBody(ProfessionalDto)
-  @CatalogResponse(professionalResponse)
+  @UpdateProfessionalApi()
   updateProfessional(@Param('id', new ParseUUIDPipe()) id: string, @Body() data: ProfessionalDto) {
     return this.catalog.saveProfessional(data, id);
   }

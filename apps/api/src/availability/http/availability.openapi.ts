@@ -1,6 +1,20 @@
-import { ApiBody, ApiOkResponse } from '@nestjs/swagger';
+import { applyDecorators } from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiBody,
+  ApiConflictResponse,
+  ApiCookieAuth,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiQuery,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
 import type { SchemaObject } from '@nestjs/swagger/dist/interfaces/open-api-spec.interface';
 import { z } from 'zod';
+import { AUTH_SCHEMES } from '../../auth/http/session-cookies';
 import { AvailabilityConfigurationDto } from '../dto/availability.dto';
 
 export const configurationResponse = AvailabilityConfigurationDto.schema;
@@ -28,7 +42,7 @@ export const conflictResponse = z.object({
   ),
 });
 
-export function AvailabilityBody() {
+function AvailabilityBody() {
   return ApiBody({
     schema: z.toJSONSchema(AvailabilityConfigurationDto.schema, {
       target: 'openapi-3.0',
@@ -37,8 +51,56 @@ export function AvailabilityBody() {
   });
 }
 
-export function AvailabilityResponse(schema: z.ZodType) {
+function AvailabilityResponse(schema: z.ZodType) {
   return ApiOkResponse({
     schema: z.toJSONSchema(schema, { target: 'openapi-3.0' }) as SchemaObject,
   });
+}
+
+export function PublicAvailabilityApi() {
+  return applyDecorators(
+    ApiTags('Disponibilidade pública'),
+    ApiBadRequestResponse({ description: 'Data ou parâmetros inválidos.' }),
+    ApiNotFoundResponse({ description: 'Serviço ou profissional indisponível.' }),
+  );
+}
+
+export function AvailabilityPolicyApi() {
+  return applyDecorators(AvailabilityResponse(policyResponse));
+}
+
+export function AvailabilitySlotsApi() {
+  return applyDecorators(
+    ApiQuery({ name: 'date', type: String, format: 'date' }),
+    ApiQuery({ name: 'professionalId', type: String, format: 'uuid' }),
+    ApiQuery({ name: 'serviceId', type: String, format: 'uuid' }),
+    AvailabilityResponse(slotsResponse),
+  );
+}
+
+export function ManagementAvailabilityApi() {
+  return applyDecorators(
+    ApiTags('Gestão da disponibilidade'),
+    ApiBearerAuth(AUTH_SCHEMES.mobile),
+    ApiCookieAuth(AUTH_SCHEMES.access),
+    ApiUnauthorizedResponse({ description: 'Sessão inválida ou expirada.' }),
+    ApiForbiddenResponse({ description: 'Acesso exclusivo do gestor ou origem não permitida.' }),
+    ApiBadRequestResponse({ description: 'Datas ou intervalos inválidos ou sobrepostos.' }),
+    ApiNotFoundResponse({ description: 'Profissional não encontrado.' }),
+  );
+}
+
+export function AvailabilityConfigurationApi() {
+  return applyDecorators(AvailabilityResponse(configurationResponse));
+}
+
+export function UpdateAvailabilityConfigurationApi() {
+  return applyDecorators(
+    AvailabilityBody(),
+    AvailabilityResponse(configurationResponse),
+    ApiConflictResponse({
+      description: 'A configuração conflita com reservas futuras.',
+      schema: z.toJSONSchema(conflictResponse, { target: 'openapi-3.0' }) as SchemaObject,
+    }),
+  );
 }

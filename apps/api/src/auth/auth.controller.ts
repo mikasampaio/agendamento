@@ -16,19 +16,6 @@ import {
   UsePipes,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import {
-  ApiBearerAuth,
-  ApiConflictResponse,
-  ApiCookieAuth,
-  ApiCreatedResponse,
-  ApiForbiddenResponse,
-  ApiHeader,
-  ApiOkResponse,
-  ApiSecurity,
-  ApiTags,
-  ApiTooManyRequestsResponse,
-  ApiUnauthorizedResponse,
-} from '@nestjs/swagger';
 import { SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import type { Configuration } from '../config/configuration';
@@ -43,20 +30,27 @@ import {
   UpdateProfileDto,
 } from './dto/auth.dto';
 import {
-  AuthBody,
-  MessageResponse,
-  MobileSessionResponse,
-  retryAfterHeaders,
-  sessionCookieHeaders,
-  UserResponse,
-  WebSessionResponse,
+  AuthApi,
+  CurrentUserApi,
+  ForgotPasswordApi,
+  ManagementApi,
+  ManagementCurrentUserApi,
+  MobileLoginApi,
+  MobileLogoutApi,
+  MobileRefreshApi,
+  RegisterApi,
+  ResetPasswordApi,
+  UpdateProfileApi,
+  WebLoginApi,
+  WebLogoutApi,
+  WebRefreshApi,
 } from './http/auth.openapi';
 import { AuthValidationPipe } from './http/auth-validation.pipe';
-import { AUTH_SCHEMES, credentials, refreshCookie, SessionCookies } from './http/session-cookies';
+import { credentials, refreshCookie, SessionCookies } from './http/session-cookies';
 import { PasswordRecoveryService } from './password-recovery.service';
 import { SessionsService } from './sessions.service';
 
-@ApiTags('Autenticação')
+@AuthApi()
 @Controller('auth')
 @UseGuards(ThrottlerGuard)
 @UsePipes(AuthValidationPipe)
@@ -78,13 +72,7 @@ export class AuthController {
   @Post('register')
   @SkipThrottle({ ip: false, email: true })
   @Throttle(AUTH_THROTTLES.register)
-  @ApiConflictResponse({ description: 'Não foi possível cadastrar essa conta.' })
-  @ApiTooManyRequestsResponse({
-    description: 'Limite de tentativas excedido.',
-    headers: retryAfterHeaders,
-  })
-  @AuthBody(RegisterDto)
-  @ApiCreatedResponse({ type: UserResponse })
+  @RegisterApi()
   async register(@Body() body: RegisterDto) {
     return this.auth.register(body);
   }
@@ -92,13 +80,7 @@ export class AuthController {
   @Post('login')
   @SkipThrottle({ ip: false, email: false })
   @Throttle(AUTH_THROTTLES.login)
-  @ApiTooManyRequestsResponse({
-    description: 'Limite de tentativas excedido.',
-    headers: retryAfterHeaders,
-  })
-
-  @AuthBody(LoginDto)
-  @ApiCreatedResponse({ type: MobileSessionResponse })
+  @MobileLoginApi()
   login(@Body() body: LoginDto) {
     return this.auth.login(body, 'MOBILE');
   }
@@ -106,23 +88,7 @@ export class AuthController {
   @Post('web/login')
   @SkipThrottle({ ip: false, email: false })
   @Throttle(AUTH_THROTTLES.login)
-  @ApiTooManyRequestsResponse({
-    description: 'Limite de tentativas excedido.',
-    headers: retryAfterHeaders,
-  })
-
-  @AuthBody(LoginDto)
-  @ApiCreatedResponse({
-    type: WebSessionResponse,
-    headers: sessionCookieHeaders,
-    description: 'Emite bar_access e bar_refresh em Set-Cookie; não retorna tokens no JSON.',
-  })
-  @ApiForbiddenResponse({ description: 'Origem não permitida.' })
-  @ApiHeader({
-    name: 'Origin',
-    required: true,
-    description: 'Deve corresponder exatamente a WEB_ORIGIN.',
-  })
+  @WebLoginApi()
   async webLogin(
     @Req() req: Request,
     @Body() body: LoginDto,
@@ -137,12 +103,7 @@ export class AuthController {
   @Post('refresh')
   @SkipThrottle({ ip: false, email: true })
   @Throttle(AUTH_THROTTLES.refresh)
-  @ApiTooManyRequestsResponse({
-    description: 'Limite de tentativas excedido.',
-    headers: retryAfterHeaders,
-  })
-  @AuthBody(RefreshSessionDto)
-  @ApiCreatedResponse({ type: MobileSessionResponse })
+  @MobileRefreshApi()
   async refresh(@Body() body: RefreshSessionDto) {
     return this.sessions.refresh(body.refreshToken, 'MOBILE');
   }
@@ -150,23 +111,7 @@ export class AuthController {
   @Post('web/refresh')
   @SkipThrottle({ ip: false, email: true })
   @Throttle(AUTH_THROTTLES.refresh)
-  @ApiUnauthorizedResponse({ description: 'Refresh ausente, inválido ou expirado.' })
-  @ApiTooManyRequestsResponse({
-    description: 'Limite de tentativas excedido.',
-    headers: retryAfterHeaders,
-  })
-  @ApiCookieAuth(AUTH_SCHEMES.refresh)
-  @ApiCreatedResponse({
-    type: WebSessionResponse,
-    headers: sessionCookieHeaders,
-    description: 'Rotaciona os dois cookies de sessão.',
-  })
-  @ApiForbiddenResponse({ description: 'Origem não permitida.' })
-  @ApiHeader({
-    name: 'Origin',
-    required: true,
-    description: 'Deve corresponder exatamente a WEB_ORIGIN.',
-  })
+  @WebRefreshApi()
   async webRefresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     this.origin(req);
     const refreshToken = refreshCookie(req);
@@ -185,27 +130,14 @@ export class AuthController {
   }
 
   @Post('logout')
-  @AuthBody(RefreshSessionDto)
-  @ApiCreatedResponse({ type: MessageResponse })
+  @MobileLogoutApi()
   async logout(@Body() body: RefreshSessionDto) {
     await this.sessions.logout(body.refreshToken, 'MOBILE');
     return { message: 'Sessão encerrada.' };
   }
 
   @Post('web/logout')
-  @ApiSecurity({})
-  @ApiCookieAuth(AUTH_SCHEMES.refresh)
-  @ApiCreatedResponse({
-    type: MessageResponse,
-    description: 'Revoga a sessão e expira ambos os cookies. Idempotente mesmo sem cookie.',
-    headers: sessionCookieHeaders,
-  })
-  @ApiForbiddenResponse({ description: 'Origem não permitida.' })
-  @ApiHeader({
-    name: 'Origin',
-    required: true,
-    description: 'Deve corresponder exatamente a WEB_ORIGIN.',
-  })
+  @WebLogoutApi()
   async webLogout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     this.origin(req);
     const value = refreshCookie(req);
@@ -217,12 +149,7 @@ export class AuthController {
   @Post('forgot-password')
   @SkipThrottle({ ip: false, email: false })
   @Throttle(AUTH_THROTTLES.forgot)
-  @ApiTooManyRequestsResponse({
-    description: 'Limite de tentativas excedido.',
-    headers: retryAfterHeaders,
-  })
-  @AuthBody(ForgotPasswordDto)
-  @ApiCreatedResponse({ type: MessageResponse })
+  @ForgotPasswordApi()
   async forgot(@Body() body: ForgotPasswordDto) {
     await this.recovery.requestReset(body.email);
     return { message: 'Se houver uma conta com esse e-mail, enviaremos as instruções.' };
@@ -231,22 +158,14 @@ export class AuthController {
   @Post('reset-password')
   @SkipThrottle({ ip: false, email: true })
   @Throttle(AUTH_THROTTLES.reset)
-  @ApiTooManyRequestsResponse({
-    description: 'Limite de tentativas excedido.',
-    headers: retryAfterHeaders,
-  })
-  @AuthBody(ResetPasswordDto)
-  @ApiCreatedResponse({ type: MessageResponse })
+  @ResetPasswordApi()
   async reset(@Body() body: ResetPasswordDto) {
     await this.recovery.resetPassword(body.token, body.password);
     return { message: 'Senha alterada. Entre novamente em seus dispositivos.' };
   }
 
   @Get('me')
-  @ApiUnauthorizedResponse({ description: 'Sessão inválida ou expirada.' })
-  @ApiCookieAuth(AUTH_SCHEMES.access)
-  @ApiBearerAuth(AUTH_SCHEMES.mobile)
-  @ApiOkResponse({ type: UserResponse })
+  @CurrentUserApi()
   @Header('Cache-Control', 'no-store')
   me(@Req() req: Request) {
     const c = credentials(req);
@@ -254,17 +173,7 @@ export class AuthController {
   }
 
   @Patch('me')
-  @AuthBody(UpdateProfileDto)
-  @ApiUnauthorizedResponse({ description: 'Sessão inválida ou expirada.' })
-  @ApiCookieAuth(AUTH_SCHEMES.access)
-  @ApiBearerAuth(AUTH_SCHEMES.mobile)
-  @ApiOkResponse({ type: UserResponse })
-  @ApiForbiddenResponse({ description: 'Origem não permitida.' })
-  @ApiHeader({
-    name: 'Origin',
-    required: false,
-    description: 'Obrigatório para autenticação por cookie; não exigido para Bearer mobile.',
-  })
+  @UpdateProfileApi()
   async profile(@Req() req: Request, @Body() body: UpdateProfileDto) {
     const c = credentials(req);
     if (c.channel === 'WEB') this.origin(req);
@@ -295,18 +204,14 @@ export class ManagerGuard implements CanActivate {
   }
 }
 
-@ApiTags('Gestão')
-@ApiForbiddenResponse({ description: 'Acesso exclusivo do gestor.' })
+@ManagementApi()
 @Controller('management')
 @UseGuards(ManagerGuard)
 export class ManagementController {
   constructor(private readonly sessions: SessionsService) {}
 
   @Get('me')
-  @ApiUnauthorizedResponse({ description: 'Sessão inválida ou expirada.' })
-  @ApiCookieAuth(AUTH_SCHEMES.access)
-  @ApiBearerAuth(AUTH_SCHEMES.mobile)
-  @ApiOkResponse({ type: UserResponse })
+  @ManagementCurrentUserApi()
   @Header('Cache-Control', 'no-store')
   me(@Req() req: Request) {
     const c = credentials(req);
