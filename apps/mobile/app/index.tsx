@@ -27,6 +27,7 @@ export default function Home() {
       <Link href={status === 'authenticated' ? '/profile' : '/login'}>
         {status === 'authenticated' ? 'Meu perfil' : 'Entrar ou criar conta'}
       </Link>
+      {status === 'authenticated' && <Link href="/appointments">Meus agendamentos</Link>}
       <Button
         title={query.isFetching ? 'Atualizando…' : 'Atualizar catálogo'}
         disabled={query.isFetching}

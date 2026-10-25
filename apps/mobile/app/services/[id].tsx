@@ -160,7 +160,25 @@ export default function ServiceDetails() {
                 />
               ))}
               {selectedStartAt && (
-                <Message text="Horário selecionado. Esta consulta não garante a reserva; a confirmação futura revalidará a disponibilidade no servidor." />
+                <View style={{ gap: 8 }}>
+                  <Message text="Horário selecionado. A confirmação revalidará a disponibilidade no servidor." />
+                  <Link
+                    href={{
+                      pathname: '/appointments/review',
+                      params: {
+                        serviceId: selection.service.id,
+                        professionalId: selection.professional.id,
+                        startAt: selectedStartAt,
+                        localDate: date,
+                        localTime:
+                          availability?.slots.find((slot) => slot.startAt === selectedStartAt)
+                            ?.localTime ?? '',
+                      },
+                    }}
+                  >
+                    Revisar e confirmar agendamento
+                  </Link>
+                </View>
               )}
             </View>
           )}

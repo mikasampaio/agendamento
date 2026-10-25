@@ -29,6 +29,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public details?: unknown,
   ) {
     super(message);
   }
@@ -66,7 +67,13 @@ export class SessionClient {
     this.writes = next.catch(() => {});
     return next;
   }
-  private async raw<T>(path: string, body?: unknown, method = 'POST', access?: string): Promise<T> {
+  private async raw<T>(
+    path: string,
+    body?: unknown,
+    method = 'POST',
+    access?: string,
+    headers: Record<string, string> = {},
+  ): Promise<T> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10_000);
     try {
@@ -77,6 +84,7 @@ export class SessionClient {
         headers: {
           ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
           ...(access ? { Authorization: `Bearer ${access}` } : {}),
+          ...headers,
         },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
@@ -85,6 +93,7 @@ export class SessionClient {
         throw new ApiError(
           res.status,
           typeof data.message === 'string' ? data.message : 'Não foi possível concluir.',
+          data,
         );
       return data;
     } catch (error) {
@@ -202,18 +211,23 @@ export class SessionClient {
       await this.storage.deleteItemAsync(KEY);
     });
   }
-  async request<T>(path: string, body?: unknown, method = 'GET'): Promise<T> {
+  async request<T>(
+    path: string,
+    body?: unknown,
+    method = 'GET',
+    headers: Record<string, string> = {},
+  ): Promise<T> {
     const version = this.epoch;
     try {
       let result: T;
       try {
-        result = await this.raw<T>(path, body, method, this.accessToken ?? undefined);
+        result = await this.raw<T>(path, body, method, this.accessToken ?? undefined, headers);
       } catch (error) {
         if (!(error instanceof ApiError) || error.status !== 401 || version !== this.epoch)
           throw error;
         await this.renew();
         if (version !== this.epoch) throw new ApiError(401, 'Sessão encerrada.');
-        result = await this.raw<T>(path, body, method, this.accessToken ?? undefined);
+        result = await this.raw<T>(path, body, method, this.accessToken ?? undefined, headers);
       }
       if (version !== this.epoch)
         throw new ApiError(401, 'Resposta de uma sessão anterior descartada.');
