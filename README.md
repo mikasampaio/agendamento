@@ -1,6 +1,6 @@
 # Barbearia — portfólio mobile e front-end
 
-Barbearia fictícia de uma unidade: app React Native/Expo, painel Next.js e API NestJS com PostgreSQL/Prisma. Fundação, autenticação, catálogo, profissionais, disponibilidade e criação/consulta de agendamentos estão implementados. Cancelamento, reagendamento, gestão do atendimento e pagamentos ficam para etapas posteriores.
+Barbearia fictícia de uma unidade: app React Native/Expo, painel Next.js e API NestJS com PostgreSQL/Prisma. Fundação, autenticação, catálogo, profissionais, disponibilidade e criação/consulta, cancelamento e reagendamento estão implementados. Gestão do atendimento e pagamentos ficam para etapas posteriores.
 
 ## Requisitos
 
@@ -200,3 +200,21 @@ O app lista próximos, histórico e detalhes somente da conta autenticada. O pai
 No PostgreSQL, constraints de exclusão com `btree_gist` impedem sobreposição de intervalos por profissional e por cliente, inclusive sob concorrência. Atendimento consecutivo é permitido porque o fim é exclusivo. Reserva, evento de criação e resultado idempotente são gravados na mesma transação. A migração `202610250004_appointments` habilita a extensão, portanto a hospedagem futura precisa oferecer `btree_gist`.
 
 O teste `apps/api/test/appointments.test.mjs`, incluído em `pnpm test:integration`, usa PostgreSQL real e cobre duas confirmações simultâneas, sobreposição parcial, idempotência, propriedade, manipulação do corpo, snapshots e agenda do gestor. Mocks não substituem essa verificação.
+
+
+## Cancelamento e reagendamento
+
+No app, abra os detalhes de uma reserva confirmada para cancelar (com confirmação) ou buscar e revisar um novo horário. Cliente age somente sobre reservas próprias até exatamente duas horas antes do início; fora do prazo, entre em contato com o estabelecimento. No painel, as ações ficam no detalhe da agenda e exigem motivo; gestor pode alterar antes do início. O histórico mostra responsável, motivo e intervalos anterior/novo no fuso da unidade.
+
+| Método e rota                                            | Uso                                                                  |
+| -------------------------------------------------------- | -------------------------------------------------------------------- |
+| `GET /appointments/:id/slots?date=AAAA-MM-DD`            | Novos horários com duração preservada; proprietário autenticado      |
+| `POST /appointments/:id/cancel`                          | Corpo `{ "reason": "opcional" }` ou `{}`                             |
+| `POST /appointments/:id/reschedule`                      | Corpo `{ "startAt": "instante ISO com fuso", "reason": "opcional" }` |
+| `GET /management/appointments/:id/slots?date=AAAA-MM-DD` | Busca protegida por ManagerGuard                                     |
+| `POST /management/appointments/:id/cancel`               | Cancelamento com motivo obrigatório                                  |
+| `POST /management/appointments/:id/reschedule`           | Reagendamento com motivo obrigatório                                 |
+
+Todos os POSTs de alteração exigem `Idempotency-Key`; escritas por cookie exigem Origin do painel. Reutilize chave e corpo após falha de rede. `409 CHANGE_DEADLINE_EXPIRED` indica prazo vencido; `SLOT_UNAVAILABLE`/`CLIENT_TIME_CONFLICT` indicam conflito; `IDEMPOTENCY_KEY_REUSED` indica conteúdo diferente para uma chave já usada. Cancelar novamente não duplica efeitos. Reagendar é atômico: falha conserva a reserva original. Serviço, profissional, preço e duração permanecem os contratados; destino segue a janela de disponibilidade de 1h a 30 dias.
+
+O app oferece recuperação da tentativa incerta em Meus agendamentos e no detalhe. O painel mantém a chave em memória: mantenha a página aberta para recuperar o resultado. Após recuperar, consulte os detalhes atualizados. Não há novas variáveis nem dependências. A migração é aplicada com `pnpm db:migrate`; `pnpm test:integration` cobre as garantias com PostgreSQL real.

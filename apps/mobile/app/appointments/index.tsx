@@ -4,8 +4,10 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import {
   type Appointment,
   hasPendingAppointment,
+  hasPendingAppointmentChange,
   listAppointments,
   recoverAppointment,
+  recoverAppointmentChange,
 } from '../../src/appointments';
 import { money } from '../../src/catalog';
 import { useSession } from '../../src/session';
@@ -17,6 +19,7 @@ export default function Appointments() {
   const [history, setHistory] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [pendingChange, setPendingChange] = useState(false);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -31,15 +34,17 @@ export default function Appointments() {
     setMessage('');
 
     try {
-      const [next, previous, hasPending] = await Promise.all([
+      const [next, previous, hasPending, hasChange] = await Promise.all([
         listAppointments(client, 'upcoming'),
         listAppointments(client, 'history'),
         hasPendingAppointment(),
+        hasPendingAppointmentChange(),
       ]);
 
       setUpcoming(next);
       setHistory(previous);
       setPending(hasPending);
+      setPendingChange(hasChange);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Não foi possível carregar.');
     } finally {
@@ -53,14 +58,16 @@ export default function Appointments() {
     }, [load]),
   );
 
-  async function recover() {
+  async function recover(change = false) {
     if (busy) return;
 
     setBusy(true);
     setMessage('Recuperando tentativa…');
 
     try {
-      const appointment = await recoverAppointment(client);
+      const appointment = change
+        ? await recoverAppointmentChange(client)
+        : await recoverAppointment(client);
 
       if (appointment)
         router.push({ pathname: '/appointments/[id]', params: { id: appointment.id } });
@@ -99,6 +106,13 @@ export default function Appointments() {
       <Link href="/">Voltar ao início</Link>
       {status !== 'authenticated' && <Link href="/login">Entre para consultar</Link>}
       {loading && <ActivityIndicator accessibilityLabel="Carregando agendamentos" />}
+      {pendingChange && status === 'authenticated' && (
+        <Button
+          title="Recuperar cancelamento ou reagendamento pendente"
+          disabled={busy}
+          onPress={() => void recover(true)}
+        />
+      )}
       {pending && (
         <Button
           title={busy ? 'Recuperando…' : 'Recuperar confirmação pendente'}

@@ -54,7 +54,10 @@ export class AvailabilityService {
     };
   }
 
-  async slots(query: AvailabilityQueryDto) {
+  async slots(
+    query: AvailabilityQueryDto,
+    preserved?: { durationMinutes: number; excludeId: string },
+  ) {
     if (!parseDate(query.date)) throw new BadRequestException('Data inválida.');
 
     const [timezone, qualification] = await Promise.all([
@@ -87,6 +90,7 @@ export class AvailabilityService {
       this.db.reservation.findMany({
         where: {
           professionalId: query.professionalId,
+          ...(preserved ? { id: { not: preserved.excludeId } } : {}),
           status: { not: 'CANCELLED' },
           startAt: { lt: dayEnd },
           endAt: { gt: dayStart },
@@ -95,7 +99,7 @@ export class AvailabilityService {
       }),
     ]);
 
-    const durationMinutes = qualification.service.durationMinutes;
+    const durationMinutes = preserved?.durationMinutes ?? qualification.service.durationMinutes;
     const slots = calculateSlots({
       date: query.date,
       timezone,
@@ -120,7 +124,13 @@ export class AvailabilityService {
 
   async validateReservation(
     tx: Prisma.TransactionClient,
-    input: { serviceId: string; professionalId: string; startAt: Date },
+    input: {
+      serviceId: string;
+      professionalId: string;
+      startAt: Date;
+      durationMinutes?: number;
+      excludeId?: string;
+    },
   ) {
     const establishment = await tx.establishment.findUnique({
       where: { id: 1 },
@@ -149,7 +159,8 @@ export class AvailabilityService {
     const earliest = now.getTime() + MINIMUM_ADVANCE_MINUTES * 60_000;
     const latest = now.getTime() + MAXIMUM_ADVANCE_DAYS * 86_400_000;
     const startAt = input.startAt;
-    const endAt = new Date(startAt.getTime() + qualification.service.durationMinutes * 60_000);
+    const durationMinutes = input.durationMinutes ?? qualification.service.durationMinutes;
+    const endAt = new Date(startAt.getTime() + durationMinutes * 60_000);
     const date = localDate(startAt, establishment.timezone);
     const startMinute = localMinute(startAt, establishment.timezone);
 
@@ -173,6 +184,7 @@ export class AvailabilityService {
     const reservations = await tx.reservation.findMany({
       where: {
         professionalId: input.professionalId,
+        ...(input.excludeId ? { id: { not: input.excludeId } } : {}),
         status: { not: 'CANCELLED' },
         startAt: { lt: endAt },
         endAt: { gt: startAt },
@@ -182,7 +194,7 @@ export class AvailabilityService {
     const available = isIntervalAvailable({
       localInterval: {
         startMinute,
-        endMinute: startMinute + qualification.service.durationMinutes,
+        endMinute: startMinute + durationMinutes,
       },
       startAt,
       endAt,

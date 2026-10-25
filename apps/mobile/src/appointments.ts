@@ -138,3 +138,81 @@ export function listAppointments(client: AuthenticatedClient, scope: 'upcoming' 
 export function appointmentDetail(client: AuthenticatedClient, id: string) {
   return client.request<Appointment>(`/appointments/${id}`);
 }
+
+type AppointmentChange = {
+  id: string;
+  action: 'cancel' | 'reschedule';
+  body: { reason?: string; startAt?: string };
+};
+type PendingChange = AppointmentChange & { key: string };
+const CHANGE_KEY = 'barbearia.pendingAppointmentChange';
+
+async function clearChange(key: string, store: AppointmentStorage) {
+  const saved = await store.getItemAsync(CHANGE_KEY);
+
+  if (saved && (JSON.parse(saved) as PendingChange).key === key) {
+    await store.deleteItemAsync(CHANGE_KEY);
+  }
+}
+
+export async function changeAppointment(
+  client: AuthenticatedClient,
+  change: AppointmentChange,
+  storage?: AppointmentStorage,
+) {
+  const store = storage ?? (await nativeStorage());
+  const saved = await store.getItemAsync(CHANGE_KEY);
+  const existing = saved ? (JSON.parse(saved) as PendingChange) : null;
+
+  if (
+    existing &&
+    JSON.stringify({ id: existing.id, action: existing.action, body: existing.body }) !==
+      JSON.stringify(change)
+  ) {
+    throw new Error(
+      'Existe uma alteração incerta. Recupere a tentativa anterior antes de continuar.',
+    );
+  }
+
+  const attempt = existing ?? { ...change, key: newKey() };
+
+  if (!existing) await store.setItemAsync(CHANGE_KEY, JSON.stringify(attempt));
+
+  try {
+    const result = await client.request<Appointment>(
+      `/appointments/${attempt.id}/${attempt.action}`,
+      attempt.body,
+      'POST',
+      { 'Idempotency-Key': attempt.key },
+    );
+    await clearChange(attempt.key, store);
+
+    return result;
+  } catch (error) {
+    if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+      await clearChange(attempt.key, store);
+    }
+
+    throw error;
+  }
+}
+
+export async function recoverAppointmentChange(
+  client: AuthenticatedClient,
+  storage?: AppointmentStorage,
+) {
+  const store = storage ?? (await nativeStorage());
+  const saved = await store.getItemAsync(CHANGE_KEY);
+
+  if (!saved) return null;
+
+  const { id, action, body } = JSON.parse(saved) as PendingChange;
+
+  return changeAppointment(client, { id, action, body }, store);
+}
+
+export async function hasPendingAppointmentChange(storage?: AppointmentStorage) {
+  const store = storage ?? (await nativeStorage());
+
+  return (await store.getItemAsync(CHANGE_KEY)) !== null;
+}

@@ -52,10 +52,15 @@ test('logout limpa credenciais/cache e descarta resposta privada atrasada antes 
   try {
     await f.client.login('ana', 'senha');
     f.cache.setQueryData(['profile'], user('ana'));
+    f.items.set(
+      'barbearia.pendingAppointmentChange',
+      JSON.stringify({ id: 'reservation-ana', key: 'key-ana', action: 'cancel', body: {} }),
+    );
     const late = f.client.request('/auth/me');
     const rejected = assert.rejects(late, /sessão anterior/);
     await f.client.logout();
     assert.equal(f.items.has('barbearia.refresh'), false);
+    assert.equal(f.items.has('barbearia.pendingAppointmentChange'), false);
     assert.equal(f.cache.getQueryData(['profile']), undefined);
     assert.equal(f.client.getSnapshot().user, null);
     await f.client.login('bia', 'senha');

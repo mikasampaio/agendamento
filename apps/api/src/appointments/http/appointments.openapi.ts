@@ -17,7 +17,12 @@ import {
 import type { SchemaObject } from '@nestjs/swagger/dist/interfaces/open-api-spec.interface';
 import { z } from 'zod';
 import { AUTH_SCHEMES } from '../../auth/http/session-cookies';
-import { CreateAppointmentDto } from '../dto/appointment.dto';
+import { slotsResponse } from '../../availability/http/availability.openapi';
+import {
+  CancelAppointmentDto,
+  CreateAppointmentDto,
+  RescheduleAppointmentDto,
+} from '../dto/appointment.dto';
 
 const serviceSnapshot = z.object({
   id: z.uuid(),
@@ -45,7 +50,12 @@ export const managementAppointmentResponse = clientAppointmentResponse.extend({
   events: z.array(
     z.object({
       id: z.uuid(),
-      type: z.literal('CREATED'),
+      type: z.enum(['CREATED', 'CANCELLED', 'RESCHEDULED']),
+      reason: z.string().nullable(),
+      previousStartAt: z.iso.datetime().nullable(),
+      previousEndAt: z.iso.datetime().nullable(),
+      newStartAt: z.iso.datetime().nullable(),
+      newEndAt: z.iso.datetime().nullable(),
       actorUserId: z.uuid(),
       createdAt: z.iso.datetime(),
     }),
@@ -139,4 +149,38 @@ export function DailyAgendaApi() {
 
 export function ManagementAppointmentDetailApi() {
   return applyDecorators(AppointmentResponse(managementAppointmentResponse));
+}
+
+export function ChangeAppointmentApi(action: 'cancel' | 'reschedule', manager: boolean) {
+  const dto = action === 'cancel' ? CancelAppointmentDto : RescheduleAppointmentDto;
+
+  return applyDecorators(
+    ApiBody({
+      schema: z.toJSONSchema(manager ? dto.schema.required({ reason: true }) : dto.schema, {
+        target: 'openapi-3.0',
+        io: 'input',
+      }) as SchemaObject,
+    }),
+    ApiHeader({
+      name: 'Idempotency-Key',
+      required: true,
+      description: 'Reutilize a mesma chave e corpo em tentativas incertas.',
+    }),
+    AppointmentResponse(manager ? managementAppointmentResponse : clientAppointmentResponse),
+    ApiBadRequestResponse({
+      description: 'Corpo ou chave inválidos; gestor deve informar motivo.',
+    }),
+    ApiNotFoundResponse({ description: 'Agendamento inexistente ou de outro cliente.' }),
+    ApiConflictResponse({
+      description: 'Prazo vencido, estado inválido, conflito ou chave reutilizada.',
+    }),
+  );
+}
+
+export function ChangeSlotsApi() {
+  return applyDecorators(
+    ApiQuery({ name: 'date', type: String, format: 'date' }),
+    AppointmentResponse(slotsResponse),
+    ApiConflictResponse({ description: 'Prazo vencido ou estado inválido.' }),
+  );
 }

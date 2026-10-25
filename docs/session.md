@@ -119,3 +119,8 @@ Em desenvolvimento/teste, `/docs` fornece a UI Swagger e `/docs-json` o contrato
 ### Gestão do catálogo
 
 `/management/catalog/*` reutiliza `ManagerGuard`, que verifica a sessão/papel em cada chamada. Nas escritas com cookie, exige o Origin igual ao WEB_ORIGIN. Clientes recebem 403 em todas as operações, inclusive consulta administrativa. `/catalog/*` é público e só oferece dados necessários de serviços/profissionais ativos. Nenhum token novo é persistido para o catálogo.
+
+
+### Sessão nas alterações de agendamento
+
+Cancelamento e reagendamento usam a mesma autenticação por chamada: proprietário `CLIENT` no app e `ManagerGuard` no painel, com Origin obrigatório em escritas por cookie. A tentativa incerta mobile (ID, ação, corpo e chave) fica em SecureStore e é limpa na saída, expiração ou troca de conta. Nenhum perfil privado é persistido junto à tentativa; respostas tardias continuam sujeitas à versão da sessão. O painel mantém apenas a tentativa em memória. Detalhes das regras e locks em [architecture.md](architecture.md#cancelamento-e-reagendamento-25102026).

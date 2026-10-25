@@ -3,9 +3,12 @@ import { test } from 'node:test';
 import {
   type Appointment,
   type AppointmentRequest,
+  changeAppointment,
   createAppointment,
   hasPendingAppointment,
+  hasPendingAppointmentChange,
   recoverAppointment,
+  recoverAppointmentChange,
 } from './appointments';
 import { ApiError } from './session-client';
 
@@ -141,4 +144,108 @@ test('erro determinístico limpa a tentativa pendente', async () => {
 
   await assert.rejects(createAppointment(client, request, fixture.storage), /Horário ocupado/);
   assert.equal(await hasPendingAppointment(fixture.storage), false);
+});
+
+test('alteração incerta mantém chave e corpo; bloqueia nova alteração e recupera após reiniciar', async () => {
+  const fixture = storageFixture();
+  const change = {
+    id: appointment.id,
+    action: 'reschedule' as const,
+    body: { startAt: '2026-10-28T12:00:00.000Z' },
+  };
+  let key = '';
+  const failing = {
+    request: async <_T>(
+      _path: string,
+      _body?: unknown,
+      _method?: string,
+      headers?: Record<string, string>,
+    ) => {
+      key = headers?.['Idempotency-Key'] ?? '';
+      throw new ApiError(0, 'Sem conexão');
+    },
+  };
+
+  await assert.rejects(changeAppointment(failing, change, fixture.storage), /Sem conexão/);
+  assert.equal(await hasPendingAppointmentChange(fixture.storage), true);
+  await assert.rejects(
+    changeAppointment(failing, { ...change, action: 'cancel', body: {} }, fixture.storage),
+    /alteração incerta/,
+  );
+  let calls = 0;
+  const recovered = await recoverAppointmentChange(
+    {
+      request: async <T>(
+        path: string,
+        body?: unknown,
+        method?: string,
+        headers?: Record<string, string>,
+      ) => {
+        calls++;
+        assert.equal(path, `/appointments/${appointment.id}/reschedule`);
+        assert.equal(method, 'POST');
+        assert.equal(headers?.['Idempotency-Key'], key);
+        assert.deepEqual(body, change.body);
+
+        return appointment as T;
+      },
+    },
+    fixture.storage,
+  );
+
+  assert.equal(calls, 1);
+  assert.equal(recovered?.id, appointment.id);
+  assert.equal(await hasPendingAppointmentChange(fixture.storage), false);
+});
+
+test('conflito e prazo vencido limpam tentativa; erro de servidor preserva resultado incerto', async () => {
+  for (const status of [409, 500]) {
+    const fixture = storageFixture();
+    const client = {
+      request: async <_T>() => {
+        throw new ApiError(status, status === 409 ? 'Prazo vencido' : 'Erro de servidor');
+      },
+    };
+
+    await assert.rejects(
+      changeAppointment(
+        client,
+        { id: appointment.id, action: 'cancel', body: {} },
+        fixture.storage,
+      ),
+    );
+    assert.equal(await hasPendingAppointmentChange(fixture.storage), status === 500);
+  }
+});
+
+test('resposta tardia de alteração anterior não apaga nova tentativa', async () => {
+  const fixture = storageFixture();
+  let rejectRequest!: (error: Error) => void;
+  let started!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const request = changeAppointment(
+    {
+      request: <T>() =>
+        new Promise<T>((_resolve, reject) => {
+          rejectRequest = reject;
+          started();
+        }),
+    },
+    { id: appointment.id, action: 'cancel', body: {} },
+    fixture.storage,
+  );
+  const rejected = assert.rejects(request, /sessão anterior/);
+  await ready;
+  const replacement = JSON.stringify({
+    id: 'new-reservation',
+    key: 'new-key',
+    action: 'cancel',
+    body: {},
+  });
+  fixture.values.set('barbearia.pendingAppointmentChange', replacement);
+  rejectRequest(new ApiError(401, 'Resposta de sessão anterior'));
+  await rejected;
+  assert.equal(fixture.values.get('barbearia.pendingAppointmentChange'), replacement);
 });

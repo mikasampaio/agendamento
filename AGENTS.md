@@ -4,7 +4,7 @@
 
 - Produto autoral de portfólio para barbearia fictícia, uma unidade. App cliente Expo/React Native, painel Next.js, API NestJS e PostgreSQL/Prisma.
 - Fonte do escopo: https://app.notion.com/p/4035713e6e4980d18bd7ca6542523e96 e decisões humanas registradas em `docs/architecture.md`.
-- Etapa atual autorizada: autenticação/autorização, catálogo, estabelecimento, profissionais, expediente, bloqueios, disponibilidade, criação e consulta de agendamentos nos três projetos. Cancelamento, reagendamento, atendimento de balcão e transições operacionais continuam fora do escopo sem nova solicitação.
+- Etapa atual autorizada: autenticação/autorização, catálogo, estabelecimento, profissionais, expediente, bloqueios, disponibilidade, criação, consulta, cancelamento e reagendamento nos três projetos. Atendimento de balcão e transições operacionais continuam fora do escopo sem nova solicitação.
 - Não adicionar microsserviços, pagamentos, marketplace, múltiplas unidades, push ou infraestrutura paga por iniciativa própria.
 - Não inventar requisitos ausentes. Diferenciar decisões aprovadas, propostas e pendências. Explicar custos relevantes para que o autor consiga defender o projeto em entrevistas.
 

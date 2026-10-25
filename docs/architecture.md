@@ -2,7 +2,7 @@
 
 ## Contexto
 
-Fonte: [escopo no Notion](https://app.notion.com/p/4035713e6e4980d18bd7ca6542523e96). Arquitetura aprovada pelo autor em 24/10/2026, com início sem custo. Fundação, autenticação/autorização, catálogo, configuração de profissionais, disponibilidade, criação e consulta de agendamentos foram implementados. Cancelamento, reagendamento e gestão operacional do atendimento continuam fora desta entrega.
+Fonte: [escopo no Notion](https://app.notion.com/p/4035713e6e4980d18bd7ca6542523e96). Arquitetura aprovada pelo autor em 24/10/2026, com início sem custo. Fundação, autenticação/autorização, catálogo, configuração de profissionais, disponibilidade, criação e consulta de agendamentos foram implementados. Cancelamento e reagendamento foram autorizados explicitamente em 25/10/2026 e incluídos nos três projetos. Gestão operacional do atendimento continua fora desta entrega.
 
 O objetivo é demonstrar competências mobile/front-end em nível Pleno com um fluxo confiável e decisões defensáveis. Trata-se de barbearia fictícia, sem operação comercial ou métricas de uso reais.
 
@@ -17,7 +17,7 @@ O objetivo é demonstrar competências mobile/front-end em nível Pleno com um f
 - Android primeiro; iOS e push ficam para evolução. Nenhum serviço pago nesta etapa.
 - Conclusão/falta não deve disponibilizar o restante do intervalo previsto.
 
-O restante dos fluxos, permissões, histórico e critérios de qualidade segue o escopo lido. Cancelamento, reagendamento, atendimento imediato e resolução de desativações pelo gestor ainda precisam de aceite específico antes da implementação.
+O restante dos fluxos, permissões, histórico e critérios de qualidade segue o escopo lido. Atendimento imediato e resolução de desativações pelo gestor ainda precisam de aceite específico antes da implementação. Cancelamento e reagendamento receberam esse aceite em 25/10/2026.
 
 ## Organização
 
@@ -168,3 +168,20 @@ Idempotência é escopada por usuário, operação e chave. Um hash do corpo nor
 Consultas do cliente sempre filtram por `clientId`; uma reserva alheia é indistinguível de uma inexistente. Próximos são confirmações com início futuro; histórico reúne início passado ou status não confirmado. Instantes persistem em UTC e as respostas incluem data/hora civil calculadas no fuso do estabelecimento, evitando interpretação pelo fuso do dispositivo.
 
 O teste HTTP `appointments.test.mjs` usa a API compilada e PostgreSQL real. Ele dispara confirmações simultâneas, comprova as constraints, testa sobreposição parcial, conflito do mesmo cliente em profissionais diferentes, repetição/recuperação idempotente, rejeição de chave alterada, snapshots, evento e autorização por proprietário. Não há mock para garantias transacionais.
+
+
+## Cancelamento e reagendamento (25/10/2026)
+
+Autorização explícita do autor nesta etapa: cancelamento e reagendamento no app, painel e API. Cliente altera somente reservas próprias `CONFIRMED`, com início a pelo menos 120 minutos do relógio do servidor (igualdade aceita). Após esse limite a API retorna `409 CHANGE_DEADLINE_EXPIRED` e orienta contato com o estabelecimento. Gestor pode agir enquanto o início é estritamente futuro e deve informar motivo de 1–500 caracteres. Cancelamento preserva a reserva e o intervalo histórico com status `CANCELLED`; repeti-lo não registra outro evento, mesmo com nova chave.
+
+Reagendamento altera apenas início/fim, preservando serviço, profissional, nome, valor e duração contratada. `AvailabilityService` recebe duração e exclusão da própria reserva como parâmetros internos: busca e validação de slots não recebem duração autoritativa do cliente. A seleção continua exigindo serviço/profissional ativos e habilitação vigente, expediente, bloqueios e a janela de destino de 60 minutos a 30 dias da criação. O gestor também segue essa janela de destino; a exceção do gestor refere-se ao prazo para alterar a reserva original. A resolução de catálogo desativado permanece pendente.
+
+As alterações usam DTOs Zod estritos, pipes, guards e respostas padrão do NestJS 11, seguindo [controllers](https://docs.nestjs.com/controllers) e o padrão existente de decorators documentais compostos. Não foram adicionadas dependências ou infraestrutura. O `ManagerGuard` disponibiliza o identificador autenticado ao handler e mantém a exigência de Origin em escritas por cookie; o corpo não aceita identidade ou status.
+
+A transação bloqueia o autor (serializa chaves idempotentes), o cliente da reserva e o profissional, antes de reler a reserva e validar o prazo/estado. Para cliente, o autor já é o próprio cliente; para gestor há um lock adicional na sua linha. A ordem cliente→profissional permanece compatível com criação e configuração. O novo horário é validado antes do update, sem cancelar temporariamente a reserva. Conflito de cliente exclui a própria reserva; constraints PostgreSQL continuam sendo a proteção final contra sobreposição. Falha em validação, update, evento ou idempotência desfaz toda a transação.
+
+Eventos `CANCELLED`/`RESCHEDULED` registram autor, motivo opcional para cliente/obrigatório para gestor, início/fim anterior e novo (destino nulo no cancelamento). Reagendar para o próprio horário não altera o registro nem cria evento. A migração remove a unicidade de reserva no registro idempotente, pois uma reserva admite várias operações. Autor/operação/chave continua único. Cada alteração bem-sucedida guarda o JSON de resultado atomicamente: a repetição com o mesmo corpo devolve essa fotografia mesmo após outra alteração ou vencimento do prazo; corpo diferente retorna `409 IDEMPOTENCY_KEY_REUSED`. Detalhes/listas devem ser recarregados para o estado atual. O custo é uma fotografia por operação; retenção permanece uma decisão operacional futura.
+
+O mobile guarda somente chave, ID, ação e corpo da alteração incerta em SecureStore. Recuperação repete exatamente a mesma requisição, inclusive após reiniciar o app, sem criar nova chave. Sucesso/erro HTTP determinístico limpam a tentativa; rede/erro 5xx a preservam. Logout, expiração e troca de conta limpam essa tentativa, e respostas de sessão anterior continuam descartadas. A lista permite recuperar cancelamento/reagendamento pendente. O painel mantém a tentativa incerta em memória e pede manter a página aberta para recuperá-la; não há persistência de credenciais ou perfis em Web Storage.
+
+O app oferece confirmação de cancelamento, busca por data civil, seleção, revisão com horário anterior/novo e resultado; listas recarregam em foco e detalhes após operação. O painel exige motivo, revisa o novo horário e exibe histórico no fuso do estabelecimento. Falhas de prazo e conflito mantêm as mensagens específicas da API. PostgreSQL real testa rollback, disputa simultânea, liberação, autorização, duração preservada após edição do catálogo, replay sem novos eventos, Origin e limites de ±1 ms em torno das duas horas. Testes mobile cobrem recuperação de chave/corpo e limpeza da tentativa.

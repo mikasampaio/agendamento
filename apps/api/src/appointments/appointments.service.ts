@@ -37,7 +37,17 @@ const reservationSelection = {
   professional: { select: { id: true, name: true } },
   client: { select: { id: true, name: true, phone: true, email: true } },
   events: {
-    select: { id: true, type: true, createdAt: true, actorUserId: true },
+    select: {
+      id: true,
+      type: true,
+      createdAt: true,
+      actorUserId: true,
+      reason: true,
+      previousStartAt: true,
+      previousEndAt: true,
+      newStartAt: true,
+      newEndAt: true,
+    },
     orderBy: { createdAt: 'asc' as const },
   },
 } as const;
@@ -185,6 +195,175 @@ export class AppointmentsService {
     }
   }
 
+  async change(
+    actorId: string,
+    manager: boolean,
+    id: string,
+    key: string,
+    action: 'cancel' | 'reschedule',
+    data: { reason?: string; startAt?: string },
+  ) {
+    if (manager && !data.reason) throw new BadRequestException('Informe o motivo da alteração.');
+
+    const operation = action === 'cancel' ? 'CANCEL_APPOINTMENT' : 'RESCHEDULE_APPOINTMENT';
+    const startAt = data.startAt ? new Date(data.startAt) : undefined;
+    const requestHash = digest(
+      JSON.stringify({ id, reason: data.reason ?? null, startAt: startAt?.toISOString() ?? null }),
+    );
+
+    try {
+      return await this.db.$transaction(
+        async (tx) => {
+          // Serialize keys per actor, then use the same client/professional lock order as creation.
+          await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${actorId}::uuid FOR UPDATE`;
+
+          const existing = await tx.idempotencyRecord.findUnique({
+            where: { userId_operation_key: { userId: actorId, operation, key } },
+          });
+
+          if (existing) {
+            if (existing.requestHash !== requestHash)
+              throw new ConflictException({
+                code: 'IDEMPOTENCY_KEY_REUSED',
+                message: 'Esta chave já foi usada com outro conteúdo.',
+              });
+
+            return existing.result;
+          }
+
+          const original = await tx.reservation.findFirst({
+            where: { id, ...(manager ? {} : { clientId: actorId }) },
+          });
+
+          if (!original) throw new NotFoundException('Agendamento não encontrado.');
+
+          if (original.clientId && original.clientId !== actorId) {
+            await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${original.clientId}::uuid FOR UPDATE`;
+          }
+
+          await tx.$queryRaw`SELECT id FROM "Professional" WHERE id = ${original.professionalId}::uuid FOR UPDATE`;
+
+          const reservation = await tx.reservation.findUniqueOrThrow({ where: { id } });
+          const repeatedCancel = action === 'cancel' && reservation.status === 'CANCELLED';
+
+          if (!repeatedCancel) {
+            this.assertChangeAllowed(reservation, manager);
+
+            let endAt: Date | undefined;
+
+            if (action === 'reschedule') {
+              if (!startAt) throw new BadRequestException('Escolha o novo horário.');
+
+              const validated = await this.availability.validateReservation(tx, {
+                serviceId: reservation.serviceId,
+                professionalId: reservation.professionalId,
+                startAt,
+                durationMinutes: reservation.durationMinutes,
+                excludeId: id,
+              });
+              endAt = validated.endAt;
+
+              const conflict = await tx.reservation.findFirst({
+                where: {
+                  id: { not: id },
+                  clientId: reservation.clientId,
+                  status: { not: 'CANCELLED' },
+                  startAt: { lt: endAt },
+                  endAt: { gt: startAt },
+                },
+              });
+
+              if (reservation.clientId && conflict)
+                throw new ConflictException({
+                  code: 'CLIENT_TIME_CONFLICT',
+                  message: 'O cliente já possui outro agendamento nesse intervalo.',
+                });
+            }
+
+            const moved =
+              action === 'reschedule' && startAt?.getTime() !== reservation.startAt.getTime();
+
+            if (action === 'cancel' || moved) {
+              await tx.reservation.update({
+                where: { id },
+                data: action === 'cancel' ? { status: 'CANCELLED' } : { startAt, endAt },
+              });
+              await tx.reservationEvent.create({
+                data: {
+                  reservationId: id,
+                  type: action === 'cancel' ? 'CANCELLED' : 'RESCHEDULED',
+                  actorUserId: actorId,
+                  reason: data.reason ?? null,
+                  previousStartAt: reservation.startAt,
+                  previousEndAt: reservation.endAt,
+                  newStartAt: action === 'reschedule' ? startAt : null,
+                  newEndAt: action === 'reschedule' ? endAt : null,
+                },
+              });
+            }
+          }
+
+          const updated = await tx.reservation.findUniqueOrThrow({
+            where: { id },
+            select: reservationSelection,
+          });
+          const establishment = await tx.establishment.findUniqueOrThrow({ where: { id: 1 } });
+          const result = manager
+            ? this.toManagementResponse(updated, establishment.timezone)
+            : this.toClientResponse(updated, establishment.timezone);
+
+          await tx.idempotencyRecord.create({
+            data: { userId: actorId, operation, key, requestHash, reservationId: id, result },
+          });
+
+          return result;
+        },
+        { maxWait: 5_000, timeout: 10_000 },
+      );
+    } catch (error) {
+      if (this.isOverlapConstraint(error))
+        throw new ConflictException({
+          code: 'SLOT_UNAVAILABLE',
+          message: 'Este horário não está mais disponível. A reserva original foi mantida.',
+        });
+
+      throw error;
+    }
+  }
+
+  async changeSlots(actorId: string, manager: boolean, id: string, date: string) {
+    const reservation = await this.db.reservation.findFirst({
+      where: { id, ...(manager ? {} : { clientId: actorId }) },
+    });
+
+    if (!reservation) throw new NotFoundException('Agendamento não encontrado.');
+
+    this.assertChangeAllowed(reservation, manager);
+
+    return this.availability.slots(
+      { serviceId: reservation.serviceId, professionalId: reservation.professionalId, date },
+      { durationMinutes: reservation.durationMinutes, excludeId: id },
+    );
+  }
+
+  private assertChangeAllowed(reservation: { status: string; startAt: Date }, manager: boolean) {
+    if (reservation.status !== 'CONFIRMED')
+      throw new ConflictException({
+        code: 'APPOINTMENT_NOT_CONFIRMED',
+        message: 'Somente agendamentos confirmados podem ser alterados.',
+      });
+
+    const remaining = reservation.startAt.getTime() - this.clock.now().getTime();
+
+    if (manager ? remaining <= 0 : remaining < 120 * 60_000)
+      throw new ConflictException({
+        code: 'CHANGE_DEADLINE_EXPIRED',
+        message: manager
+          ? 'O agendamento já começou.'
+          : 'O prazo de 2 horas venceu. Entre em contato com o estabelecimento.',
+      });
+  }
+
   async attempt(clientId: string, idempotencyKey: string) {
     const record = await this.db.idempotencyRecord.findUnique({
       where: {
@@ -299,6 +478,10 @@ export class AppointmentsService {
       events: reservation.events.map((event) => ({
         ...event,
         createdAt: event.createdAt.toISOString(),
+        previousStartAt: event.previousStartAt?.toISOString() ?? null,
+        previousEndAt: event.previousEndAt?.toISOString() ?? null,
+        newStartAt: event.newStartAt?.toISOString() ?? null,
+        newEndAt: event.newEndAt?.toISOString() ?? null,
       })),
     };
   }

@@ -26,6 +26,8 @@ enum ReservationStatus {
 }
 
 enum ReservationEventType {
+  CANCELLED
+  RESCHEDULED
   CREATED
 }
 
@@ -136,35 +138,40 @@ model ExceptionalBlock {
 }
 
 model Reservation {
-  id                String             @id @default(uuid()) @db.Uuid
-  professionalId    String             @db.Uuid
-  professional      Professional       @relation(fields: [professionalId], references: [id], onDelete: Restrict)
-  serviceId         String             @db.Uuid
-  service           Service            @relation(fields: [serviceId], references: [id], onDelete: Restrict)
-  clientId          String?            @db.Uuid
-  client            User?              @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  startAt           DateTime           @db.Timestamptz(3)
-  endAt             DateTime           @db.Timestamptz(3)
-  status            ReservationStatus  @default(CONFIRMED)
-  serviceName       String             @db.VarChar(100)
-  priceCents        Int
-  durationMinutes   Int
-  createdAt         DateTime           @default(now()) @db.Timestamptz(3)
-  events            ReservationEvent[]
-  idempotencyRecord IdempotencyRecord?
+  id                 String              @id @default(uuid()) @db.Uuid
+  professionalId     String              @db.Uuid
+  professional       Professional        @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  serviceId          String              @db.Uuid
+  service            Service             @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  clientId           String?             @db.Uuid
+  client             User?               @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  startAt            DateTime            @db.Timestamptz(3)
+  endAt              DateTime            @db.Timestamptz(3)
+  status             ReservationStatus   @default(CONFIRMED)
+  serviceName        String              @db.VarChar(100)
+  priceCents         Int
+  durationMinutes    Int
+  createdAt          DateTime            @default(now()) @db.Timestamptz(3)
+  events             ReservationEvent[]
+  idempotencyRecords IdempotencyRecord[]
 
   @@index([professionalId, startAt, endAt])
   @@index([clientId, startAt, endAt])
 }
 
 model ReservationEvent {
-  id            String               @id @default(uuid()) @db.Uuid
-  reservationId String               @db.Uuid
-  reservation   Reservation          @relation(fields: [reservationId], references: [id], onDelete: Restrict)
-  type          ReservationEventType
-  actorUserId   String               @db.Uuid
-  actorUser     User                 @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
-  createdAt     DateTime             @default(now()) @db.Timestamptz(3)
+  id              String               @id @default(uuid()) @db.Uuid
+  reservationId   String               @db.Uuid
+  reservation     Reservation          @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  reason          String?              @db.VarChar(500)
+  previousStartAt DateTime?            @db.Timestamptz(3)
+  previousEndAt   DateTime?            @db.Timestamptz(3)
+  newStartAt      DateTime?            @db.Timestamptz(3)
+  newEndAt        DateTime?            @db.Timestamptz(3)
+  type            ReservationEventType
+  actorUserId     String               @db.Uuid
+  actorUser       User                 @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  createdAt       DateTime             @default(now()) @db.Timestamptz(3)
 
   @@index([reservationId, createdAt])
 }
@@ -176,11 +183,13 @@ model IdempotencyRecord {
   operation     String      @db.VarChar(50)
   key           String      @db.VarChar(100)
   requestHash   String      @db.Char(64)
-  reservationId String      @unique @db.Uuid
+  reservationId String      @db.Uuid
   reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  result        Json?
   createdAt     DateTime    @default(now()) @db.Timestamptz(3)
 
   @@unique([userId, operation, key])
+  @@index([reservationId])
   @@index([createdAt])
 }
 

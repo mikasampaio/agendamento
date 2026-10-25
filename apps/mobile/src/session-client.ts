@@ -162,7 +162,10 @@ export class SessionClient {
     this.emit('loading');
     try {
       await this.flushPending();
-      await this.write(() => this.storage.deleteItemAsync(KEY));
+      await this.write(async () => {
+        await this.storage.deleteItemAsync(KEY);
+        await this.storage.deleteItemAsync('barbearia.pendingAppointmentChange');
+      });
       const tokens = await this.raw<Tokens>('/auth/login', { email, password });
       await this.install(tokens, version);
     } catch (error) {
@@ -209,6 +212,7 @@ export class SessionClient {
     await this.write(async () => {
       if (pendingToken) await this.queueRevocation(pendingToken);
       await this.storage.deleteItemAsync(KEY);
+      await this.storage.deleteItemAsync('barbearia.pendingAppointmentChange');
     });
   }
   async request<T>(

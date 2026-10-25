@@ -15,14 +15,22 @@ export class ApiError extends Error {
     super(message);
   }
 }
-async function send<T>(path: string, body?: unknown, method = 'POST'): Promise<T> {
+async function send<T>(
+  path: string,
+  body?: unknown,
+  method = 'POST',
+  headers: Record<string, string> = {},
+): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${base}${path}`, {
       method,
       credentials: 'include',
       cache: 'no-store',
-      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      headers: {
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...headers,
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
@@ -37,7 +45,12 @@ async function send<T>(path: string, body?: unknown, method = 'POST'): Promise<T
     );
   return data;
 }
-export async function api<T>(path: string, body?: unknown, method = 'POST'): Promise<T> {
+export async function api<T>(
+  path: string,
+  body?: unknown,
+  method = 'POST',
+  headers: Record<string, string> = {},
+): Promise<T> {
   const operation = async (): Promise<T> => {
     if (path === '/auth/web/refresh') {
       // Another tab may have renewed while this tab waited for the browser lock.
@@ -48,7 +61,7 @@ export async function api<T>(path: string, body?: unknown, method = 'POST'): Pro
         if (!(error instanceof ApiError) || error.status !== 401) throw error;
       }
     }
-    return send<T>(path, body, method);
+    return send<T>(path, body, method, headers);
   };
   if (path.startsWith('/auth/web/') && typeof navigator !== 'undefined' && navigator.locks) {
     return navigator.locks.request('barbearia-session', operation);

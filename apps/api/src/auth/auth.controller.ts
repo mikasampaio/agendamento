@@ -192,7 +192,8 @@ export class ManagerGuard implements CanActivate {
   async canActivate(context: ExecutionContext) {
     const req = context.switchToHttp().getRequest<Request>();
     const c = credentials(req);
-    await this.sessions.manager(c.access, c.channel);
+    const manager = await this.sessions.manager(c.access, c.channel);
+    (req as Request & { authenticatedManagerId: string }).authenticatedManagerId = manager.id;
 
     if (c.channel === 'WEB' && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
       const { webOrigin } = this.config.getOrThrow('app', { infer: true });

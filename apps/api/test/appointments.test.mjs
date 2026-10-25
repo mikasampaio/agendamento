@@ -318,6 +318,369 @@ test('agendamentos HTTP: concorrência, idempotência, snapshots e autorização
     assert.equal(upcoming.body.length > 0, true);
     assert.equal(history.status, 200);
     assert.deepEqual(history.body, []);
+    const change = (access, id, action, data = {}, key = randomUUID()) =>
+      request(`/appointments/${id}/${action}`, { access, method: 'POST', body: data, key });
+    const futureSlot = (hour, days = 1) =>
+      new Date(Date.parse(slot(hour)) + days * 86_400_000).toISOString();
+    const availabilityClock = app.get(
+      (await import('../dist/availability/availability-clock.js')).AvailabilityClock,
+    );
+    const actualNow = availabilityClock.now.bind(availabilityClock);
+
+    await test('reagendamento ocupado preserva original e duração; cliente não altera reserva alheia', async () => {
+      const original = await create(
+        loginOne.body.accessToken,
+        randomUUID(),
+        body(professionals[0], futureSlot(8)),
+      );
+      const occupied = await create(
+        loginTwo.body.accessToken,
+        randomUUID(),
+        body(professionals[0], futureSlot(10)),
+      );
+      assert.equal(original.status, 201);
+      assert.equal(occupied.status, 201);
+
+      for (const action of ['cancel', 'reschedule']) {
+        const denied = await change(
+          loginTwo.body.accessToken,
+          original.body.id,
+          action,
+          action === 'reschedule' ? { startAt: futureSlot(12) } : {},
+        );
+        assert.equal(denied.status, 404);
+      }
+      const hiddenSlots = await request(
+        `/appointments/${original.body.id}/slots?date=${futureSlot(12).slice(0, 10)}`,
+        { access: loginTwo.body.accessToken },
+      );
+      assert.equal(hiddenSlots.status, 404);
+
+      const conflict = await change(loginOne.body.accessToken, original.body.id, 'reschedule', {
+        startAt: occupied.body.startAt,
+      });
+      assert.equal(conflict.status, 409);
+      assert.equal(conflict.body.code, 'SLOT_UNAVAILABLE');
+      const unchanged = await db.reservation.findUniqueOrThrow({ where: { id: original.body.id } });
+      assert.equal(unchanged.startAt.toISOString(), original.body.startAt);
+      assert.equal(await db.reservationEvent.count({ where: { reservationId: unchanged.id } }), 1);
+
+      await db.service.update({ where: { id: service.id }, data: { durationMinutes: 60 } });
+      const keys = [randomUUID(), randomUUID()];
+      const candidates = [original.body, occupied.body];
+      const logins = [loginOne, loginTwo];
+      const results = await Promise.all(
+        candidates.map((reservation, index) =>
+          change(
+            logins[index].body.accessToken,
+            reservation.id,
+            'reschedule',
+            { startAt: futureSlot(12) },
+            keys[index],
+          ),
+        ),
+      );
+      assert.deepEqual(results.map(({ status }) => status).sort(), [200, 409]);
+      const winnerIndex = results.findIndex(({ status }) => status === 200);
+      const loserIndex = 1 - winnerIndex;
+      const winner = results[winnerIndex].body;
+      assert.equal(winner.service.durationMinutes, 45);
+      assert.equal(Date.parse(winner.endAt) - Date.parse(winner.startAt), 45 * 60_000);
+      const loser = await db.reservation.findUniqueOrThrow({
+        where: { id: candidates[loserIndex].id },
+      });
+      assert.equal(loser.startAt.toISOString(), candidates[loserIndex].startAt);
+      assert.equal(
+        await db.reservation.count({
+          where: {
+            professionalId: professionals[0],
+            startAt: new Date(futureSlot(12)),
+            status: 'CONFIRMED',
+          },
+        }),
+        1,
+      );
+
+      const slots = await request(
+        `/appointments/${winner.id}/slots?date=${futureSlot(12).slice(0, 10)}`,
+        { access: logins[winnerIndex].body.accessToken },
+      );
+      assert.equal(slots.status, 200);
+      assert.equal(slots.body.durationMinutes, 45);
+      assert.equal(
+        slots.body.slots.some(({ startAt }) => startAt === winner.startAt),
+        true,
+      );
+
+      const key = randomUUID();
+      const cancellations = await Promise.all(
+        [1, 2].map(() =>
+          change(logins[winnerIndex].body.accessToken, winner.id, 'cancel', {}, key),
+        ),
+      );
+      assert.deepEqual(
+        cancellations.map(({ status }) => status),
+        [200, 200],
+      );
+      assert.equal(
+        (await change(logins[winnerIndex].body.accessToken, winner.id, 'cancel')).status,
+        200,
+      );
+      assert.equal(
+        await db.reservationEvent.count({ where: { reservationId: winner.id, type: 'CANCELLED' } }),
+        1,
+      );
+      assert.equal(
+        await db.reservationEvent.count({
+          where: { reservationId: winner.id, type: 'RESCHEDULED' },
+        }),
+        1,
+      );
+
+      const replay = await change(
+        logins[winnerIndex].body.accessToken,
+        winner.id,
+        'reschedule',
+        { startAt: futureSlot(12) },
+        keys[winnerIndex],
+      );
+      assert.equal(replay.status, 200);
+      assert.deepEqual(replay.body, winner);
+      const reused = await change(
+        logins[winnerIndex].body.accessToken,
+        winner.id,
+        'reschedule',
+        { startAt: futureSlot(13) },
+        keys[winnerIndex],
+      );
+      assert.equal(reused.status, 409);
+      assert.equal(reused.body.code, 'IDEMPOTENCY_KEY_REUSED');
+
+      const released = await request(
+        `/availability/slots?serviceId=${service.id}&professionalId=${professionals[0]}&date=${futureSlot(12).slice(0, 10)}`,
+      );
+      assert.equal(
+        released.body.slots.some(({ startAt }) => startAt === winner.startAt),
+        true,
+      );
+      const event = await db.reservationEvent.findFirstOrThrow({
+        where: { reservationId: winner.id, type: 'RESCHEDULED' },
+      });
+      assert.equal(event.actorUserId, winnerIndex === 0 ? clientOne.id : clientTwo.id);
+      assert.equal(event.previousStartAt.toISOString(), candidates[winnerIndex].startAt);
+      assert.equal(event.newStartAt.toISOString(), winner.startAt);
+      assert.equal(event.newEndAt.toISOString(), winner.endAt);
+      await db.service.update({ where: { id: service.id }, data: { durationMinutes: 45 } });
+    });
+
+    await test('criação disputa com reagendamento e repetições simultâneas não duplicam alteração', async () => {
+      const access = loginOne.body.accessToken;
+      const original = await create(
+        access,
+        randomUUID(),
+        body(professionals[1], futureSlot(8, 11)),
+      );
+      assert.equal(original.status, 201);
+      const target = futureSlot(12, 11);
+      const results = await Promise.all([
+        change(access, original.body.id, 'reschedule', { startAt: target }),
+        create(loginTwo.body.accessToken, randomUUID(), body(professionals[1], target)),
+      ]);
+      assert.equal(results.filter(({ status }) => status === 409).length, 1);
+      assert.equal(results.filter(({ status }) => [200, 201].includes(status)).length, 1);
+      assert.equal(
+        await db.reservation.count({
+          where: {
+            professionalId: professionals[1],
+            status: 'CONFIRMED',
+            startAt: new Date(target),
+          },
+        }),
+        1,
+      );
+      const afterRace = await db.reservation.findUniqueOrThrow({ where: { id: original.body.id } });
+      assert.equal(
+        afterRace.startAt.toISOString(),
+        results[0].status === 200 ? target : original.body.startAt,
+      );
+
+      const countBefore = await db.reservationEvent.count({
+        where: { reservationId: original.body.id },
+      });
+      const key = randomUUID();
+      const input = { startAt: futureSlot(14, 11), reason: 'Novo compromisso' };
+      const repeated = await Promise.all(
+        [1, 2].map(() => change(access, original.body.id, 'reschedule', input, key)),
+      );
+      assert.deepEqual(
+        repeated.map(({ status }) => status),
+        [200, 200],
+      );
+      assert.deepEqual(repeated[0].body, repeated[1].body);
+      const unchanged = await change(access, original.body.id, 'reschedule', input);
+      assert.equal(unchanged.status, 200);
+      assert.equal(
+        await db.reservationEvent.count({ where: { reservationId: original.body.id } }),
+        countBefore + 1,
+      );
+    });
+
+    await test('limite inclusivo de duas horas para cancelar e reagendar', async () => {
+      try {
+        for (const [index, action] of ['cancel', 'reschedule'].entries()) {
+          for (const [boundaryIndex, delta] of [-1, 0, 1].entries()) {
+            availabilityClock.now = actualNow;
+            const startAt = futureSlot(14, 3 + index * 3 + boundaryIndex);
+            const reservation = await create(
+              loginOne.body.accessToken,
+              randomUUID(),
+              body(professionals[0], startAt),
+            );
+            assert.equal(reservation.status, 201);
+            availabilityClock.now = () => new Date(Date.parse(startAt) - 120 * 60_000 + delta);
+            const key = randomUUID();
+            const input =
+              action === 'reschedule'
+                ? { startAt: new Date(Date.parse(startAt) + 3_600_000).toISOString() }
+                : {};
+            const result = await change(
+              loginOne.body.accessToken,
+              reservation.body.id,
+              action,
+              input,
+              key,
+            );
+            assert.equal(result.status, delta <= 0 ? 200 : 409);
+            if (delta > 0) {
+              assert.equal(result.body.code, 'CHANGE_DEADLINE_EXPIRED');
+              assert.match(result.body.message, /contato/);
+              assert.equal(
+                await db.reservationEvent.count({ where: { reservationId: reservation.body.id } }),
+                1,
+              );
+            } else {
+              availabilityClock.now = () => new Date(Date.parse(startAt) + 86_400_000);
+              const repeated = await change(
+                loginOne.body.accessToken,
+                reservation.body.id,
+                action,
+                input,
+                key,
+              );
+              assert.equal(repeated.status, 200);
+              assert.deepEqual(repeated.body, result.body);
+              assert.equal(
+                await db.reservationEvent.count({ where: { reservationId: reservation.body.id } }),
+                2,
+              );
+            }
+          }
+        }
+      } finally {
+        availabilityClock.now = actualNow;
+      }
+    });
+
+    await test('gestor exige motivo, Origin e início futuro, e registra histórico', async () => {
+      const origin = process.env.WEB_ORIGIN ?? 'http://localhost:3000';
+      const managerLogin = await request('/auth/web/login', {
+        method: 'POST',
+        origin,
+        body: { email: manager.email, password },
+      });
+      assert.equal(managerLogin.status, 201);
+      const cookie = managerLogin.cookies.map((item) => item.split(';')[0]).join('; ');
+      const startAt = futureSlot(14, 10);
+      const reservation = await create(
+        loginOne.body.accessToken,
+        randomUUID(),
+        body(professionals[0], startAt),
+      );
+      assert.equal(reservation.status, 201);
+      const path = `/management/appointments/${reservation.body.id}`;
+      const input = { reason: 'Ajuste solicitado pelo cliente', startAt: futureSlot(16, 10) };
+      assert.equal(
+        (
+          await request(`${path}/reschedule`, {
+            cookie,
+            method: 'POST',
+            key: randomUUID(),
+            body: input,
+          })
+        ).status,
+        403,
+      );
+      assert.equal(
+        (
+          await request(`${path}/reschedule`, {
+            cookie,
+            origin,
+            method: 'POST',
+            key: randomUUID(),
+            body: { startAt: input.startAt },
+          })
+        ).status,
+        400,
+      );
+      assert.equal(
+        (
+          await request(`${path}/cancel`, {
+            access: loginOne.body.accessToken,
+            method: 'POST',
+            key: randomUUID(),
+            body: { reason: 'Teste' },
+          })
+        ).status,
+        403,
+      );
+
+      try {
+        availabilityClock.now = () => new Date(Date.parse(startAt) - 1);
+        const moved = await request(`${path}/reschedule`, {
+          cookie,
+          origin,
+          method: 'POST',
+          key: randomUUID(),
+          body: input,
+        });
+        assert.equal(moved.status, 200);
+        const event = moved.body.events.find(({ type }) => type === 'RESCHEDULED');
+        assert.equal(event.actorUserId, manager.id);
+        assert.equal(event.reason, input.reason);
+        assert.equal(event.previousStartAt, startAt);
+        assert.equal(event.newStartAt, input.startAt);
+
+        availabilityClock.now = () => new Date(input.startAt);
+        assert.equal(
+          (
+            await request(`${path}/cancel`, {
+              cookie,
+              origin,
+              method: 'POST',
+              key: randomUUID(),
+              body: { reason: 'Teste' },
+            })
+          ).status,
+          409,
+        );
+        availabilityClock.now = () => new Date(Date.parse(input.startAt) - 1);
+        const cancelled = await request(`${path}/cancel`, {
+          cookie,
+          origin,
+          method: 'POST',
+          key: randomUUID(),
+          body: { reason: 'Solicitação presencial' },
+        });
+        assert.equal(cancelled.status, 200);
+        const cancelEvent = cancelled.body.events.find(({ type }) => type === 'CANCELLED');
+        assert.equal(cancelEvent.actorUserId, manager.id);
+        assert.equal(cancelEvent.reason, 'Solicitação presencial');
+        assert.equal(cancelEvent.previousStartAt, input.startAt);
+        assert.equal(cancelEvent.newStartAt, null);
+      } finally {
+        availabilityClock.now = actualNow;
+      }
+    });
   } finally {
     await db.idempotencyRecord.deleteMany({ where: { userId: { in: users } } });
     await db.reservationEvent.deleteMany({ where: { actorUserId: { in: users } } });

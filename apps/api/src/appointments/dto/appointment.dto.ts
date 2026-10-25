@@ -39,3 +39,26 @@ export class ManagementAgendaQueryDto {
   date!: string;
   professionalId?: string;
 }
+
+export class CancelAppointmentDto {
+  static readonly schema = z
+    .object({ reason: z.string().trim().min(1).max(500).optional() })
+    .strict();
+
+  reason?: string;
+}
+
+export class RescheduleAppointmentDto {
+  static readonly schema = CancelAppointmentDto.schema.extend({
+    startAt: z.iso.datetime({ offset: true }),
+  });
+
+  startAt!: string;
+  reason?: string;
+}
+
+export class AppointmentSlotsQueryDto {
+  static readonly schema = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict();
+
+  date!: string;
+}
