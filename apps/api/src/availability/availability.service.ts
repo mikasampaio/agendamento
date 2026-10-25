@@ -5,9 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Database } from '../database';
+import type { Prisma } from '../generated/prisma/client';
 import { AvailabilityClock } from './availability-clock';
 import {
   calculateSlots,
+  isIntervalAvailable,
   localDate,
   localDateTimeToUtc,
   localMinute,
@@ -114,6 +116,84 @@ export class AvailabilityService {
       durationMinutes,
       slots,
     };
+  }
+
+  async validateReservation(
+    tx: Prisma.TransactionClient,
+    input: { serviceId: string; professionalId: string; startAt: Date },
+  ) {
+    const establishment = await tx.establishment.findUnique({
+      where: { id: 1 },
+      select: { timezone: true },
+    });
+    const qualification = await tx.professionalService.findFirst({
+      where: {
+        serviceId: input.serviceId,
+        professionalId: input.professionalId,
+        enabled: true,
+        service: { active: true },
+        professional: { active: true },
+      },
+      select: {
+        service: {
+          select: { id: true, name: true, priceCents: true, durationMinutes: true },
+        },
+        professional: { select: { id: true, name: true } },
+      },
+    });
+
+    if (!establishment) throw new NotFoundException('Estabelecimento ainda não configurado.');
+    if (!qualification) throw new NotFoundException('Seleção indisponível. Atualize o catálogo.');
+
+    const now = this.clock.now();
+    const earliest = now.getTime() + MINIMUM_ADVANCE_MINUTES * 60_000;
+    const latest = now.getTime() + MAXIMUM_ADVANCE_DAYS * 86_400_000;
+    const startAt = input.startAt;
+    const endAt = new Date(startAt.getTime() + qualification.service.durationMinutes * 60_000);
+    const date = localDate(startAt, establishment.timezone);
+    const startMinute = localMinute(startAt, establishment.timezone);
+
+    if (
+      !Number.isFinite(startAt.getTime()) ||
+      startAt.getUTCSeconds() !== 0 ||
+      startAt.getUTCMilliseconds() !== 0 ||
+      startMinute % 15 !== 0 ||
+      startAt.getTime() < earliest ||
+      startAt.getTime() > latest
+    )
+      this.unavailable();
+
+    const weekday = parseDate(date)?.getUTCDay();
+    const schedule = await tx.weeklyScheduleInterval.findMany({
+      where: { professionalId: input.professionalId, weekday },
+    });
+    const blocks = await tx.exceptionalBlock.findMany({
+      where: { professionalId: input.professionalId, date: new Date(`${date}T00:00:00Z`) },
+    });
+    const reservations = await tx.reservation.findMany({
+      where: {
+        professionalId: input.professionalId,
+        status: { not: 'CANCELLED' },
+        startAt: { lt: endAt },
+        endAt: { gt: startAt },
+      },
+      select: { startAt: true, endAt: true },
+    });
+    const available = isIntervalAvailable({
+      localInterval: {
+        startMinute,
+        endMinute: startMinute + qualification.service.durationMinutes,
+      },
+      startAt,
+      endAt,
+      schedule,
+      blocks,
+      reservations,
+    });
+
+    if (!available) this.unavailable();
+
+    return { ...qualification, startAt, endAt, timezone: establishment.timezone };
   }
 
   async configuration(professionalId: string) {
@@ -294,5 +374,12 @@ export class AvailabilityService {
     if (!establishment) throw new NotFoundException('Estabelecimento ainda não configurado.');
 
     return establishment.timezone;
+  }
+
+  private unavailable(): never {
+    throw new ConflictException({
+      code: 'SLOT_UNAVAILABLE',
+      message: 'Este horário não está mais disponível. Atualize os horários e escolha outro.',
+    });
   }
 }

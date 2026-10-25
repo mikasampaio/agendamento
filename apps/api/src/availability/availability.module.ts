@@ -12,6 +12,6 @@ import { AvailabilityClock } from './availability-clock';
   imports: [AuthModule, DatabaseModule],
   controllers: [AvailabilityController, AvailabilityManagementController],
   providers: [AvailabilityClock, AvailabilityService],
-  exports: [AvailabilityService],
+  exports: [AvailabilityClock, AvailabilityService],
 })
 export class AvailabilityModule {}

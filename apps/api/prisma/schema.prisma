@@ -25,18 +25,24 @@ enum ReservationStatus {
   NO_SHOW
 }
 
+enum ReservationEventType {
+  CREATED
+}
+
 model User {
-  id             String          @id @default(uuid()) @db.Uuid
-  email          String          @unique @db.VarChar(254)
-  name           String          @db.VarChar(100)
-  phone          String          @db.VarChar(25)
-  passwordHash   String
-  role           Role            @default(CLIENT)
-  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime        @updatedAt @db.Timestamptz(3)
-  sessions       Session[]
-  passwordResets PasswordReset[]
-  reservations   Reservation[]
+  id                 String              @id @default(uuid()) @db.Uuid
+  email              String              @unique @db.VarChar(254)
+  name               String              @db.VarChar(100)
+  phone              String              @db.VarChar(25)
+  passwordHash       String
+  role               Role                @default(CLIENT)
+  createdAt          DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime            @updatedAt @db.Timestamptz(3)
+  sessions           Session[]
+  passwordResets     PasswordReset[]
+  reservations       Reservation[]
+  reservationEvents  ReservationEvent[]
+  idempotencyRecords IdempotencyRecord[]
 }
 
 model Session {
@@ -130,23 +136,52 @@ model ExceptionalBlock {
 }
 
 model Reservation {
-  id              String            @id @default(uuid()) @db.Uuid
-  professionalId  String            @db.Uuid
-  professional    Professional      @relation(fields: [professionalId], references: [id], onDelete: Restrict)
-  serviceId       String            @db.Uuid
-  service         Service           @relation(fields: [serviceId], references: [id], onDelete: Restrict)
-  clientId        String?           @db.Uuid
-  client          User?             @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  startAt         DateTime          @db.Timestamptz(3)
-  endAt           DateTime          @db.Timestamptz(3)
-  status          ReservationStatus @default(CONFIRMED)
-  serviceName     String            @db.VarChar(100)
-  priceCents      Int
-  durationMinutes Int
-  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+  id                String             @id @default(uuid()) @db.Uuid
+  professionalId    String             @db.Uuid
+  professional      Professional       @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  serviceId         String             @db.Uuid
+  service           Service            @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  clientId          String?            @db.Uuid
+  client            User?              @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  startAt           DateTime           @db.Timestamptz(3)
+  endAt             DateTime           @db.Timestamptz(3)
+  status            ReservationStatus  @default(CONFIRMED)
+  serviceName       String             @db.VarChar(100)
+  priceCents        Int
+  durationMinutes   Int
+  createdAt         DateTime           @default(now()) @db.Timestamptz(3)
+  events            ReservationEvent[]
+  idempotencyRecord IdempotencyRecord?
 
   @@index([professionalId, startAt, endAt])
   @@index([clientId, startAt, endAt])
+}
+
+model ReservationEvent {
+  id            String               @id @default(uuid()) @db.Uuid
+  reservationId String               @db.Uuid
+  reservation   Reservation          @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  type          ReservationEventType
+  actorUserId   String               @db.Uuid
+  actorUser     User                 @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  createdAt     DateTime             @default(now()) @db.Timestamptz(3)
+
+  @@index([reservationId, createdAt])
+}
+
+model IdempotencyRecord {
+  id            String      @id @default(uuid()) @db.Uuid
+  userId        String      @db.Uuid
+  user          User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  operation     String      @db.VarChar(50)
+  key           String      @db.VarChar(100)
+  requestHash   String      @db.Char(64)
+  reservationId String      @unique @db.Uuid
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  createdAt     DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@unique([userId, operation, key])
+  @@index([createdAt])
 }
 
 model ProfessionalService {
