@@ -1,220 +1,337 @@
-# Barbearia — portfólio mobile e front-end
+# Barbearia Aurora
 
-Barbearia fictícia de uma unidade: app React Native/Expo, painel Next.js e API NestJS com PostgreSQL/Prisma. Fundação, autenticação, catálogo, profissionais, disponibilidade e criação/consulta, cancelamento e reagendamento estão implementados. Gestão do atendimento e pagamentos ficam para etapas posteriores.
+**Aplicativo de agendamento para clientes, painel de gestão e API com regras centralizadas.**
 
-## Requisitos
+Projeto autoral de portfólio para uma barbearia fictícia de uma unidade. O cliente consulta serviços e profissionais, escolhe um horário e gerencia seus agendamentos pelo aplicativo. O gestor mantém catálogo, equipe, expediente e agenda em um painel web.
 
-- Node **24.17.0**: `.nvmrc` (`nvm install && nvm use`).
-- pnpm **11.8.0**: `npm install --global pnpm@11.8.0`.
-- Docker Engine/Desktop com Compose v2 ou superior e suporte a `up --wait`.
-- Android Emulator ou aparelho com Expo Go compatível com **SDK 55** ([distribuição Android](https://expo.dev/go)).
+A implementação reúne **React Native com Expo**, **Next.js**, **NestJS** e **PostgreSQL com Prisma** em um monorepo TypeScript. O foco técnico está na integração entre interfaces e API, no ciclo seguro de sessão e na consistência dos agendamentos diante de requisições simultâneas e falhas de conexão.
 
-Nenhum serviço pago ou conta de nuvem é necessário. A primeira instalação precisa de internet. O build mobile atual exporta JavaScript/assets Android; não gera APK/AAB.
+**Estado atual:** autenticação, catálogo, disponibilidade, criação, consulta, cancelamento e reagendamento implementados nos três projetos. A execução é local; publicação e validação completa em aparelho Android permanecem pendentes. Trata-se de uma demonstração, sem operação comercial ou métricas de usuários reais.
 
-## Instalação
+[Funcionalidades](#funcionalidades) · [Arquitetura](#arquitetura) · [Decisões técnicas](#decisões-técnicas) · [Execução local](#execução-local) · [Testes](#testes-e-qualidade) · [Documentação](#documentação)
 
-Na raiz:
+## Funcionalidades
+
+| Área                    | Aplicativo do cliente                                                       | Painel do gestor                                                    |
+| ----------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Conta                   | Cadastro, login, edição de perfil, logout e recuperação de senha            | Login restrito ao gestor, logout e recuperação de senha             |
+| Estabelecimento         | Consulta de endereço, telefone e contato pelo discador                      | Edição dos dados da unidade e do fuso horário                       |
+| Catálogo                | Serviços ativos com descrição, preço e duração                              | Criação, edição, ativação e desativação de serviços                 |
+| Profissionais           | Consulta dos profissionais ativos habilitados para o serviço                | Gestão de profissionais e habilitações por serviço                  |
+| Disponibilidade         | Busca de horários por serviço, profissional e data                          | Configuração de expediente semanal e bloqueios excepcionais         |
+| Agendamentos            | Revisão e confirmação, próximos agendamentos, histórico e detalhes próprios | Agenda diária, filtro por profissional e detalhes do cliente        |
+| Cancelamento            | Confirmação da ação e orientação quando o prazo vence                       | Cancelamento antes do início, com motivo obrigatório                |
+| Reagendamento           | Escolha de novo horário, revisão e resultado                                | Reagendamento antes do início, com motivo obrigatório               |
+| Histórico de alterações | Consulta do estado atualizado da reserva                                    | Responsável, motivo e intervalos anterior e novo                    |
+| Falhas de conexão       | Recuperação de tentativa incerta de criação ou alteração                    | Recuperação da alteração incerta enquanto a página permanece aberta |
+
+As interfaces incluem estados de carregamento, vazio, erro e recuperação, além de rótulos de acessibilidade. A validação visual e de acessibilidade em dispositivo ainda precisa ser concluída.
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+    Cliente[Cliente — App Expo / React Native] -->|REST / Bearer| API[API NestJS]
+    Gestor[Gestor — Painel Next.js] -->|REST / Cookies HttpOnly| API
+    API -->|Prisma / transações| Banco[(PostgreSQL)]
+    API -->|SMTP de desenvolvimento| Mailpit[Mailpit — captura local de e-mail]
+```
+
+A API é a autoridade para identidade, permissões, preços, duração, disponibilidade e status. App e painel consomem contratos HTTP e mantêm componentes próprios, sem importar o schema Prisma nem reproduzir as regras de agenda.
+
+O backend é um monólito modular: autenticação, sessões, recuperação de senha, catálogo, disponibilidade e agendamentos têm responsabilidades separadas. A solução usa um único PostgreSQL, sem microsserviços, filas ou infraestrutura paga.
+
+### Organização do repositório
+
+```text
+apps/
+├── mobile/          # App Expo, rotas e cliente de sessão
+├── web/             # Painel Next.js com App Router
+└── api/
+    ├── src/         # Módulos NestJS, DTOs, guards e testes unitários
+    ├── prisma/      # Schema, migrações SQL e seed demonstrativo
+    └── test/        # Testes HTTP e de integração com PostgreSQL
+infra/               # Compose para PostgreSQL e Mailpit
+docs/                # Arquitetura, sessões e OpenAPI exportado
+postman/             # Collection, ambiente e guia de execução
+scripts/             # Preparação dos ambientes locais
+.github/workflows/   # Pipeline de integração contínua
+```
+
+### Tecnologias
+
+| Camada       | Tecnologias                                                 | Aplicação no projeto                                               |
+| ------------ | ----------------------------------------------------------- | ------------------------------------------------------------------ |
+| Mobile       | React Native 0.83, Expo SDK 55, Expo Router, TanStack Query | Navegação, consultas de catálogo e interface do cliente            |
+| Web          | Next.js 16, React 19, App Router                            | Painel e proteção de acesso às páginas de gestão                   |
+| API          | NestJS 11, TypeScript estrito, Zod                          | Módulos, injeção de dependência e validação de entradas em runtime |
+| Persistência | PostgreSQL 17.7, Prisma 7                                   | Migrações, transações e constraints contra sobreposição            |
+| Autenticação | Sessões opacas, Argon2id, Expo SecureStore                  | Senhas, rotação/revogação de sessões e armazenamento seguro mobile |
+| Contrato     | OpenAPI, Swagger UI, Postman                                | Documentação dos endpoints e execução de cenários HTTP             |
+| Qualidade    | Biome, TypeScript, node:test, GitHub Actions                | Análise estática, testes e pipeline de build                       |
+| Ambiente     | Node.js 24.17.0, pnpm 11.8.0, Docker Compose, Mailpit       | Instalação reproduzível, banco e e-mail de desenvolvimento         |
+
+As versões e dependências efetivas estão nos `package.json` e em [pnpm-lock.yaml](pnpm-lock.yaml).
+
+## Decisões técnicas
+
+### Agendamentos sem sobreposição
+
+Criação e alterações usam transações e locks de cliente e profissional. A API revalida catálogo, expediente, bloqueios e conflitos durante a confirmação. Consultar um horário disponível não cria uma reserva temporária nem garante sua confirmação.
+
+O PostgreSQL aplica constraints de exclusão com `btree_gist` para impedir sobreposição por profissional e por cliente. Os intervalos têm início incluso e fim exclusivo: uma reserva pode começar exatamente quando outra termina.
+
+**Motivo da escolha:** uma consulta prévia isolada não protege contra duas pessoas confirmando o mesmo horário ao mesmo tempo. O banco mantém a garantia final de consistência. O custo é utilizar SQL específico do PostgreSQL e exigir suporte à extensão na hospedagem futura.
+
+### Idempotência e recuperação após timeout
+
+Operações de criação, cancelamento e reagendamento exigem `Idempotency-Key`, vinculada ao usuário, à operação e ao conteúdo da solicitação. Repetir uma chave com conteúdo diferente retorna conflito. Alterações bem-sucedidas persistem seu resultado junto à reserva e ao evento, na mesma transação.
+
+O app guarda a tentativa incerta no SecureStore e recupera ou repete a solicitação com a mesma chave. No painel, a tentativa de alteração fica em memória; a página deve permanecer aberta para recuperá-la. Listas e detalhes são consultados novamente para exibir o estado atual.
+
+**Motivo da escolha:** uma resposta perdida não significa que a operação falhou no servidor. Reutilizar a tentativa permite recuperar o resultado sem duplicar a ação. O custo é manter os registros idempotentes e tratar explicitamente o estado incerto nas interfaces.
+
+### Reagendamento atômico e dados preservados
+
+A reserva mantém nome, preço e duração do serviço confirmados. O reagendamento altera somente início e término, preservando também serviço e profissional. A busca e a validação do destino usam a duração contratada, mesmo quando o catálogo foi editado posteriormente.
+
+Se o destino estiver ocupado ou qualquer etapa falhar, a transação mantém a reserva original. Cancelar muda o status para `CANCELLED`, libera a disponibilidade e preserva o registro. Repetir o cancelamento não cria novos eventos.
+
+### Sessões e autorização
+
+- Senhas com Argon2id; tokens opacos armazenados no banco como hashes SHA-256.
+- Acesso com duração de 15 minutos e renovação com validade absoluta de 7 dias, rotação e revogação.
+- App com acesso em memória e refresh no SecureStore; sem persistência de perfil privado no dispositivo.
+- Painel com cookies HttpOnly, SameSite Strict e Secure em produção; escritas por cookie exigem Origin autorizado.
+- Cadastro público exclusivamente `CLIENT`; gestor criado pelo seed local, sem promoção pública.
+- Autorização por chamada: cliente consulta/altera somente reservas próprias e rotas de gestão aplicam `ManagerGuard`.
+- Rate limiting com `@nestjs/throttler` e storage PostgreSQL, preservando os contadores entre reinícios.
+
+**Motivo da escolha:** sessões persistidas permitem revogação imediata no servidor. O custo é consultar o banco nas chamadas autenticadas e coordenar a renovação nos clientes. O ciclo completo está em [docs/session.md](docs/session.md).
+
+### Datas, dinheiro e atualização da agenda
+
+Instantes são persistidos em UTC. Expediente, bloqueios e datas civis são interpretados no fuso IANA do estabelecimento, inicialmente `America/Sao_Paulo`. A API retorna `localDate` e `localTime`; os clientes não usam o fuso do aparelho como regra de negócio. Dinheiro é representado em centavos inteiros.
+
+O painel atualiza a agenda por ação manual, ao ganhar foco e a cada 30 segundos enquanto visível. O polling atende à demonstração de uma unidade com menor complexidade operacional; a contrapartida é o intervalo entre atualizações.
+
+## Regras de negócio
+
+| Regra                                   | Comportamento implementado                                                                                |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Unidade                                 | Uma barbearia, com um serviço e um profissional por reserva                                               |
+| Confirmação                             | Automática, com status inicial `CONFIRMED`                                                                |
+| Pagamento                               | Presencial; o sistema informa o valor, sem processar pagamentos                                           |
+| Início dos horários                     | Múltiplos de 15 minutos, contendo a duração integral do serviço                                           |
+| Janela de disponibilidade               | De exatamente 60 minutos até exatamente 30 períodos de 24 horas após o relógio do servidor                |
+| Cancelamento/reagendamento pelo cliente | Apenas reserva própria confirmada, até exatamente 2 horas antes do início                                 |
+| Prazo vencido                           | A API rejeita a alteração e orienta contato com o estabelecimento                                         |
+| Cancelamento/reagendamento pelo gestor  | Reserva confirmada, antes do início, com motivo obrigatório                                               |
+| Destino do reagendamento                | Segue a janela de disponibilidade de 1h a 30 dias, inclusive para o gestor                                |
+| Histórico                               | Responsável, motivo e início/fim anterior e novo; destino nulo no cancelamento                            |
+| Mudança de expediente/bloqueios         | Rejeitada se invalidar uma reserva futura não cancelada                                                   |
+| Desativação no catálogo                 | Preserva registros e vínculos; serviço/profissional inativo ou habilitação desativada impede nova seleção |
+
+Na criação, alterações de nome, preço ou duração após a revisão exigem nova revisão. O reagendamento exige catálogo ativo e habilitação vigente; resolução de reservas com catálogo desativado pelo gestor permanece fora desta entrega.
+
+## Execução local
+
+### Pré-requisitos
+
+- Node.js **24.17.0**, conforme [.nvmrc](.nvmrc).
+- pnpm **11.8.0**.
+- Docker Engine ou Docker Desktop com Compose v2 e suporte a `up --wait`.
+- Para o app: Android Emulator ou aparelho com Expo Go compatível com **SDK 55**.
+
+Nenhum serviço pago ou conta de nuvem é necessário para a execução local. A primeira instalação exige internet.
+
+### 1. Preparar o ambiente
+
+Na raiz do repositório:
 
 ```bash
+nvm install
+nvm use
+npm install --global pnpm@11.8.0
 pnpm install --frozen-lockfile
 pnpm env:setup
 pnpm db:up
 pnpm db:validate
 pnpm db:migrate
 pnpm db:seed
-pnpm check
-pnpm test:integration
 ```
 
-`env:setup` cria `.env` a partir dos quatro exemplos sem sobrescrever arquivos existentes. Quem já usava a fundação deve comparar seus `.env` com os exemplos atualizados e adicionar as variáveis SMTP. Usuário/senha do PostgreSQL e conta do seed são valores públicos, fictícios e exclusivos de demonstração local.
+`env:setup` copia os quatro exemplos de ambiente sem sobrescrever arquivos existentes. Em uma instalação anterior, compare seus `.env` com os exemplos versionados. As credenciais dos exemplos são públicas, fictícias e exclusivas de desenvolvimento local.
 
-O Compose aguarda PostgreSQL e Mailpit saudáveis. PostgreSQL persiste dados em volume; `pnpm db:down` preserva esse volume. Não execute resets em um banco com dados que precise manter. As primeiras tabelas de domínio desta etapa são usuário, sessão, recuperação de senha e contadores de tentativas.
+O Compose aguarda PostgreSQL e Mailpit saudáveis. O banco persiste em volume; `pnpm db:down` encerra a infraestrutura preservando os dados. As migrações são versionadas e aplicadas com `migrate deploy`; `db push` não faz parte da entrega. O cliente Prisma é gerado antes de dev, build e typecheck.
 
-O cliente Prisma é gerado antes de dev/build/typecheck. Arquivos gerados não são versionados. Migrações são versionadas; não usamos `db push`.
+### 2. Iniciar as aplicações
 
-## Iniciar
-
-Em terminais separados:
+Em três terminais, na raiz:
 
 ```bash
+# Terminal 1
 pnpm dev:api
+
+# Terminal 2
 pnpm dev:web
+
+# Terminal 3
 pnpm dev:mobile
 ```
 
-Ou `pnpm dev` para os três juntos. Terminais separados facilitam os controles interativos do Expo. Encerre com `Ctrl+C`.
+`pnpm dev` inicia as três aplicações em conjunto. Terminais separados facilitam os controles interativos do Expo. Encerre os processos com `Ctrl+C`.
 
-- API: [saúde do processo](http://localhost:3001/health).
-- Painel: [localhost:3000](http://localhost:3000), redireciona visitantes ao login.
-- E-mail local: [Mailpit](http://localhost:8025).
-- App: no terminal Expo, `a` abre o emulador; QR code abre o aparelho compatível na mesma rede.
+| Serviço                  | Endereço padrão                                                    |
+| ------------------------ | ------------------------------------------------------------------ |
+| Painel web               | [http://localhost:3000](http://localhost:3000)                     |
+| Saúde do processo da API | [http://localhost:3001/health](http://localhost:3001/health)       |
+| Swagger UI               | [http://localhost:3001/docs](http://localhost:3001/docs)           |
+| OpenAPI JSON             | [http://localhost:3001/docs-json](http://localhost:3001/docs-json) |
+| Caixa de e-mail local    | [http://localhost:8025](http://localhost:8025)                     |
 
-### Conta do gestor demonstrativo
+A saúde HTTP indica que a API está em execução; a integração testa a conexão real ao banco. No terminal Expo, pressione `a` para abrir o emulador ou use o QR code em um aparelho compatível na mesma rede.
 
-- E-mail: `gestor@barbearia.test`
-- Senha: `Gestor-local-2026!`
+### 3. Acessar os dados demonstrativos
 
-O seed é idempotente: não redefine senhas nem promove contas existentes. Se o e-mail já pertencer a cliente, o seed falha em vez de elevar o privilégio. O seed demonstrativo é proibido com `NODE_ENV=production`. Não há endpoint de criação/promoção de gestor.
+| Perfil       | Acesso                                                                          |
+| ------------ | ------------------------------------------------------------------------------- |
+| Gestor local | E-mail `gestor@barbearia.test` · senha `Gestor-local-2026!`                     |
+| Cliente      | Crie uma conta no app com nome, e-mail, telefone e senha de 12 a 128 caracteres |
 
-A API usa Argon2id para senhas via `argon2` (dependência nativa). O pacote inclui binários para plataformas comuns; ambientes sem binário compatível exigem compilação com as ferramentas indicadas no [projeto node-argon2](https://github.com/ranisalt/node-argon2#before-installing). O pnpm autoriza somente seu script de instalação necessário. Contas anteriores em scrypt são migradas no login válido, sem reset de banco.
+O painel aceita somente gestor; o app, somente cliente. O seed não redefine senhas, não promove contas existentes e é desabilitado em produção. Se o e-mail demonstrativo já pertencer a um cliente, ele falha em vez de elevar o privilégio.
 
-Clientes criam a própria conta no app, com nome, e-mail, telefone e senha de 12 a 128 caracteres. O painel aceita apenas gestor; o app aceita apenas cliente.
+Em um banco novo, o seed cria a **Barbearia Aurora**, profissionais e os serviços:
 
-## Testar recuperação de senha sem custo
-
-1. Cadastre um cliente pelo app (ou use o gestor no painel).
-2. Abra **Esqueci minha senha**, informe o e-mail e envie.
-3. Abra o Mailpit em `http://localhost:8025` e consulte a mensagem recebida.
-4. Use o link para a página de redefinição ou copie o código para **Já recebi o código** no app.
-5. Defina a nova senha e entre novamente. O link/código dura 15 minutos, funciona uma vez e a troca revoga todas as sessões da conta.
-
-O envio usa **SMTP real para uma caixa local de desenvolvimento**. O Mailpit captura mensagens; não as entrega em Gmail/Outlook ou outras caixas externas. Não é uma integração de produção. Para produção será preciso configurar SMTP real, remetente autorizado e URLs HTTPS; STARTTLS/TLS é exigido pelo transporte em produção. Não há provedor externo contratado nem entrega externa validada.
-
-O token é colocado no fragmento do link web para evitar presença em URLs recebidas pelo servidor/access logs. A página remove o fragmento do histórico ao abrir. Em um build instalado, **Continuar no app** usa o esquema `barbearia://`; Expo Go pode exigir o código manual, pois não registra o esquema de um build próprio.
-
-### Portas ocupadas e aparelho físico
-
-- PostgreSQL: ajuste `POSTGRES_PORT` em `infra/.env` e a porta de `DATABASE_URL` na API.
-- Mailpit: ajuste `MAILPIT_SMTP_PORT`/`MAILPIT_HTTP_PORT` em `infra/.env`; mantenha `SMTP_PORT` na API e `MAILPIT_TEST_URL` coerentes.
-- Neste ambiente já havia outro Mailpit: foram usadas **1026** (SMTP) e **8026** (interface/testes), somente nos `.env` locais. Os exemplos usam 1025/8025.
-- Android Emulator padrão usa `EXPO_PUBLIC_API_URL=http://10.0.2.2:3001`.
-- Aparelho físico usa o IP do computador, como `http://192.168.1.20:3001`; mesma rede e firewall liberando 3001/8081. Reinicie Expo após alterar variáveis.
-- `PASSWORD_RESET_URL` deve apontar a uma URL alcançável no dispositivo que abre o e-mail. Para teste no computador, mantenha `http://localhost:3000/reset-password`.
-
-Portas do Compose são publicadas apenas no loopback do computador. Usuário/senha/nome do PostgreSQL são inicializados no primeiro volume: editar `.env` não altera um banco existente.
-
-## Scripts
-
-| Comando                                         | Finalidade                                                          |
-| ----------------------------------------------- | ------------------------------------------------------------------- |
-| `pnpm env:setup`                                | Criar ambientes sem sobrescrever                                    |
-| `pnpm dev`                                      | API, painel e Metro                                                 |
-| `pnpm dev:api` / `dev:web` / `dev:mobile`       | Desenvolvimento individual                                          |
-| `pnpm build`                                    | Compilar API, painel e bundle Android                               |
-| `pnpm lint` / `pnpm typecheck`                  | Biome: lint, formato e imports sem avisos / tipos nos três projetos |
-| `pnpm test`                                     | Testes unitários backend e ciclo de sessão mobile, sem banco        |
-| `pnpm lint:fix`                                 | Aplicar correções seguras, formato e organização de imports         |
-| `pnpm format`                                   | Formatar arquivos com Biome                                         |
-| `pnpm check`                                    | Lint, tipos e testes unitários                                      |
-| `pnpm test:integration`                         | Compilar API e testar HTTP, PostgreSQL e SMTP Mailpit reais         |
-| `pnpm db:up` / `pnpm db:down`                   | Iniciar/parar infraestrutura local preservando banco                |
-| `pnpm docs:openapi`                             | Gerar o contrato OpenAPI dos controllers e schemas                  |
-| `pnpm db:generate`                              | Gerar cliente Prisma                                                |
-| `pnpm db:validate` / `db:migrate` / `db:status` | Validar schema / aplicar / consultar migrações                      |
-| `pnpm db:seed`                                  | Criar gestor fictício sem alterar conta existente                   |
-
-Com portas SMTP alternativas, adicione `MAILPIT_TEST_URL=http://127.0.0.1:8026` ao `.env` da API, ou execute `MAILPIT_TEST_URL=http://127.0.0.1:8026 pnpm test:integration`.
-
-Depois do build, `pnpm --filter @agendamento/api start` e `pnpm --filter @agendamento/web start` iniciam os servidores compilados. Não rode build e start/test:integration simultaneamente: o build substitui `dist`/`.next`.
-
-## Variáveis
-
-| Arquivo            | Variáveis                                                                                                                                                                                  |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `infra/.env`       | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`, `MAILPIT_SMTP_PORT`, `MAILPIT_HTTP_PORT`                                                                             |
-| `apps/api/.env`    | `HOST`, `PORT`, `WEB_ORIGIN`, `DATABASE_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, `PASSWORD_RESET_URL`, `MAILPIT_TEST_URL` (somente teste) |
-| `apps/web/.env`    | `NEXT_PUBLIC_API_URL`; opcional `API_INTERNAL_URL` para acesso da renderização server-side à mesma API                                                                                     |
-| `apps/mobile/.env` | `EXPO_PUBLIC_API_URL`                                                                                                                                                                      |
-
-`NEXT_PUBLIC_*` e `EXPO_PUBLIC_*` entram no bundle: nunca contêm segredos. O painel precisa usar o mesmo hostname da API (por exemplo, ambos `localhost`) para que o cookie também chegue à renderização do Next. A implantação futura deve manter painel/API no mesmo site e configurar domínio/caminhos de cookies deliberadamente se usar subdomínios distintos. Não misture `localhost` e `127.0.0.1` na navegação do painel.
-
-## Sessões e testes
-
-O [fluxo de sessão](docs/session.md) documenta endpoints, expiração, rotação, cookies, proteção CSRF, armazenamento seguro e comportamento offline. A [arquitetura](docs/architecture.md) registra decisões e custos. [AGENTS.md](AGENTS.md) orienta mudanças futuras.
-
-CI sobe PostgreSQL/Mailpit, aplica migração/seed, executa tipos/lint/testes e compila os três projetos sem segredos externos. Testes HTTP criam contas com identificadores únicos e removem somente essas contas ao terminar; não redefinem o banco de desenvolvimento. Mensagens de teste ficam no Mailpit para inspeção.
-
-Cobertura crítica: promoção indevida, cliente tentando gerir, cookies/origem, acesso e refresh expirados/inválidos/reutilizados, logout, reset concorrente de uso único com SMTP real, revogação de sessões, limite de tentativas, troca de conta no app e respostas atrasadas após logout.
-
-O app ainda precisa de validação visual e do armazenamento nativo em emulador/aparelho Android. Testes de sessão executam o mesmo cliente TypeScript com armazenamento seguro substituído por uma implementação em memória; não equivalem a testar o KeyStore do dispositivo. A CI remota depende de publicar o repositório e não foi executada no GitHub nesta sessão.
-
-### Verificação desta etapa
-
-Passaram lint/tipos, testes unitários do backend e do cliente de sessão mobile e a suíte HTTP/integração com PostgreSQL e Mailpit reais. No navegador local foram verificados redirecionamento de visitante, login do gestor, logout propagado para outra aba e bloqueio de acesso direto após sair. Os três builds e a verificação de compatibilidade Expo também passaram. O armazenamento nativo e as telas do app ainda precisam de emulador/aparelho; não foi feita entrega SMTP externa.
-
-## Collection para Postman
-
-Importe a [collection da API](postman/Barbearia.postman_collection.json) e o [ambiente local](postman/Barbearia.local.postman_environment.json). Há captura automática de tokens, fluxo do gestor por cookies, testes de autorização/revogação e recuperação opcional pelo Mailpit. Consulte o [guia de execução](postman/README.md).
-
-### Configuração da API
-
-O `ConfigModule` oficial do Nest carrega o `.env` da API e valida as variáveis com Zod na inicialização. Configuração tipada fica nos grupos `app`, `database` e `mail`, fornecidos por `ConfigService`; serviços/controllers não leem `process.env` diretamente. O ambiente externo prevalece sobre o arquivo `.env`.
-
-`NODE_ENV` aceita `development`, `test` ou `production`; `SMTP_SECURE` aceita somente `true`/`false`. Se houver autenticação SMTP, configure `SMTP_USER` e `SMTP_PASSWORD` em conjunto; ambos vazios são válidos para Mailpit. `WEB_ORIGIN` deve ser uma origem HTTP(S) sem caminho nem barra final. Produção exige URLs HTTPS e remetente/host SMTP explícitos. Erros listam as variáveis inválidas sem imprimir seus valores. Reinicie a API após mudar variáveis.
-
-O seed e as ferramentas Prisma são processos independentes do Nest: usam `dotenv` no próprio ponto de entrada. O seed compartilha a validação da API e cria seu próprio cliente Prisma.
-
-### Documentação Swagger
-
-Com a API em desenvolvimento, consulte [Swagger UI](http://localhost:3001/docs) ou [OpenAPI JSON](http://localhost:3001/docs-json). A UI é somente consulta e essas rotas não são registradas em produção. Os cookies do painel são descritos com `ApiCookieAuth`/`addCookieAuth`; a autenticação real continua nas sessões e permissões do backend. Use painel ou Postman para executar login/renovação/logout.
-
-Atualize a exportação versionada com `pnpm docs:openapi`. As entradas são documentadas a partir dos schemas Zod utilizados pela API. A geração não depende de uma conexão ativa ao banco, mas exige o ambiente da API configurado.
-
-### Rate limit
-
-As rotas sensíveis usam guards/decorators do `@nestjs/throttler`. As políticas ficam em `apps/api/src/rate-limit/throttler.config.ts`; login e renovação compartilham limites entre app e painel. O storage continua no PostgreSQL para preservar contadores após reinícios. Não foi adicionada infraestrutura ou migração de schema.
-
-Ao exceder uma política, a API retorna 429 com `Retry-After` em segundos. O bloqueio dura o TTL configurado, sem ser prolongado por tentativas bloqueadas. Os limites e a semântica das janelas estão no [fluxo de sessão](docs/session.md#limite-de-tentativas).
-
-## Catálogo e profissionais
-
-Depois de atualizar o código, execute `pnpm db:migrate` e `pnpm db:seed`, reinicie a API e abra painel/app normalmente. Nenhuma variável ou serviço pago foi adicionado. O seed é idempotente, com IDs fixos: não sobrescreve nomes, preços, habilitações ou desativações feitas pelo gestor. Em um banco novo, cria:
-
-| Serviço        | Valor    | Duração | Profissionais            |
+| Serviço        | Preço    | Duração | Profissionais            |
 | -------------- | -------- | ------- | ------------------------ |
 | Corte clássico | R$ 45,00 | 30 min  | André Lima e Bruna Costa |
 | Barba completa | R$ 35,00 | 20 min  | André Lima e Caio Santos |
 | Corte e barba  | R$ 75,00 | 50 min  | André Lima e Bruna Costa |
 
-A unidade fictícia é **Barbearia Aurora**, com endereço/telefone de demonstração e fuso `America/Sao_Paulo`. O contato do estabelecimento nesta entrega é o telefone; o app abre o discador do aparelho. O gestor pode editar todos esses dados no painel. O seed também cria expediente de segunda a sábado, das 09:00 às 12:00 e das 13:00 às 18:00, sem sobrescrever configurações existentes.
+O expediente inicial é de segunda a sábado, das 09:00 às 12:00 e das 13:00 às 18:00. Endereço e telefone são fictícios. O seed usa IDs fixos e preserva edições, desativações, habilitações e expedientes existentes.
 
-### Verificar painel → app
+### Roteiro de demonstração
 
-1. Entre no painel com o gestor do seed. Em **Catálogo e equipe**, edite um preço, uma duração ou um nome e salve.
-2. No app, abra a página inicial e toque em **Atualizar catálogo**. Os dados também são consultados ao voltar à tela ou ao retomar o app.
-3. Abra um serviço para ver detalhes e somente profissionais habilitados e ativos. A seleção consulta novamente a API; não cria agendamento.
-4. Desative o serviço no painel. Atualize o app: ele sai da lista e seu link direto retorna indisponível.
-5. Reative o serviço pela edição e desative um profissional ou desmarque sua habilitação. Atualize os detalhes: ele sai das opções; uma seleção antiga é rejeitada pela API.
-6. No painel, os registros inativos continuam listados e podem ser reativados. Nenhuma operação de catálogo usa exclusão física.
+1. Entre no painel com o gestor e consulte catálogo, equipe e expediente.
+2. Cadastre um cliente no app, escolha serviço e profissional e consulte uma data disponível.
+3. Revise preço, duração e horário, confirme e abra **Meus agendamentos**.
+4. Consulte a mesma reserva na agenda do painel e confira os dados e o evento de criação.
+5. Reagende para outro horário válido e veja o intervalo anterior e o novo no histórico do painel.
+6. Cancele uma reserva dentro do prazo e consulte a disponibilidade para verificar a liberação.
+7. Edite um preço ou desative um serviço no painel e atualize o catálogo do app para conferir a integração.
+8. Execute a recuperação de senha pelo Mailpit, conforme o roteiro abaixo.
 
-A gestão está em `/management/catalog/*`; consultas públicas em `/catalog/*`. Dinheiro é enviado como inteiro em centavos, duração em minutos. O formulário do painel informa explicitamente a unidade dos valores. Nomes são limitados a 100 caracteres, descrições/apresentações a 2000; preço não negativo cabe em inteiro PostgreSQL e duração é de 1 a 1440 minutos. Estes são limites técnicos, sem regras de agenda.
+### Recuperação de senha com Mailpit
 
-`pnpm test:integration` cobre autorização por operação, CSRF por cookie, DTOs estritos, projeções públicas, atualização visível, preservação de registros, retirada de habilitações e edições concorrentes. A pasta 05 da collection Postman demonstra o fluxo de catálogo com dados próprios.
+1. Abra **Esqueci minha senha** no app ou painel e informe o e-mail da conta.
+2. Consulte a mensagem no Mailpit.
+3. Abra o link web ou copie o código para **Já recebi o código** no app.
+4. Defina uma nova senha e entre novamente.
 
-## Expediente e disponibilidade
+O link/código dura 15 minutos, funciona uma vez e a troca revoga todas as sessões da conta. O token fica no fragmento do link web e a página o remove do histórico ao abrir. Em um build instalado, **Continuar no app** usa `barbearia://`; no Expo Go, pode ser necessário usar o código manualmente.
 
-O painel configura cada profissional com zero ou mais intervalos por dia e bloqueios excepcionais por data. Intervalos inválidos ou sobrepostos retornam 400. Uma configuração que colocaria uma reserva futura fora do expediente ou dentro de bloqueio retorna 409 e os conflitos para resolução manual; nada é salvo parcialmente.
+O SMTP é exercitado contra o Mailpit, que captura mensagens localmente e não entrega a caixas externas. Entrega de produção exige provedor SMTP, remetente autorizado, URLs HTTPS e TLS; ainda não foi validada.
 
-O app consulta `GET /availability/policy` para obter o fuso, a data local e a janela, e `GET /availability/slots` com serviço, profissional e data. A API retorna início/fim em UTC e `localTime` já calculado em `America/Sao_Paulo`. Slots começam a cada 15 minutos, respeitam a duração integral, almoço, fechamento, bloqueios e reservas não canceladas. Início/fim são intervalos semiabertos, portanto um atendimento pode começar exatamente no fim de outro.
+## Configuração
 
-A antecedência mínima é inclusiva em 1 hora; o início do slot deve estar no máximo 30 dias de 24 horas após o relógio do servidor. A consulta é uma fotografia e **não garante reserva**. A confirmação sempre revalida disponibilidade na transação.
+| Arquivo de exemplo                                   | Variáveis                                                                                                                                                                  |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [infra/.env.example](infra/.env.example)             | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`, `MAILPIT_SMTP_PORT`, `MAILPIT_HTTP_PORT`                                                             |
+| [apps/api/.env.example](apps/api/.env.example)       | `HOST`, `PORT`, `WEB_ORIGIN`, `DATABASE_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, `PASSWORD_RESET_URL`, `MAILPIT_TEST_URL` |
+| [apps/web/.env.example](apps/web/.env.example)       | `NEXT_PUBLIC_API_URL` e `API_INTERNAL_URL` opcional para renderização no servidor                                                                                          |
+| [apps/mobile/.env.example](apps/mobile/.env.example) | `EXPO_PUBLIC_API_URL`                                                                                                                                                      |
 
-## Criar e consultar agendamentos
+A API carrega configuração com `ConfigModule`/`ConfigService` do Nest e valida o ambiente com Zod na inicialização, em grupos tipados `app`, `database` e `mail`. O ambiente externo prevalece sobre `.env`. Erros informam nomes de variáveis sem expor credenciais. Reinicie os processos após alterar a configuração.
 
-No app, escolha serviço, profissional, data e horário; revise nome, duração e preço antes de confirmar. A API calcula término e usa os valores atuais do serviço. Se preço, nome ou duração mudarem após a revisão, retorna conflito para o cliente revisar novamente. A reserva nasce como `CONFIRMED` e preserva a fotografia do serviço.
+`NODE_ENV` aceita `development`, `test` ou `production`. `SMTP_SECURE` aceita `true` ou `false`; credenciais SMTP devem ser configuradas em conjunto. Produção exige URLs HTTPS e configuração explícita de host/remetente SMTP. `MAILPIT_TEST_URL` é usado somente pelos testes de integração.
 
-Um duplo toque ou repetição após timeout usa a mesma `Idempotency-Key`. Enquanto o resultado for incerto por falha de rede, o app guarda a tentativa no SecureStore e oferece **Recuperar tentativa sem duplicar** na revisão e em **Meus agendamentos**. Uma chave repetida com o mesmo corpo retorna a mesma reserva; com corpo diferente, retorna 409. Erros determinísticos liberam a tentativa para uma nova escolha.
+Variáveis `NEXT_PUBLIC_*` e `EXPO_PUBLIC_*` entram nos bundles e nunca devem conter segredos. No painel, use o mesmo hostname para API e web, como `localhost`, para preservar o fluxo de cookies na renderização do Next. Não misture `localhost` com `127.0.0.1` na navegação. Uma implantação com subdomínios exige configuração deliberada de domínio e caminhos dos cookies.
 
-O app lista próximos, histórico e detalhes somente da conta autenticada. O painel mostra a agenda diária, permite filtrar por profissional e atualiza manualmente, ao ganhar foco e a cada 30 segundos enquanto visível. O polling foi escolhido no lugar de WebSocket porque uma unidade e um painel não justificam infraestrutura de tempo real nesta etapa.
+### Emulador, aparelho físico e portas
 
-No PostgreSQL, constraints de exclusão com `btree_gist` impedem sobreposição de intervalos por profissional e por cliente, inclusive sob concorrência. Atendimento consecutivo é permitido porque o fim é exclusivo. Reserva, evento de criação e resultado idempotente são gravados na mesma transação. A migração `202610250004_appointments` habilita a extensão, portanto a hospedagem futura precisa oferecer `btree_gist`.
+| Situação                              | Ajuste                                                                                                        |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Android Emulator padrão               | `EXPO_PUBLIC_API_URL=http://10.0.2.2:3001`                                                                    |
+| Aparelho físico                       | Use o IP do computador, por exemplo `http://192.168.1.20:3001`, na mesma rede, com acesso às portas 3001/8081 |
+| PostgreSQL em outra porta             | Altere `POSTGRES_PORT` em `infra/.env` e a porta de `DATABASE_URL` na API                                     |
+| Mailpit em outras portas              | Altere `MAILPIT_SMTP_PORT`/`MAILPIT_HTTP_PORT` e alinhe `SMTP_PORT`/`MAILPIT_TEST_URL` na API                 |
+| Link de recuperação aberto no celular | Configure `PASSWORD_RESET_URL` com um endereço alcançável pelo dispositivo                                    |
 
-O teste `apps/api/test/appointments.test.mjs`, incluído em `pnpm test:integration`, usa PostgreSQL real e cobre duas confirmações simultâneas, sobreposição parcial, idempotência, propriedade, manipulação do corpo, snapshots e agenda do gestor. Mocks não substituem essa verificação.
+As portas do Compose são publicadas no loopback do computador. Usuário, senha e nome do PostgreSQL são inicializados na criação do volume: editar `.env` não altera um banco já existente. O Argon2 usa dependência nativa; plataformas sem binário compatível podem exigir ferramentas de compilação.
 
+## Testes e qualidade
 
-## Cancelamento e reagendamento
+```bash
+# Lint, formatação/imports, tipos e testes unitários
+pnpm check
 
-No app, abra os detalhes de uma reserva confirmada para cancelar (com confirmação) ou buscar e revisar um novo horário. Cliente age somente sobre reservas próprias até exatamente duas horas antes do início; fora do prazo, entre em contato com o estabelecimento. No painel, as ações ficam no detalhe da agenda e exigem motivo; gestor pode alterar antes do início. O histórico mostra responsável, motivo e intervalos anterior/novo no fuso da unidade.
+# API compilada, HTTP, PostgreSQL e SMTP Mailpit reais
+pnpm test:integration
 
-| Método e rota                                            | Uso                                                                  |
-| -------------------------------------------------------- | -------------------------------------------------------------------- |
-| `GET /appointments/:id/slots?date=AAAA-MM-DD`            | Novos horários com duração preservada; proprietário autenticado      |
-| `POST /appointments/:id/cancel`                          | Corpo `{ "reason": "opcional" }` ou `{}`                             |
-| `POST /appointments/:id/reschedule`                      | Corpo `{ "startAt": "instante ISO com fuso", "reason": "opcional" }` |
-| `GET /management/appointments/:id/slots?date=AAAA-MM-DD` | Busca protegida por ManagerGuard                                     |
-| `POST /management/appointments/:id/cancel`               | Cancelamento com motivo obrigatório                                  |
-| `POST /management/appointments/:id/reschedule`           | Reagendamento com motivo obrigatório                                 |
+# Build da API, painel e exportação Android
+pnpm build
+```
 
-Todos os POSTs de alteração exigem `Idempotency-Key`; escritas por cookie exigem Origin do painel. Reutilize chave e corpo após falha de rede. `409 CHANGE_DEADLINE_EXPIRED` indica prazo vencido; `SLOT_UNAVAILABLE`/`CLIENT_TIME_CONFLICT` indicam conflito; `IDEMPOTENCY_KEY_REUSED` indica conteúdo diferente para uma chave já usada. Cancelar novamente não duplica efeitos. Reagendar é atômico: falha conserva a reserva original. Serviço, profissional, preço e duração permanecem os contratados; destino segue a janela de disponibilidade de 1h a 30 dias.
+A integração requer a infraestrutura iniciada, ambientes configurados e migrações aplicadas. Os testes criam dados identificáveis próprios e removem seus registros ao terminar, sem redefinir o banco de desenvolvimento. As mensagens de teste permanecem no Mailpit para inspeção.
 
-O app oferece recuperação da tentativa incerta em Meus agendamentos e no detalhe. O painel mantém a chave em memória: mantenha a página aberta para recuperar o resultado. Após recuperar, consulte os detalhes atualizados. Não há novas variáveis nem dependências. A migração é aplicada com `pnpm db:migrate`; `pnpm test:integration` cobre as garantias com PostgreSQL real.
+| Área                       | Cenários verificados                                                                                                    |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Autenticação e autorização | Cadastro sem promoção de papel, acesso do gestor, propriedade de reservas, DTOs estritos e proteção de Origin           |
+| Sessões                    | Expiração, rotação, replay, logout, revogação após reset, troca de conta e descarte de respostas atrasadas              |
+| Recuperação de senha       | SMTP local real, expiração e consumo único, inclusive sob concorrência                                                  |
+| Catálogo e expediente      | Projeções públicas, desativação sem exclusão, habilitações e rejeição de configuração que invalida reservas             |
+| Criação                    | Confirmações concorrentes, sobreposição parcial, conflito do cliente, snapshots e idempotência                          |
+| Cancelamento               | Liberação do horário, propriedade, prazo e repetição sem novos eventos                                                  |
+| Reagendamento              | Destino ocupado preservando original, disputa entre clientes e com criação, duração preservada e repetições simultâneas |
+| Políticas de alteração     | Limite inclusivo de 2h, testes de ±1 ms, prazo do gestor e motivo obrigatório                                           |
+| Recuperação mobile         | Preservação de chave/corpo após falha incerta e proteção contra limpeza por resposta atrasada                           |
+
+As garantias de concorrência e transação são testadas com PostgreSQL real. Os testes do cliente mobile usam armazenamento em memória; isso verifica o comportamento TypeScript, mas não o armazenamento nativo do Android.
+
+O [workflow de CI](.github/workflows/ci.yml) está configurado para pushes e pull requests: instala com lockfile congelado, prepara ambientes, sobe PostgreSQL/Mailpit, aplica migrações e seed, executa `check`, integração e build. A configuração versionada não equivale a uma execução remota comprovada; consulte o histórico de Actions do repositório para resultados publicados.
+
+## Comandos úteis
+
+| Comando                                                   | Finalidade                                                          |
+| --------------------------------------------------------- | ------------------------------------------------------------------- |
+| `pnpm env:setup`                                          | Criar `.env` a partir dos exemplos, preservando arquivos existentes |
+| `pnpm dev`                                                | Iniciar API, painel e Metro                                         |
+| `pnpm dev:api` / `pnpm dev:web` / `pnpm dev:mobile`       | Iniciar uma aplicação                                               |
+| `pnpm check`                                              | Verificar lint, tipos e testes unitários                            |
+| `pnpm lint` / `pnpm typecheck` / `pnpm test`              | Executar verificações separadamente                                 |
+| `pnpm lint:fix` / `pnpm format`                           | Aplicar correções seguras ou somente formatar                       |
+| `pnpm test:integration`                                   | Compilar API e executar a suíte de integração                       |
+| `pnpm build`                                              | Compilar os três projetos                                           |
+| `pnpm db:up` / `pnpm db:down`                             | Iniciar/parar infraestrutura sem excluir o volume                   |
+| `pnpm db:validate` / `pnpm db:migrate` / `pnpm db:status` | Validar schema, aplicar e consultar migrações                       |
+| `pnpm db:generate`                                        | Gerar cliente Prisma                                                |
+| `pnpm db:seed`                                            | Preparar dados fictícios preservando os existentes                  |
+| `pnpm docs:openapi`                                       | Gerar o contrato OpenAPI versionado                                 |
+
+Após o build, `pnpm --filter @agendamento/api start` e `pnpm --filter @agendamento/web start` iniciam os servidores compilados. Evite executar build junto de start ou integração sobre a mesma aplicação, pois a compilação substitui `dist`/`.next`.
+
+## Documentação
+
+| Referência                                                                                                                   | Conteúdo                                                          |
+| ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| [Arquitetura e decisões](docs/architecture.md)                                                                               | Escopo aprovado, responsabilidades, regras, alternativas e custos |
+| [Autenticação e sessões](docs/session.md)                                                                                    | Endpoints, expiração, rotação, cookies, CSRF e rate limiting      |
+| [Contrato OpenAPI](docs/openapi.json)                                                                                        | Contrato HTTP gerado a partir de controllers e schemas            |
+| [Guia Postman](postman/README.md)                                                                                            | Importação e execução dos cenários disponíveis na collection      |
+| [Collection](postman/Barbearia.postman_collection.json) e [ambiente local](postman/Barbearia.local.postman_environment.json) | Requisições e variáveis para exploração da API                    |
+| [Diretrizes de desenvolvimento](AGENTS.md)                                                                                   | Convenções e limites para manutenção do projeto                   |
+
+O Swagger UI é somente consulta e fica disponível em desenvolvimento; `/docs` e `/docs-json` não são registrados em produção. A documentação de segurança não substitui guards e autorização reais. Use as aplicações ou Postman para executar os fluxos autenticados.
+
+Para atualizar o contrato, execute `pnpm docs:openapi`. A geração usa os mesmos schemas Zod das entradas, requer o ambiente configurado e dispensa conexão ativa ao banco. A collection Postman cobre os cenários descritos em seu guia; o OpenAPI é a referência completa das rotas implementadas.
+
+## Limites atuais e evolução
+
+- Validação visual, acessibilidade e armazenamento nativo ainda precisam ser exercitados em emulador/aparelho Android.
+- O build mobile exporta JavaScript e assets Android; não gera APK/AAB. Distribuição instalável e suporte iOS permanecem para evolução.
+- Não há implantação pública nem entrega de e-mail externo validada. Hospedagem, SMTP de produção e retenção de dados dependem de decisões futuras.
+- Atendimento de balcão, conclusão/falta e resolução de reservas afetadas por desativação de catálogo permanecem fora da entrega atual.
+- Pagamentos integrados, múltiplas unidades, marketplace e notificações push não fazem parte do escopo atual.
+
+O projeto prioriza um fluxo completo e verificável de agendamento para uma unidade, com decisões e custos documentados para discussão técnica.
