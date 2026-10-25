@@ -1,21 +1,21 @@
 {
   "info": {
     "_postman_id": "cdf48c76-907c-4916-bf50-92a99bbd06af",
-    "name": "Barbearia — Autenticação e autorização",
+    "name": "Barbearia — API do cliente, painel e catálogo",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "API real do projeto de portfólio. Importe também Barbearia.local.postman_environment.json e selecione o ambiente. Suba a API/banco e execute o seed. Execute as pastas na ordem. A pasta 01 cria conta fictícia nova; as demais testam sessões e permissões. A pasta 04 é opcional (run_recovery=true), usa Mailpit local e troca a senha do cliente fictício. Não há testes de agenda, marketplace ou pagamentos. Tokens são capturados somente no ambiente de execução; não exporte valores preenchidos. Execuções repetidas respeitam os limites reais da API; nenhum teste os contorna."
+    "description": "Collection executável e documentada da API da barbearia. Cada operação principal aparece uma vez nas pastas de rotas; respostas alternativas ficam anexadas como exemplos. Cenários que dependem de mudanças reais de estado permanecem em pastas explicitamente identificadas como automatizadas. Importe também Barbearia.local.postman_environment.json e selecione o ambiente local."
   },
   "auth": {
     "type": "noauth"
   },
   "item": [
     {
-      "name": "00 — Saúde",
-      "description": "",
+      "name": "00 — Diagnóstico da API",
+      "description": "Confirma que o processo da API está disponível antes das jornadas funcionais.",
       "item": [
         {
           "id": "9d45ee28-5560-4c42-b2d2-e3627e8935c9",
-          "name": "API disponível",
+          "name": "Verificar disponibilidade da API",
           "request": {
             "method": "GET",
             "header": [],
@@ -23,7 +23,7 @@
               "type": "noauth"
             },
             "url": "{{base_url}}/health",
-            "description": "Verifica o processo; não substitui o teste de conexão ao banco."
+            "description": "Confirma que a API está respondendo. Não exige autenticação."
           },
           "response": [],
           "event": [
@@ -45,12 +45,12 @@
       ]
     },
     {
-      "name": "01 — Cliente (Bearer)",
-      "description": "Execute na ordem. Cookies ficam desativados nestas requisições para não misturar a sessão web com o Bearer mobile.",
+      "name": "01 — Cliente: rotas de conta, perfil e sessão",
+      "description": "Rotas executáveis do app. Respostas alternativas de validação e autorização ficam salvas como exemplos dentro da própria requisição.",
       "item": [
         {
           "id": "96147e28-5319-4bcb-935c-cf7d850d62f7",
-          "name": "01 Cadastrar cliente fictício",
+          "name": "Cadastrar uma conta de cliente",
           "request": {
             "method": "POST",
             "header": [
@@ -63,7 +63,7 @@
               "type": "noauth"
             },
             "url": "{{base_url}}/auth/register",
-            "description": "Por padrão gera novo e-mail fictício em cada envio. Cria conta persistida no banco local.",
+            "description": "Cria exclusivamente uma conta com papel CLIENT e salva as credenciais fictícias usadas nesta execução.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"{{client_name}}\",\n  \"email\": \"{{client_email}}\",\n  \"phone\": \"{{client_phone}}\",\n  \"password\": \"{{client_password}}\"\n}",
@@ -74,7 +74,45 @@
               }
             }
           },
-          "response": [],
+          "response": [
+            {
+              "name": "400 — Campo role não é permitido no cadastro",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": "{{base_url}}/auth/register",
+                "description": "Confirma que o cadastro público não aceita o campo role nem permite elevação de privilégio.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"{{client_name}}\",\n  \"email\": \"{{client_email}}\",\n  \"phone\": \"{{client_phone}}\",\n  \"password\": \"{{client_password}}\",\n  \"role\": \"MANAGER\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"statusCode\": 400,\n  \"message\": \"Dados inválidos.\"\n}"
+            }
+          ],
           "event": [
             {
               "listen": "prerequest",
@@ -107,7 +145,7 @@
         },
         {
           "id": "33d5dca0-91ce-4cd8-9df4-43fba404bd36",
-          "name": "02 Login do cliente",
+          "name": "Entrar no app como cliente",
           "request": {
             "method": "POST",
             "header": [
@@ -120,7 +158,7 @@
               "type": "noauth"
             },
             "url": "{{base_url}}/auth/login",
-            "description": "Salva access_token, refresh_token e user_id no ambiente selecionado.",
+            "description": "Autentica o cliente e salva os tokens de acesso e renovação no ambiente selecionado.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{client_email}}\",\n  \"password\": \"{{client_password}}\"\n}",
@@ -160,7 +198,7 @@
         },
         {
           "id": "b929bd89-10f6-4513-a9d3-3b203da9e217",
-          "name": "03 Consultar meu perfil",
+          "name": "Consultar o perfil do cliente autenticado",
           "request": {
             "method": "GET",
             "header": [],
@@ -175,9 +213,93 @@
               ]
             },
             "url": "{{base_url}}/auth/me",
-            "description": ""
+            "description": "Retorna somente os dados privados da conta vinculada ao Bearer token atual."
           },
-          "response": [],
+          "response": [
+            {
+              "name": "401 — Token substituído após renovação",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{previous_access_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": "{{base_url}}/auth/me",
+                "description": "Confirma que o token de acesso substituído pela renovação não continua válido."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"statusCode\": 401,\n  \"message\": \"Sessão inválida ou expirada.\"\n}"
+            },
+            {
+              "name": "401 — Sessão revogada no logout",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{revoked_access_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": "{{base_url}}/auth/me",
+                "description": "Confirma que o token de acesso revogado no logout não consulta dados privados."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"statusCode\": 401,\n  \"message\": \"Sessão inválida ou expirada.\"\n}"
+            },
+            {
+              "name": "401 — Requisição sem credenciais",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": "{{base_url}}/auth/me",
+                "description": "Confirma que o perfil privado exige autenticação."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"statusCode\": 401,\n  \"message\": \"Sessão inválida ou expirada.\"\n}"
+            }
+          ],
           "event": [
             {
               "listen": "test",
@@ -196,7 +318,7 @@
         },
         {
           "id": "544debf2-af91-403e-9d37-83590ba081da",
-          "name": "04 Editar nome e telefone",
+          "name": "Atualizar nome e telefone do cliente",
           "request": {
             "method": "PATCH",
             "header": [
@@ -216,7 +338,7 @@
               ]
             },
             "url": "{{base_url}}/auth/me",
-            "description": "",
+            "description": "Altera os campos editáveis do perfil autenticado. Não permite alterar papel ou credenciais.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"{{updated_name}}\",\n  \"phone\": \"{{client_phone}}\"\n}",
@@ -227,7 +349,52 @@
               }
             }
           },
-          "response": [],
+          "response": [
+            {
+              "name": "400 — Campo role não é editável pelo perfil",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{access_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": "{{base_url}}/auth/me",
+                "description": "Confirma que a edição do perfil rejeita campos fora do contrato, incluindo role.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"{{updated_name}}\",\n  \"phone\": \"{{client_phone}}\",\n  \"role\": \"MANAGER\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"statusCode\": 400,\n  \"message\": \"Dados inválidos.\"\n}"
+            }
+          ],
           "event": [
             {
               "listen": "test",
@@ -246,7 +413,7 @@
         },
         {
           "id": "96619d5d-f626-4b99-83a7-1de7e52402bc",
-          "name": "05 Renovar sessão",
+          "name": "Renovar a sessão do app",
           "request": {
             "method": "POST",
             "header": [
@@ -259,7 +426,7 @@
               "type": "noauth"
             },
             "url": "{{base_url}}/auth/refresh",
-            "description": "",
+            "description": "Rotaciona os tokens da sessão mobile e salva os novos valores no ambiente.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"refreshToken\": \"{{refresh_token}}\"\n}",
@@ -270,7 +437,45 @@
               }
             }
           },
-          "response": [],
+          "response": [
+            {
+              "name": "401 — Refresh token revogado no logout",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": "{{base_url}}/auth/refresh",
+                "description": "Confirma que o refresh token revogado no logout não cria outra sessão.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"{{revoked_refresh_token}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"statusCode\": 401,\n  \"message\": \"Sessão inválida ou expirada.\"\n}"
+            }
+          ],
           "event": [
             {
               "listen": "prerequest",
@@ -309,41 +514,8 @@
           }
         },
         {
-          "id": "d71ec2e1-24b8-496b-91ad-8ffb404fbb9a",
-          "name": "06 Acesso anterior não funciona",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{previous_access_token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "url": "{{base_url}}/auth/me",
-            "description": ""
-          },
-          "response": [],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": ["pm.test('HTTP 401', () => pm.response.to.have.status(401));"]
-              }
-            }
-          ],
-          "protocolProfileBehavior": {
-            "disableCookies": true
-          }
-        },
-        {
           "id": "6a881962-bf08-47d4-9b28-dca6b784fb13",
-          "name": "07 Cliente não acessa gestão",
+          "name": "Impedir cliente de acessar uma rota de gestão",
           "request": {
             "method": "GET",
             "header": [],
@@ -358,7 +530,7 @@
               ]
             },
             "url": "{{base_url}}/management/me",
-            "description": ""
+            "description": "Confirma a autorização por papel: uma sessão válida de cliente recebe 403 em recursos de gestão."
           },
           "response": [],
           "event": [
@@ -375,95 +547,8 @@
           }
         },
         {
-          "id": "7fdc9a0e-01a1-45df-899d-215734ff7afc",
-          "name": "08 Cadastro não permite promoção",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "auth": {
-              "type": "noauth"
-            },
-            "url": "{{base_url}}/auth/register",
-            "description": "",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"{{client_name}}\",\n  \"email\": \"{{client_email}}\",\n  \"phone\": \"{{client_phone}}\",\n  \"password\": \"{{client_password}}\",\n  \"role\": \"MANAGER\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": [],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": ["pm.test('HTTP 400', () => pm.response.to.have.status(400));"]
-              }
-            }
-          ],
-          "protocolProfileBehavior": {
-            "disableCookies": true
-          }
-        },
-        {
-          "id": "95c1813f-bb99-48bd-8fd8-65c470279de8",
-          "name": "09 Perfil não permite alterar papel",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{access_token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "url": "{{base_url}}/auth/me",
-            "description": "",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"{{updated_name}}\",\n  \"phone\": \"{{client_phone}}\",\n  \"role\": \"MANAGER\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": [],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": ["pm.test('HTTP 400', () => pm.response.to.have.status(400));"]
-              }
-            }
-          ],
-          "protocolProfileBehavior": {
-            "disableCookies": true
-          }
-        },
-        {
           "id": "9f97d1f9-436b-45d3-b8d6-36df504e6212",
-          "name": "10 Logout do cliente",
+          "name": "Encerrar a sessão do cliente",
           "request": {
             "method": "POST",
             "header": [
@@ -476,7 +561,7 @@
               "type": "noauth"
             },
             "url": "{{base_url}}/auth/logout",
-            "description": "",
+            "description": "Revoga a sessão mobile atual e limpa os tokens salvos pela collection.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"refreshToken\": \"{{refresh_token}}\"\n}",
@@ -513,115 +598,16 @@
           "protocolProfileBehavior": {
             "disableCookies": true
           }
-        },
-        {
-          "id": "68b907ca-9077-4e59-a96e-fb487af6c32b",
-          "name": "11 Acesso revogado é rejeitado",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{revoked_access_token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "url": "{{base_url}}/auth/me",
-            "description": ""
-          },
-          "response": [],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": ["pm.test('HTTP 401', () => pm.response.to.have.status(401));"]
-              }
-            }
-          ],
-          "protocolProfileBehavior": {
-            "disableCookies": true
-          }
-        },
-        {
-          "id": "a1b49908-e2d3-4f09-b191-2322554e8fdc",
-          "name": "12 Renovação revogada é rejeitada",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "auth": {
-              "type": "noauth"
-            },
-            "url": "{{base_url}}/auth/refresh",
-            "description": "",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"refreshToken\": \"{{revoked_refresh_token}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": [],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": ["pm.test('HTTP 401', () => pm.response.to.have.status(401));"]
-              }
-            }
-          ],
-          "protocolProfileBehavior": {
-            "disableCookies": true
-          }
-        },
-        {
-          "id": "020200f8-2601-457e-8b60-a81a00c5291e",
-          "name": "13 Sem sessão não consulta perfil",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "auth": {
-              "type": "noauth"
-            },
-            "url": "{{base_url}}/auth/me",
-            "description": ""
-          },
-          "response": [],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": ["pm.test('HTTP 401', () => pm.response.to.have.status(401));"]
-              }
-            }
-          ],
-          "protocolProfileBehavior": {
-            "disableCookies": true
-          }
         }
       ]
     },
     {
-      "name": "02 — Reutilização de refresh",
-      "description": "Teste propositalmente encerra sua sessão de teste. Faça novo login para voltar a usar o perfil.",
+      "name": "02 — Cenário automatizado: replay de refresh token",
+      "description": "Cenário isolado de replay. A reutilização proposital compromete e revoga a sessão de teste; faça novo login para continuar usando a conta.",
       "item": [
         {
           "id": "5747205e-c0c7-4111-8327-c7f3bf225271",
-          "name": "01 Criar sessão para teste de replay",
+          "name": "Criar uma sessão exclusiva para o teste de replay",
           "request": {
             "method": "POST",
             "header": [
@@ -634,7 +620,7 @@
               "type": "noauth"
             },
             "url": "{{base_url}}/auth/login",
-            "description": "",
+            "description": "Autentica o cliente e separa os tokens que serão usados somente neste cenário.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{client_email}}\",\n  \"password\": \"{{client_password}}\"\n}",
@@ -674,7 +660,7 @@
         },
         {
           "id": "c427745e-5c36-48f9-9fe6-3af9dd42a2ff",
-          "name": "02 Rotacionar e guardar refresh anterior",
+          "name": "Rotacionar o refresh token da sessão de teste",
           "request": {
             "method": "POST",
             "header": [
@@ -687,7 +673,7 @@
               "type": "noauth"
             },
             "url": "{{base_url}}/auth/refresh",
-            "description": "",
+            "description": "Renova a sessão e guarda o refresh token anterior para simular reutilização indevida.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"refreshToken\": \"{{refresh_token}}\"\n}",
@@ -736,7 +722,7 @@
         },
         {
           "id": "0e61b481-2422-4187-aa61-4186e96cfbb3",
-          "name": "03 Reutilizar refresh anterior é rejeitado",
+          "name": "Rejeitar a reutilização do refresh token anterior",
           "request": {
             "method": "POST",
             "header": [
@@ -749,7 +735,7 @@
               "type": "noauth"
             },
             "url": "{{base_url}}/auth/refresh",
-            "description": "Este teste revoga a sessão recém-criada ao detectar replay do refresh imediatamente anterior.",
+            "description": "Reenvia um refresh token já consumido e espera a detecção de replay.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"refreshToken\": \"{{previous_refresh_token}}\"\n}",
@@ -776,7 +762,7 @@
         },
         {
           "id": "dc3c3da9-8384-4dad-9ede-f123360c9cd1",
-          "name": "04 Sessão comprometida não consulta perfil",
+          "name": "Confirmar a revogação da sessão comprometida",
           "request": {
             "method": "GET",
             "header": [],
@@ -791,7 +777,7 @@
               ]
             },
             "url": "{{base_url}}/auth/me",
-            "description": ""
+            "description": "Confirma que a sessão inteira deixa de acessar dados privados após a detecção de replay."
           },
           "response": [],
           "event": [
@@ -813,12 +799,12 @@
       ]
     },
     {
-      "name": "03 — Gestor (cookies)",
-      "description": "O Cookie Jar do Postman deve estar habilitado. O próprio Postman recebe/renova/remove bar_access e bar_refresh. Origin deve ser igual a WEB_ORIGIN. Não configure Bearer nesta pasta.",
+      "name": "03 — Gestor: rotas de sessão e autorização",
+      "description": "Rotas executáveis do painel por cookies. As rejeições de cliente, Origin e sessão encerrada ficam como exemplos das respectivas rotas.",
       "item": [
         {
-          "id": "667cc808-8c3c-4b97-b741-e69af66c7f8d",
-          "name": "01 Cliente não faz login no painel",
+          "id": "f0566722-8db1-43c9-8c8c-3e1002300dd5",
+          "name": "Entrar no painel como gestor",
           "request": {
             "method": "POST",
             "header": [
@@ -835,44 +821,7 @@
               "type": "noauth"
             },
             "url": "{{base_url}}/auth/web/login",
-            "description": "",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"{{client_email}}\",\n  \"password\": \"{{client_password}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": [],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": ["pm.test('HTTP 401', () => pm.response.to.have.status(401));"]
-              }
-            }
-          ]
-        },
-        {
-          "id": "d40fbf3b-1af1-4948-a76b-5fea873f3c55",
-          "name": "02 Gestor sem Origin é rejeitado",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "auth": {
-              "type": "noauth"
-            },
-            "url": "{{base_url}}/auth/web/login",
-            "description": "",
+            "description": "Autentica o gestor criado pelo seed e recebe os cookies HttpOnly da sessão web.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{manager_email}}\",\n  \"password\": \"{{manager_password}}\"\n}",
@@ -883,51 +832,86 @@
               }
             }
           },
-          "response": [],
-          "event": [
+          "response": [
             {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": ["pm.test('HTTP 403', () => pm.response.to.have.status(403));"]
-              }
+              "name": "401 — Conta de cliente não entra no painel",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": "{{base_url}}/auth/web/login",
+                "description": "Confirma que uma conta CLIENT não pode iniciar sessão no painel de gestão.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{client_email}}\",\n  \"password\": \"{{client_password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"statusCode\": 401,\n  \"message\": \"Sessão inválida ou expirada.\"\n}"
+            },
+            {
+              "name": "403 — Origin ausente ou não permitido",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": "{{base_url}}/auth/web/login",
+                "description": "Confirma a proteção de origem aplicada às operações web que emitem cookies.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{manager_email}}\",\n  \"password\": \"{{manager_password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"statusCode\": 403,\n  \"message\": \"Acesso não permitido.\"\n}"
             }
           ],
-          "protocolProfileBehavior": {
-            "disableCookies": true
-          }
-        },
-        {
-          "id": "f0566722-8db1-43c9-8c8c-3e1002300dd5",
-          "name": "03 Login do gestor",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Origin",
-                "value": "{{web_origin}}"
-              }
-            ],
-            "auth": {
-              "type": "noauth"
-            },
-            "url": "{{base_url}}/auth/web/login",
-            "description": "",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"{{manager_email}}\",\n  \"password\": \"{{manager_password}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": [],
           "event": [
             {
               "listen": "test",
@@ -953,7 +937,7 @@
         },
         {
           "id": "92a394bb-5fbc-460b-ba51-fb517aa79957",
-          "name": "04 Consultar perfil do gestor",
+          "name": "Consultar o perfil da sessão web",
           "request": {
             "method": "GET",
             "header": [
@@ -966,7 +950,7 @@
               "type": "noauth"
             },
             "url": "{{base_url}}/auth/me",
-            "description": ""
+            "description": "Retorna o perfil associado ao cookie de acesso emitido no login do painel."
           },
           "response": [],
           "event": [
@@ -984,7 +968,7 @@
         },
         {
           "id": "8c8b5673-a882-4f72-b44d-1061bc812c87",
-          "name": "05 Acessar rota protegida de gestão",
+          "name": "Confirmar acesso do gestor às rotas protegidas",
           "request": {
             "method": "GET",
             "header": [
@@ -997,9 +981,38 @@
               "type": "noauth"
             },
             "url": "{{base_url}}/management/me",
-            "description": ""
+            "description": "Confirma que a sessão MANAGER atravessa a guarda de autorização."
           },
-          "response": [],
+          "response": [
+            {
+              "name": "401 — Sessão encerrada",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": "{{base_url}}/management/me",
+                "description": "Confirma que a rota protegida não fica acessível após encerrar a sessão."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"statusCode\": 401,\n  \"message\": \"Sessão inválida ou expirada.\"\n}"
+            }
+          ],
           "event": [
             {
               "listen": "test",
@@ -1015,7 +1028,7 @@
         },
         {
           "id": "1e04f333-1fc5-498c-befd-39ff76d6c857",
-          "name": "06 Renovar sessão web",
+          "name": "Renovar a sessão do painel",
           "request": {
             "method": "POST",
             "header": [
@@ -1028,7 +1041,7 @@
               "type": "noauth"
             },
             "url": "{{base_url}}/auth/web/refresh",
-            "description": ""
+            "description": "Rotaciona a sessão web por cookies e mantém o gestor autenticado."
           },
           "response": [],
           "event": [
@@ -1056,7 +1069,7 @@
         },
         {
           "id": "15588c86-9b8c-4b98-9de7-7e9299a82ca4",
-          "name": "07 Logout do gestor",
+          "name": "Encerrar a sessão do gestor",
           "request": {
             "method": "POST",
             "header": [
@@ -1069,7 +1082,7 @@
               "type": "noauth"
             },
             "url": "{{base_url}}/auth/web/logout",
-            "description": ""
+            "description": "Revoga a sessão web e remove os cookies de autenticação."
           },
           "response": [],
           "event": [
@@ -1081,44 +1094,16 @@
               }
             }
           ]
-        },
-        {
-          "id": "c13bb643-f921-4351-8c10-be76d8f5364f",
-          "name": "08 Gestão sem sessão é rejeitada",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Origin",
-                "value": "{{web_origin}}"
-              }
-            ],
-            "auth": {
-              "type": "noauth"
-            },
-            "url": "{{base_url}}/management/me",
-            "description": ""
-          },
-          "response": [],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": ["pm.test('HTTP 401', () => pm.response.to.have.status(401));"]
-              }
-            }
-          ]
         }
       ]
     },
     {
-      "name": "04 — Recuperação via Mailpit (opcional)",
-      "description": "Para executar esta pasta, configure run_recovery=true e mailpit_url. Padrão false: a pasta é ignorada no Runner. Requer cliente criado na pasta 01. Lê o e-mail SMTP real local e altera a senha apenas desse cliente fictício. Não simula integração de produção.",
+      "name": "04 — Cenário automatizado: recuperação de senha com Mailpit",
+      "description": "Fluxo opcional. Defina run_recovery=true e mailpit_url. Usa SMTP real capturado localmente pelo Mailpit; não representa integração de entrega em produção.",
       "item": [
         {
           "id": "81a30136-6869-4cec-aa85-c3ce9e34ac4e",
-          "name": "01 Criar sessão antes da troca de senha",
+          "name": "Criar sessão anterior à troca de senha",
           "request": {
             "method": "POST",
             "header": [
@@ -1131,7 +1116,7 @@
               "type": "noauth"
             },
             "url": "{{base_url}}/auth/login",
-            "description": "",
+            "description": "Cria uma sessão que deverá ser revogada quando a nova senha for definida.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{client_email}}\",\n  \"password\": \"{{client_password}}\"\n}",
@@ -1172,7 +1157,7 @@
         },
         {
           "id": "437ef39e-89d9-43cc-8c23-483d008b801f",
-          "name": "02 Solicitar recuperação de senha",
+          "name": "Solicitar recuperação de senha",
           "request": {
             "method": "POST",
             "header": [
@@ -1185,7 +1170,7 @@
               "type": "noauth"
             },
             "url": "{{base_url}}/auth/forgot-password",
-            "description": "",
+            "description": "Gera um token temporário de uso único e envia a mensagem ao Mailpit local.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{client_email}}\"\n}",
@@ -1224,7 +1209,7 @@
         },
         {
           "id": "1828bfa7-fc7c-4cbf-9a99-8cfa70e60d65",
-          "name": "03 Buscar e-mail no Mailpit local",
+          "name": "Localizar o e-mail de recuperação no Mailpit",
           "request": {
             "method": "GET",
             "header": [],
@@ -1232,7 +1217,7 @@
               "type": "noauth"
             },
             "url": "{{mailpit_url}}/api/v1/messages",
-            "description": "Somente desenvolvimento: consulta a caixa SMTP local, sem entrega externa."
+            "description": "Consulta a API local do Mailpit e salva o identificador da mensagem recebida."
           },
           "response": [],
           "event": [
@@ -1256,7 +1241,7 @@
         },
         {
           "id": "0b019eaa-caf2-4d56-b7a5-ed436bb56911",
-          "name": "04 Ler código de recuperação local",
+          "name": "Extrair o token do e-mail local",
           "request": {
             "method": "GET",
             "header": [],
@@ -1264,7 +1249,7 @@
               "type": "noauth"
             },
             "url": "{{mailpit_url}}/api/v1/message/{{mailpit_message_id}}",
-            "description": ""
+            "description": "Lê a mensagem capturada e salva o token temporário para a próxima requisição."
           },
           "response": [],
           "event": [
@@ -1287,7 +1272,7 @@
         },
         {
           "id": "0b848a8c-0d02-4500-86cf-d6ed6e42a230",
-          "name": "05 Definir nova senha do cliente fictício",
+          "name": "Definir uma nova senha",
           "request": {
             "method": "POST",
             "header": [
@@ -1300,7 +1285,7 @@
               "type": "noauth"
             },
             "url": "{{base_url}}/auth/reset-password",
-            "description": "Altera somente a conta de demonstração indicada em client_email e revoga suas sessões. Não executar com conta real.",
+            "description": "Consome o token temporário e troca a senha da conta fictícia do cliente.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"token\": \"{{reset_token}}\",\n  \"password\": \"{{new_client_password}}\"\n}",
@@ -1330,7 +1315,7 @@
         },
         {
           "id": "a759625b-b66c-422e-851d-88137e053849",
-          "name": "06 Código de uso único não pode ser repetido",
+          "name": "Rejeitar a reutilização do token de recuperação",
           "request": {
             "method": "POST",
             "header": [
@@ -1343,7 +1328,7 @@
               "type": "noauth"
             },
             "url": "{{base_url}}/auth/reset-password",
-            "description": "",
+            "description": "Confirma que o token temporário é de uso único.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"token\": \"{{reset_token}}\",\n  \"password\": \"{{new_client_password}}\"\n}",
@@ -1370,7 +1355,7 @@
         },
         {
           "id": "766f4127-b8e3-47a9-bf05-b41ed31cce47",
-          "name": "07 Sessão anterior à troca foi revogada",
+          "name": "Confirmar revogação das sessões anteriores",
           "request": {
             "method": "GET",
             "header": [],
@@ -1385,7 +1370,7 @@
               ]
             },
             "url": "{{base_url}}/auth/me",
-            "description": ""
+            "description": "Confirma que a troca de senha invalida a sessão criada antes da recuperação."
           },
           "response": [],
           "event": [
@@ -1403,7 +1388,7 @@
         },
         {
           "id": "afd91bb9-8cff-4719-9bb9-082e463e3eda",
-          "name": "08 Login com a nova senha",
+          "name": "Entrar com a nova senha",
           "request": {
             "method": "POST",
             "header": [
@@ -1416,7 +1401,7 @@
               "type": "noauth"
             },
             "url": "{{base_url}}/auth/login",
-            "description": "",
+            "description": "Confirma que a nova senha passou a autenticar o cliente.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{client_email}}\",\n  \"password\": \"{{client_password}}\"\n}",
@@ -1456,7 +1441,7 @@
         },
         {
           "id": "8abafd1a-93dd-4f62-9027-113122489d2f",
-          "name": "09 Encerrar sessão após recuperação",
+          "name": "Encerrar a sessão criada após a recuperação",
           "request": {
             "method": "POST",
             "header": [
@@ -1469,7 +1454,7 @@
               "type": "noauth"
             },
             "url": "{{base_url}}/auth/logout",
-            "description": "",
+            "description": "Finaliza a sessão usada para validar a nova senha.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"refreshToken\": \"{{refresh_token}}\"\n}",
@@ -1507,6 +1492,579 @@
               "if (pm.environment.get('run_recovery') !== 'true') pm.execution.skipRequest();"
             ]
           }
+        }
+      ]
+    },
+    {
+      "name": "05 — Cenário automatizado: ciclo de vida do catálogo",
+      "description": "Cenário completo e independente: cria serviço e profissional fictícios, verifica a projeção pública, testa o vínculo e desativa os registros sem apagar o histórico.",
+      "item": [
+        {
+          "name": "Autenticar gestor para administrar o catálogo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/web/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{manager_email}}\",\n  \"password\": \"{{manager_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Inicia a sessão por cookies usada nas operações de gestão desta pasta."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 201', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Consultar informações públicas do estabelecimento",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/catalog/establishment",
+            "description": "Retorna nome, endereço, contato e fuso da única unidade sem exigir autenticação."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Unidade pública sem id interno', () => pm.expect(pm.response.json()).to.have.all.keys('name', 'address', 'phone', 'timezone'));"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Criar um serviço",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/management/catalog/services",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Serviço Postman catálogo\",\n  \"description\": \"Dado fictício para demonstrar gestão\",\n  \"priceCents\": 5500,\n  \"durationMinutes\": 45,\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Cria um serviço fictício pela rota protegida de gestão e salva seu identificador."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.environment.set('catalog_service_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Atualizar o serviço",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/management/catalog/services/{{catalog_service_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Serviço Postman catálogo\",\n  \"description\": \"Dado fictício para demonstrar gestão\",\n  \"priceCents\": 6000,\n  \"durationMinutes\": 45,\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Altera os dados do serviço criado e confirma que a gestão recebe o registro atualizado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Criar profissional habilitado para o serviço",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/management/catalog/professionals",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Profissional Postman catálogo\",\n  \"bio\": \"Perfil fictício de teste\",\n  \"active\": true,\n  \"serviceIds\": [\n    \"{{catalog_service_id}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Cria um profissional ativo e habilita o atendimento do serviço criado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.environment.set('catalog_professional_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Listar somente os serviços ativos no catálogo público",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/catalog/services",
+            "description": "Confirma que o serviço criado aparece na projeção pública após a atualização."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Edição aparece no catálogo público', () => pm.expect(pm.response.json().find(s => s.id === pm.environment.get('catalog_service_id')).priceCents).to.equal(6000));"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Listar profissionais habilitados para o serviço",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/catalog/services/{{catalog_service_id}}/professionals",
+            "description": "Retorna somente profissionais ativos com vínculo habilitado para o serviço informado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Profissional habilitado aparece', () => pm.expect(pm.response.json().some(p => p.id === pm.environment.get('catalog_professional_id'))).to.equal(true));"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Validar a seleção atual",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/catalog/services/{{catalog_service_id}}/professionals/{{catalog_professional_id}}",
+            "description": "Revalida serviço, profissional e vínculo antes de permitir que o app mantenha a seleção."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Remover a habilitação do serviço",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/management/catalog/professionals/{{catalog_professional_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Profissional Postman catálogo\",\n  \"bio\": \"Perfil fictício de teste\",\n  \"active\": true,\n  \"serviceIds\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Desabilita o vínculo sem excluir o profissional nem o serviço."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Rejeitar seleção sem habilitação",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/catalog/services/{{catalog_service_id}}/professionals/{{catalog_professional_id}}",
+            "description": "Confirma que a combinação deixa de ser selecionável quando o vínculo é removido."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 404', () => pm.response.to.have.status(404));"]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Reabilitar o serviço para o profissional",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/management/catalog/professionals/{{catalog_professional_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Profissional Postman catálogo\",\n  \"bio\": \"Perfil fictício de teste\",\n  \"active\": true,\n  \"serviceIds\": [\n    \"{{catalog_service_id}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Restaura o vínculo para separar esse cenário da posterior desativação do profissional."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Desativar o profissional",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/management/catalog/professionals/{{catalog_professional_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Profissional Postman catálogo\",\n  \"bio\": \"Perfil fictício de teste\",\n  \"active\": false,\n  \"serviceIds\": [\n    \"{{catalog_service_id}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Marca o profissional como inativo e preserva seu registro e vínculos."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Rejeitar seleção de profissional inativo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/catalog/services/{{catalog_service_id}}/professionals/{{catalog_professional_id}}",
+            "description": "Confirma que um profissional inativo não pode participar de uma nova seleção."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 404', () => pm.response.to.have.status(404));"]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Desativar o serviço",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/management/catalog/services/{{catalog_service_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Serviço Postman catálogo\",\n  \"description\": \"Dado fictício para demonstrar gestão\",\n  \"priceCents\": 6000,\n  \"durationMinutes\": 45,\n  \"active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Marca o serviço como inativo sem exclusão física."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Ocultar serviço inativo do catálogo público",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/catalog/services/{{catalog_service_id}}",
+            "description": "Confirma que consultas públicas não retornam o serviço desativado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 404', () => pm.response.to.have.status(404));"]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Listar registros inativos na gestão",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/management/catalog/professionals",
+            "description": "Confirma que a gestão ainda enxerga o histórico preservado do profissional e do serviço."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Registro permanece inativo', () => pm.expect(pm.response.json().find(p => p.id === pm.environment.get('catalog_professional_id')).active).to.equal(false));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Encerrar a sessão de gestão do catálogo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/web/logout",
+            "description": "Revoga a sessão web criada no início deste cenário."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 201', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ],
+          "response": []
         }
       ]
     }

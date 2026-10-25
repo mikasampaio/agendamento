@@ -2,7 +2,7 @@
 
 Arquivos para importar pelo botão **Import** do Postman:
 
-- `Barbearia.postman_collection.json`: collection v2.1 com 35 requisições e testes de resposta.
+- `Barbearia.postman_collection.json`: collection v2.1 com 43 requisições executáveis, testes de resposta e 9 exemplos de erros alternativos.
 - `Barbearia.local.postman_environment.json`: ambiente local, com credenciais exclusivamente fictícias e campos de tokens vazios.
 
 ## Preparação
@@ -34,11 +34,16 @@ O gestor do seed usa `gestor@barbearia.test` / `Gestor-local-2026!`. Não há cr
 
 Use **Run collection**, com uma iteração e as pastas na ordem. Os testes que esperam 400/401/403 devem passar quando a API rejeitar a operação.
 
-1. **00 — Saúde:** disponibilidade do processo da API.
-2. **01 — Cliente (Bearer):** cadastro, login, perfil, edição, renovação, rejeição de acesso antigo, permissões e logout. Login/refresh salvam os tokens automaticamente no ambiente selecionado.
-3. **02 — Reutilização de refresh:** cria sessão própria, rotaciona e tenta reutilizar o token anterior. Esse replay deve revogar a sessão de teste.
-4. **03 — Gestor (cookies):** rejeita cliente/origem ausente, entra com o gestor, verifica perfil/gestão, renova e sai.
-5. **04 — Recuperação via Mailpit:** por padrão é ignorada. Com `run_recovery=true`, solicita recuperação, lê o e-mail SMTP local, usa o código uma vez, testa a rejeição do código reutilizado e confirma a revogação da sessão antiga. Faz login com a nova senha e encerra a sessão ao final.
+1. **00 — Diagnóstico da API:** verifica se o processo da API está disponível.
+2. **01 — Cliente: rotas de conta, perfil e sessão:** cadastro, login, perfil, edição, renovação, autorização e logout. Respostas alternativas ficam anexadas como exemplos na respectiva rota.
+3. **02 — Cenário automatizado: replay de refresh token:** cria uma sessão isolada, rotaciona o token e tenta reutilizar o anterior. Esse caso permanece executável porque depende de mudança real de estado.
+4. **03 — Gestor: rotas de sessão e autorização:** autentica o gestor, verifica a autorização, renova a sessão e encerra o acesso. Rejeições de cliente, Origin e sessão encerrada ficam como exemplos.
+5. **04 — Cenário automatizado: recuperação de senha com Mailpit:** por padrão é ignorado. Com `run_recovery=true`, solicita a recuperação, lê o e-mail SMTP local, usa o token uma vez e testa a rejeição de reutilização.
+6. **05 — Cenário automatizado: ciclo de vida do catálogo:** cria e atualiza dados pela gestão, verifica as projeções públicas, testa a habilitação do profissional e desativa os registros preservando o histórico.
+
+O Postman já exibe o método HTTP ao lado da requisição, portanto o nome contém somente a intenção, como **Cadastrar uma conta de cliente**. Abra **Examples** dentro da requisição para consultar as variações documentadas sem duplicar a rota na árvore.
+
+Exemplos são documentação estática: eles mostram a variação do corpo, status e resposta, mas não executam a regra. Por isso replay de token, recuperação de senha e ativação/desativação do catálogo continuam como cenários automatizados separados.
 
 A pasta 04 depende do cliente criado na pasta 01. Ela muda **a senha dessa conta fictícia**, não a do gestor. Não utilize esse fluxo automatizado com contas reais.
 
@@ -80,4 +85,10 @@ Os arquivos são locais; não é necessário executar `postman login` para esses
 
 ## Validação
 
-Execução com Postman CLI 1.76.0, API e Mailpit reais: **35 requisições e 55 asserções, sem falhas**, incluindo a recuperação de senha. Não houve publicação dos resultados no Postman.
+Execução padrão com Postman CLI 1.76.0 e API/PostgreSQL reais: **34 requisições e 53 asserções, sem falhas**. A collection contém 43 requisições; as 9 do cenário opcional de recuperação ficam desabilitadas sem `run_recovery=true` e Mailpit disponível. Não houve publicação dos resultados no Postman.
+
+## Catálogo e profissionais
+
+A pasta **05 — Cenário automatizado: ciclo de vida do catálogo** funciona de forma independente: faz login do gestor, cria um serviço e um profissional fictícios, verifica a atualização pública, retira/reabilita o vínculo e desativa os dois registros. Ao terminar, ambos permanecem no banco como inativos; repetições criam novos registros de teste. Campos de IDs no ambiente começam vazios. Não use essa pasta para editar os registros demonstrativos do seed. Edição de estabelecimento e negação de acesso para cliente em todas as rotas são cobertas pela suíte HTTP `pnpm test:integration`.
+
+Na execução padrão, a pasta 05 completou **17 requisições e 21 asserções, sem falhas**. Os dois registros criados foram desativados ao terminar e continuam preservados no banco.
