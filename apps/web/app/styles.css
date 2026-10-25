@@ -28,12 +28,29 @@ form {
 }
 input,
 textarea,
+select,
 button {
   font: inherit;
   padding: 0.8rem;
   border: 1px solid #67746f;
   border-radius: 6px;
   min-height: 44px;
+}
+.agenda {
+  border-bottom: 1px solid #c4ccc8;
+  padding-bottom: 2rem;
+  margin-bottom: 2rem;
+}
+.agenda-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1rem;
+}
+.appointment-detail {
+  border: 2px solid #174c3d;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-top: 1rem;
 }
 button {
   background: #174c3d;

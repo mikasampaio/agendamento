@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, api, manager, signalSessionChange, type User } from '../../lib/api';
+import { AgendaManager } from './appointments/agenda-manager';
 import { CatalogManager } from './catalog/catalog-manager';
 export function Manager() {
   // Server validates the page; private data is revealed only after browser revalidation too.
@@ -101,6 +102,7 @@ export function Manager() {
         <>
           <p>Olá, {user.name}. Acesso de gestor validado no servidor.</p>
           <p>{user.email}</p>
+          <AgendaManager onSessionExpired={sessionExpired} />
           <CatalogManager onSessionExpired={sessionExpired} />
         </>
       ) : (
