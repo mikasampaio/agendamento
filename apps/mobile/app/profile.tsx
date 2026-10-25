@@ -1,4 +1,4 @@
-import { Redirect } from 'expo-router';
+import { Link, Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useSession } from '../src/session';
 import { Button, Field, Loading, Message, Screen, useTask } from '../src/ui';
@@ -23,6 +23,7 @@ export default function Profile() {
   if (!user) return <Redirect href="/login" />;
   return (
     <Screen title="Meu perfil">
+      <Link href="/">Catálogo e estabelecimento</Link>
       <Message text={user.email} />
       <Field
         label="Nome"

@@ -8,9 +8,10 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   if (status === 'loading' && !task.busy) return <Loading />;
-  if (status === 'authenticated') return <Redirect href="/profile" />;
+  if (status === 'authenticated') return <Redirect href="/" />;
   return (
     <Screen title="Entrar">
+      <Link href="/">Consultar catálogo sem entrar</Link>
       <Field
         label="E-mail"
         keyboardType="email-address"
