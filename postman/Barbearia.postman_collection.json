@@ -1,0 +1,1514 @@
+{
+  "info": {
+    "_postman_id": "cdf48c76-907c-4916-bf50-92a99bbd06af",
+    "name": "Barbearia — Autenticação e autorização",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "API real do projeto de portfólio. Importe também Barbearia.local.postman_environment.json e selecione o ambiente. Suba a API/banco e execute o seed. Execute as pastas na ordem. A pasta 01 cria conta fictícia nova; as demais testam sessões e permissões. A pasta 04 é opcional (run_recovery=true), usa Mailpit local e troca a senha do cliente fictício. Não há testes de agenda, marketplace ou pagamentos. Tokens são capturados somente no ambiente de execução; não exporte valores preenchidos. Execuções repetidas respeitam os limites reais da API; nenhum teste os contorna."
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "item": [
+    {
+      "name": "00 — Saúde",
+      "description": "",
+      "item": [
+        {
+          "id": "9d45ee28-5560-4c42-b2d2-e3627e8935c9",
+          "name": "API disponível",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/health",
+            "description": "Verifica o processo; não substitui o teste de conexão ao banco."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Processo saudável', () => pm.expect(pm.response.json().status).to.equal('ok'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 — Cliente (Bearer)",
+      "description": "Execute na ordem. Cookies ficam desativados nestas requisições para não misturar a sessão web com o Bearer mobile.",
+      "item": [
+        {
+          "id": "96147e28-5319-4bcb-935c-cf7d850d62f7",
+          "name": "01 Cadastrar cliente fictício",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/register",
+            "description": "Por padrão gera novo e-mail fictício em cada envio. Cria conta persistida no banco local.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{client_name}}\",\n  \"email\": \"{{client_email}}\",\n  \"phone\": \"{{client_phone}}\",\n  \"password\": \"{{client_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get('auto_generate_client_email') === 'true') {",
+                  "  pm.environment.set('client_email', 'cliente.postman.' + pm.variables.replaceIn('{{$guid}}') + '@barbearia.test');",
+                  "  pm.environment.set('client_password', 'Cliente-local-2026!');",
+                  "}",
+                  "if (!pm.environment.get('client_email')) throw new Error('Defina client_email ou habilite auto_generate_client_email.');",
+                  "for (const key of ['access_token', 'refresh_token', 'previous_access_token', 'previous_refresh_token', 'reset_token', 'mailpit_message_id']) pm.environment.unset(key);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Papel restrito a cliente', () => pm.expect(pm.response.json().role).to.equal('CLIENT'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "33d5dca0-91ce-4cd8-9df4-43fba404bd36",
+          "name": "02 Login do cliente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/login",
+            "description": "Salva access_token, refresh_token e user_id no ambiente selecionado.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{client_email}}\",\n  \"password\": \"{{client_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Sessão de cliente sem hash de senha', () => {",
+                  "    pm.expect(data.user.role).to.equal('CLIENT');",
+                  "    pm.expect(data.user).not.to.have.property('passwordHash');",
+                  "    pm.expect(data.accessToken).to.match(/^[a-f0-9]{64}$/);",
+                  "  });",
+                  "  pm.environment.set('access_token', data.accessToken);",
+                  "  pm.environment.set('refresh_token', data.refreshToken);",
+                  "  pm.environment.set('user_id', data.user.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "b929bd89-10f6-4513-a9d3-3b203da9e217",
+          "name": "03 Consultar meu perfil",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{base_url}}/auth/me",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Perfil pertence ao cliente', () => pm.expect(pm.response.json().id).to.equal(pm.environment.get('user_id')));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "544debf2-af91-403e-9d37-83590ba081da",
+          "name": "04 Editar nome e telefone",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{base_url}}/auth/me",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{updated_name}}\",\n  \"phone\": \"{{client_phone}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Nome atualizado', () => pm.expect(pm.response.json().name).to.equal(pm.environment.get('updated_name')));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "96619d5d-f626-4b99-83a7-1de7e52402bc",
+          "name": "05 Renovar sessão",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/refresh",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refresh_token}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('previous_refresh_token', pm.environment.get('refresh_token'));",
+                  "pm.environment.set('previous_access_token', pm.environment.get('access_token'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Sessão de cliente sem hash de senha', () => {",
+                  "    pm.expect(data.user.role).to.equal('CLIENT');",
+                  "    pm.expect(data.user).not.to.have.property('passwordHash');",
+                  "    pm.expect(data.accessToken).to.match(/^[a-f0-9]{64}$/);",
+                  "  });",
+                  "  pm.environment.set('access_token', data.accessToken);",
+                  "  pm.environment.set('refresh_token', data.refreshToken);",
+                  "  pm.environment.set('user_id', data.user.id);",
+                  "}",
+                  "pm.test('Refresh rotacionado', () => pm.expect(pm.environment.get('refresh_token')).not.to.equal(pm.environment.get('previous_refresh_token')));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "d71ec2e1-24b8-496b-91ad-8ffb404fbb9a",
+          "name": "06 Acesso anterior não funciona",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{previous_access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{base_url}}/auth/me",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 401', () => pm.response.to.have.status(401));"]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "6a881962-bf08-47d4-9b28-dca6b784fb13",
+          "name": "07 Cliente não acessa gestão",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{base_url}}/management/me",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 403', () => pm.response.to.have.status(403));"]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "7fdc9a0e-01a1-45df-899d-215734ff7afc",
+          "name": "08 Cadastro não permite promoção",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/register",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{client_name}}\",\n  \"email\": \"{{client_email}}\",\n  \"phone\": \"{{client_phone}}\",\n  \"password\": \"{{client_password}}\",\n  \"role\": \"MANAGER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "95c1813f-bb99-48bd-8fd8-65c470279de8",
+          "name": "09 Perfil não permite alterar papel",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{base_url}}/auth/me",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{updated_name}}\",\n  \"phone\": \"{{client_phone}}\",\n  \"role\": \"MANAGER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "9f97d1f9-436b-45d3-b8d6-36df504e6212",
+          "name": "10 Logout do cliente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/logout",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refresh_token}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('revoked_access_token', pm.environment.get('access_token'));",
+                  "pm.environment.set('revoked_refresh_token', pm.environment.get('refresh_token'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) { pm.environment.unset('access_token'); pm.environment.unset('refresh_token'); }"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "68b907ca-9077-4e59-a96e-fb487af6c32b",
+          "name": "11 Acesso revogado é rejeitado",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{revoked_access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{base_url}}/auth/me",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 401', () => pm.response.to.have.status(401));"]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "a1b49908-e2d3-4f09-b191-2322554e8fdc",
+          "name": "12 Renovação revogada é rejeitada",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/refresh",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{revoked_refresh_token}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 401', () => pm.response.to.have.status(401));"]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "020200f8-2601-457e-8b60-a81a00c5291e",
+          "name": "13 Sem sessão não consulta perfil",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/me",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 401', () => pm.response.to.have.status(401));"]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Reutilização de refresh",
+      "description": "Teste propositalmente encerra sua sessão de teste. Faça novo login para voltar a usar o perfil.",
+      "item": [
+        {
+          "id": "5747205e-c0c7-4111-8327-c7f3bf225271",
+          "name": "01 Criar sessão para teste de replay",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/login",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{client_email}}\",\n  \"password\": \"{{client_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Sessão de cliente sem hash de senha', () => {",
+                  "    pm.expect(data.user.role).to.equal('CLIENT');",
+                  "    pm.expect(data.user).not.to.have.property('passwordHash');",
+                  "    pm.expect(data.accessToken).to.match(/^[a-f0-9]{64}$/);",
+                  "  });",
+                  "  pm.environment.set('access_token', data.accessToken);",
+                  "  pm.environment.set('refresh_token', data.refreshToken);",
+                  "  pm.environment.set('user_id', data.user.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "c427745e-5c36-48f9-9fe6-3af9dd42a2ff",
+          "name": "02 Rotacionar e guardar refresh anterior",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/refresh",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refresh_token}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('previous_refresh_token', pm.environment.get('refresh_token'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Sessão de cliente sem hash de senha', () => {",
+                  "    pm.expect(data.user.role).to.equal('CLIENT');",
+                  "    pm.expect(data.user).not.to.have.property('passwordHash');",
+                  "    pm.expect(data.accessToken).to.match(/^[a-f0-9]{64}$/);",
+                  "  });",
+                  "  pm.environment.set('access_token', data.accessToken);",
+                  "  pm.environment.set('refresh_token', data.refreshToken);",
+                  "  pm.environment.set('user_id', data.user.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "0e61b481-2422-4187-aa61-4186e96cfbb3",
+          "name": "03 Reutilizar refresh anterior é rejeitado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/refresh",
+            "description": "Este teste revoga a sessão recém-criada ao detectar replay do refresh imediatamente anterior.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{previous_refresh_token}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 401', () => pm.response.to.have.status(401));"]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "dc3c3da9-8384-4dad-9ede-f123360c9cd1",
+          "name": "04 Sessão comprometida não consulta perfil",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{base_url}}/auth/me",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                  "if (pm.response.code === 401) { pm.environment.unset('access_token'); pm.environment.unset('refresh_token'); }"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Gestor (cookies)",
+      "description": "O Cookie Jar do Postman deve estar habilitado. O próprio Postman recebe/renova/remove bar_access e bar_refresh. Origin deve ser igual a WEB_ORIGIN. Não configure Bearer nesta pasta.",
+      "item": [
+        {
+          "id": "667cc808-8c3c-4b97-b741-e69af66c7f8d",
+          "name": "01 Cliente não faz login no painel",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/web/login",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{client_email}}\",\n  \"password\": \"{{client_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 401', () => pm.response.to.have.status(401));"]
+              }
+            }
+          ]
+        },
+        {
+          "id": "d40fbf3b-1af1-4948-a76b-5fea873f3c55",
+          "name": "02 Gestor sem Origin é rejeitado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/web/login",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{manager_email}}\",\n  \"password\": \"{{manager_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 403', () => pm.response.to.have.status(403));"]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "f0566722-8db1-43c9-8c8c-3e1002300dd5",
+          "name": "03 Login do gestor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/web/login",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{manager_email}}\",\n  \"password\": \"{{manager_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Gestor sem tokens no JSON', () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.user.role).to.equal('MANAGER');",
+                  "  pm.expect(data).not.to.have.property('accessToken');",
+                  "  pm.expect(data).not.to.have.property('refreshToken');",
+                  "});",
+                  "pm.test('Cookies HttpOnly e SameSite Strict', () => {",
+                  "  const cookies = pm.response.headers.all().filter(h => h.key.toLowerCase() === 'set-cookie');",
+                  "  pm.expect(cookies.length).to.equal(2);",
+                  "  cookies.forEach(h => { pm.expect(h.value).to.include('HttpOnly'); pm.expect(h.value).to.include('SameSite=Strict'); });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "92a394bb-5fbc-460b-ba51-fb517aa79957",
+          "name": "04 Consultar perfil do gestor",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/me",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Papel gestor', () => pm.expect(pm.response.json().role).to.equal('MANAGER'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "8c8b5673-a882-4f72-b44d-1061bc812c87",
+          "name": "05 Acessar rota protegida de gestão",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/management/me",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Gestão autorizada', () => pm.expect(pm.response.json().role).to.equal('MANAGER'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "1e04f333-1fc5-498c-befd-39ff76d6c857",
+          "name": "06 Renovar sessão web",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/web/refresh",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Gestor sem tokens no JSON', () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.user.role).to.equal('MANAGER');",
+                  "  pm.expect(data).not.to.have.property('accessToken');",
+                  "  pm.expect(data).not.to.have.property('refreshToken');",
+                  "});",
+                  "pm.test('Cookies HttpOnly e SameSite Strict', () => {",
+                  "  const cookies = pm.response.headers.all().filter(h => h.key.toLowerCase() === 'set-cookie');",
+                  "  pm.expect(cookies.length).to.equal(2);",
+                  "  cookies.forEach(h => { pm.expect(h.value).to.include('HttpOnly'); pm.expect(h.value).to.include('SameSite=Strict'); });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "15588c86-9b8c-4b98-9de7-7e9299a82ca4",
+          "name": "07 Logout do gestor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/web/logout",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 201', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ]
+        },
+        {
+          "id": "c13bb643-f921-4351-8c10-be76d8f5364f",
+          "name": "08 Gestão sem sessão é rejeitada",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{web_origin}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/management/me",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 401', () => pm.response.to.have.status(401));"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 — Recuperação via Mailpit (opcional)",
+      "description": "Para executar esta pasta, configure run_recovery=true e mailpit_url. Padrão false: a pasta é ignorada no Runner. Requer cliente criado na pasta 01. Lê o e-mail SMTP real local e altera a senha apenas desse cliente fictício. Não simula integração de produção.",
+      "item": [
+        {
+          "id": "81a30136-6869-4cec-aa85-c3ce9e34ac4e",
+          "name": "01 Criar sessão antes da troca de senha",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/login",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{client_email}}\",\n  \"password\": \"{{client_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Sessão de cliente sem hash de senha', () => {",
+                  "    pm.expect(data.user.role).to.equal('CLIENT');",
+                  "    pm.expect(data.user).not.to.have.property('passwordHash');",
+                  "    pm.expect(data.accessToken).to.match(/^[a-f0-9]{64}$/);",
+                  "  });",
+                  "  pm.environment.set('access_token', data.accessToken);",
+                  "  pm.environment.set('refresh_token', data.refreshToken);",
+                  "  pm.environment.set('user_id', data.user.id);",
+                  "}",
+                  "if (pm.response.code === 201) pm.environment.set('reset_session_access', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "437ef39e-89d9-43cc-8c23-483d008b801f",
+          "name": "02 Solicitar recuperação de senha",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/forgot-password",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{client_email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('reset_token'); pm.environment.unset('mailpit_message_id');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Resposta genérica', () => pm.expect(pm.response.json().message).to.include('Se houver uma conta'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "1828bfa7-fc7c-4cbf-9a99-8cfa70e60d65",
+          "name": "03 Buscar e-mail no Mailpit local",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{mailpit_url}}/api/v1/messages",
+            "description": "Somente desenvolvimento: consulta a caixa SMTP local, sem entrega externa."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const messages = pm.response.json().messages;",
+                  "const message = messages.find(m => m.To.some(to => to.Address === pm.environment.get('client_email')));",
+                  "pm.test('E-mail do cliente chegou ao SMTP local', () => pm.expect(message).to.exist);",
+                  "if (message) pm.environment.set('mailpit_message_id', message.ID);"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "0b019eaa-caf2-4d56-b7a5-ed436bb56911",
+          "name": "04 Ler código de recuperação local",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{mailpit_url}}/api/v1/message/{{mailpit_message_id}}",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const match = /token=([a-f0-9]{64})/.exec(pm.response.json().Text);",
+                  "pm.test('Mensagem contém código temporário', () => pm.expect(match).not.to.equal(null));",
+                  "if (match) pm.environment.set('reset_token', match[1]);"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "0b848a8c-0d02-4500-86cf-d6ed6e42a230",
+          "name": "05 Definir nova senha do cliente fictício",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/reset-password",
+            "description": "Altera somente a conta de demonstração indicada em client_email e revoga suas sessões. Não executar com conta real.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{reset_token}}\",\n  \"password\": \"{{new_client_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.environment.set('client_password', pm.environment.get('new_client_password'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "a759625b-b66c-422e-851d-88137e053849",
+          "name": "06 Código de uso único não pode ser repetido",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/reset-password",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{reset_token}}\",\n  \"password\": \"{{new_client_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "766f4127-b8e3-47a9-bf05-b41ed31cce47",
+          "name": "07 Sessão anterior à troca foi revogada",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{reset_session_access}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{base_url}}/auth/me",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 401', () => pm.response.to.have.status(401));"]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "afd91bb9-8cff-4719-9bb9-082e463e3eda",
+          "name": "08 Login com a nova senha",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/login",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{client_email}}\",\n  \"password\": \"{{client_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Sessão de cliente sem hash de senha', () => {",
+                  "    pm.expect(data.user.role).to.equal('CLIENT');",
+                  "    pm.expect(data.user).not.to.have.property('passwordHash');",
+                  "    pm.expect(data.accessToken).to.match(/^[a-f0-9]{64}$/);",
+                  "  });",
+                  "  pm.environment.set('access_token', data.accessToken);",
+                  "  pm.environment.set('refresh_token', data.refreshToken);",
+                  "  pm.environment.set('user_id', data.user.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "id": "8abafd1a-93dd-4f62-9027-113122489d2f",
+          "name": "09 Encerrar sessão após recuperação",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/auth/logout",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refresh_token}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) for (const key of ['access_token', 'refresh_token', 'reset_token', 'reset_session_access', 'mailpit_message_id']) pm.environment.unset(key);"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        }
+      ],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('run_recovery') !== 'true') pm.execution.skipRequest();"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
