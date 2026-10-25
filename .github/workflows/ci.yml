@@ -1,0 +1,32 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  authentication:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm env:setup
+      - run: pnpm db:up
+      - run: pnpm db:validate
+      - run: pnpm db:migrate
+      - run: pnpm db:seed
+      - run: pnpm check
+      - run: pnpm test:integration
+      - run: pnpm build
+      - name: Logs do banco em caso de falha
+        if: failure()
+        run: docker compose --env-file infra/.env -f infra/compose.yaml logs
+      - name: Encerrar banco
+        if: always()
+        run: pnpm db:down
