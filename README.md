@@ -1,6 +1,6 @@
 # Barbearia — portfólio mobile e front-end
 
-Barbearia fictícia de uma unidade: app React Native/Expo, painel Next.js e API NestJS com PostgreSQL/Prisma. A fundação, autenticação, catálogo e configuração de profissionais e estabelecimento estão implementados. Agenda, pagamentos e outros fluxos de atendimento ficam para etapas posteriores.
+Barbearia fictícia de uma unidade: app React Native/Expo, painel Next.js e API NestJS com PostgreSQL/Prisma. Fundação, autenticação, catálogo, profissionais, expediente, bloqueios e consulta de disponibilidade estão implementados. Confirmação/gestão de reservas, pagamentos e outros fluxos de atendimento ficam para etapas posteriores.
 
 ## Requisitos
 
@@ -166,7 +166,7 @@ Depois de atualizar o código, execute `pnpm db:migrate` e `pnpm db:seed`, reini
 | Barba completa | R$ 35,00 | 20 min  | André Lima e Caio Santos |
 | Corte e barba  | R$ 75,00 | 50 min  | André Lima e Bruna Costa |
 
-A unidade fictícia é **Barbearia Aurora**, com endereço/telefone de demonstração e fuso `America/Sao_Paulo`. O contato do estabelecimento nesta entrega é o telefone; o app abre o discador do aparelho. O gestor pode editar todos esses dados no painel.
+A unidade fictícia é **Barbearia Aurora**, com endereço/telefone de demonstração e fuso `America/Sao_Paulo`. O contato do estabelecimento nesta entrega é o telefone; o app abre o discador do aparelho. O gestor pode editar todos esses dados no painel. O seed também cria expediente de segunda a sábado, das 09:00 às 12:00 e das 13:00 às 18:00, sem sobrescrever configurações existentes.
 
 ### Verificar painel → app
 
@@ -180,3 +180,11 @@ A unidade fictícia é **Barbearia Aurora**, com endereço/telefone de demonstra
 A gestão está em `/management/catalog/*`; consultas públicas em `/catalog/*`. Dinheiro é enviado como inteiro em centavos, duração em minutos. O formulário do painel informa explicitamente a unidade dos valores. Nomes são limitados a 100 caracteres, descrições/apresentações a 2000; preço não negativo cabe em inteiro PostgreSQL e duração é de 1 a 1440 minutos. Estes são limites técnicos, sem regras de agenda.
 
 `pnpm test:integration` cobre autorização por operação, CSRF por cookie, DTOs estritos, projeções públicas, atualização visível, preservação de registros, retirada de habilitações e edições concorrentes. A pasta 05 da collection Postman demonstra o fluxo de catálogo com dados próprios.
+
+## Expediente e disponibilidade
+
+O painel configura cada profissional com zero ou mais intervalos por dia e bloqueios excepcionais por data. Intervalos inválidos ou sobrepostos retornam 400. Uma configuração que colocaria uma reserva futura fora do expediente ou dentro de bloqueio retorna 409 e os conflitos para resolução manual; nada é salvo parcialmente.
+
+O app consulta `GET /availability/policy` para obter o fuso, a data local e a janela, e `GET /availability/slots` com serviço, profissional e data. A API retorna início/fim em UTC e `localTime` já calculado em `America/Sao_Paulo`. Slots começam a cada 15 minutos, respeitam a duração integral, almoço, fechamento, bloqueios e reservas não canceladas. Início/fim são intervalos semiabertos, portanto um atendimento pode começar exatamente no fim de outro.
+
+A antecedência mínima é inclusiva em 1 hora; o início do slot deve estar no máximo 30 dias de 24 horas após o relógio do servidor. A consulta é uma fotografia e **não garante reserva**. A tabela mínima `Reservation` existe para cálculo e testes, mas nenhum endpoint de confirmação foi aberto nesta etapa.

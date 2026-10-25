@@ -4,7 +4,7 @@
 
 - Produto autoral de portfólio para barbearia fictícia, uma unidade. App cliente Expo/React Native, painel Next.js, API NestJS e PostgreSQL/Prisma.
 - Fonte do escopo: https://app.notion.com/p/4035713e6e4980d18bd7ca6542523e96 e decisões humanas registradas em `docs/architecture.md`.
-- Etapa atual autorizada: autenticação/autorização, catálogo, estabelecimento e configuração de profissionais nos três projetos. Não implementar agenda ou outros fluxos de negócio sem nova solicitação.
+- Etapa atual autorizada: autenticação/autorização, catálogo, estabelecimento, profissionais, expediente, bloqueios e consulta de disponibilidade nos três projetos. Não implementar confirmação ou gestão de reservas sem nova solicitação.
 - Não adicionar microsserviços, pagamentos, marketplace, múltiplas unidades, push ou infraestrutura paga por iniciativa própria.
 - Não inventar requisitos ausentes. Diferenciar decisões aprovadas, propostas e pendências. Explicar custos relevantes para que o autor consiga defender o projeto em entrevistas.
 
@@ -25,7 +25,7 @@
 - Nunca versionar credenciais reais, `.env`, tokens ou dados pessoais. Atualizar apenas exemplos fictícios e documentar cada variável nova.
 - Prefixos públicos de Next/Expo nunca recebem segredos. Evitar logs com dados sensíveis.
 - Não apagar volumes, redefinir banco ou sobrescrever alterações locais sem autorização explícita para a ação destrutiva.
-- Dinheiro em centavos inteiros. Instantes em UTC; políticas e expediente no fuso do estabelecimento. Essas regras serão implementadas com o domínio.
+- Dinheiro em centavos inteiros. Instantes em UTC; políticas e expediente no fuso do estabelecimento.
 
 ## Verificação e documentação
 
@@ -82,4 +82,11 @@
 - Uma unidade com chave fixa 1. Valores em centavos inteiros, durações em minutos e fuso validado pelo Intl (IANA).
 - Gestão aplica ManagerGuard e Origin obrigatório em escritas por cookie. Público recebe projeções mínimas apenas de registros ativos.
 - Não excluir serviços, profissionais ou habilitações para desativar. Preservar registros e relacionamentos com active/enabled. Seleção deve revalidar serviço, profissional e habilitação juntos na API.
-- Seed usa IDs fixos e não sobrescreve edições/desativações existentes. Agenda, preço/duração históricos de reservas e disponibilidade por horário serão implementados em etapa própria.
+- Seed usa IDs fixos e não sobrescreve edições/desativações ou expedientes existentes. Preço/duração históricos e confirmação de reservas serão implementados em etapa própria.
+
+## Disponibilidade
+
+- `AvailabilityModule` centraliza políticas, expediente, bloqueios e cálculo de slots. Clientes não devem reproduzir a regra nem formatar horários com o fuso do dispositivo; usar datas civis e `localTime` retornados pela API.
+- Intervalos usam início incluso e fim exclusivo. Slots começam em múltiplos de 15 minutos, precisam conter a duração inteira e podem ser consecutivos. Política inicial: antecedência mínima inclusiva de 60 minutos e início no máximo 30 dias após o instante do servidor.
+- Escritas de configuração obtêm lock do profissional e rejeitam com 409 qualquer mudança que invalide reserva futura não cancelada. A futura confirmação de reserva deve obter o mesmo lock e reutilizar a validação de conflitos; consultar slots nunca é garantia.
+- Persistir instantes de reservas em UTC. Interpretar expediente, bloqueios, datas solicitadas e políticas no fuso da unidade. Não usar o timezone do processo, navegador ou celular como fonte de regra.

@@ -2,7 +2,7 @@
 
 ## Contexto
 
-Fonte: [escopo no Notion](https://app.notion.com/p/4035713e6e4980d18bd7ca6542523e96). Arquitetura aprovada pelo autor em 24/10/2026, com início sem custo. A fundação, a autenticação/autorização e o catálogo com profissionais/estabelecimento foram implementados. Agenda e demais fluxos de atendimento continuam fora desta entrega.
+Fonte: [escopo no Notion](https://app.notion.com/p/4035713e6e4980d18bd7ca6542523e96). Arquitetura aprovada pelo autor em 24/10/2026, com início sem custo. Fundação, autenticação/autorização, catálogo, configuração de profissionais e disponibilidade foram implementados. Confirmação e gestão de reservas continuam fora desta entrega.
 
 O objetivo é demonstrar competências mobile/front-end em nível Pleno com um fluxo confiável e decisões defensáveis. Trata-se de barbearia fictícia, sem operação comercial ou métricas de uso reais.
 
@@ -50,10 +50,10 @@ Compose contém PostgreSQL e Mailpit, com portas vinculadas ao loopback. Exemplo
 
 `/health` verifica o processo da API. `pnpm test:integration` abre conexão e executa consulta PostgreSQL real. O healthcheck do Compose aguarda a inicialização; saúde HTTP não é garantia de persistência.
 
-## Estratégia de confiabilidade — ainda não implementada
+## Estratégia de confiabilidade
 
 1. Usar intervalos com início incluso e fim exclusivo e restrições de exclusão por profissional e cliente cadastrado. Isso permite atendimentos consecutivos e impede sobreposição. Custo: SQL explícito nas migrações e suporte a `btree_gist` na hospedagem futura; Prisma sozinho não resolve a regra. [Referência PostgreSQL](https://www.postgresql.org/docs/17/rangetypes.html#RANGETYPES-CONSTRAINT).
-2. Criação de reservas e mudanças de expediente/bloqueios compartilharão protocolo transacional de bloqueio por profissional. Fecha a corrida entre confirmar reserva e cadastrar folga. Custo: breve serialização por profissional e ordem de locks a documentar/testar.
+2. Mudanças de expediente/bloqueios já obtêm lock do profissional e validam reservas futuras na mesma transação. A futura confirmação deve obter o mesmo lock antes de validar/inserir, fechando a corrida entre confirmar e cadastrar folga. Custo: breve serialização por profissional.
 3. Persistir idempotência por autor, operação, chave e conteúdo. Reserva, histórico e resultado da tentativa gravados juntos. Após timeout, consultar/repetir a mesma tentativa; chave reutilizada com conteúdo diferente é rejeitada.
 4. Reagendamento em transação única: se destino falhar, preservar original. Transições de status e mudanças de catálogo também exigem validação transacional.
 5. Autenticação implementada conforme escopo: renovação no armazenamento seguro mobile, cookie HttpOnly no painel e sessões revogáveis no servidor. Custo: expiração, renovação, logout e proteção CSRF nas operações web. Implementadas nesta etapa; detalhes e limites em [fluxo de sessão](session.md).
@@ -142,3 +142,15 @@ Consultas públicas usam projeções explícitas, omitem estado interno e só of
 O app usa TanStack Query já instalado, sem persistir catálogo em disco. Faz novas consultas ao focar, retomar ou atualizar manualmente e descarta a seleção durante atualização; cada toque em profissional consulta a combinação atual no servidor. O painel usa a API com cookies e renovação existente. Dados de gestão ficam em memória e seu componente é desmontado ao ocultar/encerrar ou perder a validação da sessão; a verificação periódica em primeiro plano não desmonta formulários válidos. Sem polling do catálogo: atualizar é explícito e o formulário informa sucesso/erro.
 
 O seed cria três profissionais e três serviços de durações diferentes com IDs fixos, preservando edições e desativações existentes. Habilitações iniciais só são inseridas ao criar o profissional; executar novamente não restaura vínculos removidos. A migração é aditiva, sem reset do banco. A suíte HTTP usa PostgreSQL real para demonstrar autorização, atualização das projeções públicas e preservação de linhas após desativação; só seus próprios fixtures são removidos na limpeza de testes.
+
+## Expediente, bloqueios e slots
+
+`AvailabilityModule` separa o cálculo temporal do catálogo. O endpoint público recebe `serviceId`, `professionalId` e uma data civil `YYYY-MM-DD`; revalida serviço, profissional e habilitação e usa a duração atual do serviço. O servidor lê o fuso da unidade e devolve instantes UTC junto de `localTime`, de modo que o celular não converta a regra para seu próprio fuso.
+
+Expediente é uma coleção de intervalos em minutos desde meia-noite por dia da semana. Mais de um intervalo representa almoço. Bloqueios usam data civil, intervalo e motivo. DTO e serviço rejeitam datas/horários inválidos, dias duplicados e intervalos sobrepostos. A migração acrescenta constraints básicas de faixa no PostgreSQL; a validação relacional permanece no domínio porque envolve conjuntos enviados juntos.
+
+Slots são gerados a cada 15 minutos, sempre contidos em um único intervalo de trabalho. Conflito usa intervalos semiabertos: `início < fimExistente && fim > inícioExistente`. Assim, fim igual ao próximo início é permitido. Reservas `CANCELLED` não ocupam; confirmado, concluído e falta continuam ocupando a duração prevista. A política inicial aceita início exatamente uma hora após o relógio do servidor e até exatamente 30 períodos de 24 horas. Esse limite por instante foi escolhido para ser objetivo; se o produto preferir “fim do 30º dia civil”, o contrato e testes deverão mudar juntos.
+
+A escrita de configuração substitui expediente e bloqueios atomicamente. Primeiro bloqueia a linha do profissional, busca reservas futuras não canceladas e verifica se cada uma continua inteiramente no expediente e fora dos bloqueios propostos. Em conflito, retorna 409 com IDs e instantes e não persiste alteração. A tabela `Reservation` contém somente os campos necessários ao cálculo e à fotografia futura; não existem endpoints de criação nesta etapa.
+
+Consultar disponibilidade não cria hold nem garantia. A confirmação futura deve, sob o mesmo lock do profissional, revalidar catálogo, configuração, bloqueios e conflitos antes de inserir. A restrição de exclusão PostgreSQL e idempotência continuam pendentes para a etapa de confirmação; não foram simuladas por uma consulta prévia.
