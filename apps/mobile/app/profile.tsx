@@ -1,0 +1,59 @@
+import { Redirect } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { useSession } from '../src/session';
+import { Button, Field, Loading, Message, Screen, useTask } from '../src/ui';
+export default function Profile() {
+  const { user, status, client, message } = useSession();
+  const task = useTask();
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  useEffect(() => {
+    setName(user?.name ?? '');
+    setPhone(user?.phone ?? '');
+  }, [user]);
+  if (status === 'loading') return <Loading />;
+  if (status === 'error')
+    return (
+      <Screen title="Verificar sessão">
+        <Message text={message} />
+        <Button title="Tentar novamente" onPress={() => void client.restore()} />
+        <Button title="Sair" onPress={() => void task.run(() => client.logout())} />
+      </Screen>
+    );
+  if (!user) return <Redirect href="/login" />;
+  return (
+    <Screen title="Meu perfil">
+      <Message text={user.email} />
+      <Field
+        label="Nome"
+        value={name}
+        onChangeText={setName}
+        autoCapitalize="words"
+        maxLength={100}
+      />
+      <Field
+        label="Telefone"
+        value={phone}
+        onChangeText={setPhone}
+        keyboardType="phone-pad"
+        maxLength={25}
+      />
+      <Button
+        title={task.busy ? 'Salvando…' : 'Salvar perfil'}
+        disabled={task.busy}
+        onPress={() =>
+          void task.run(async () => {
+            await client.updateProfile(name, phone);
+            task.setMessage('Perfil atualizado.');
+          })
+        }
+      />
+      <Message text={task.message} />
+      <Button
+        title="Sair"
+        disabled={task.busy}
+        onPress={() => void task.run(() => client.logout())}
+      />
+    </Screen>
+  );
+}
