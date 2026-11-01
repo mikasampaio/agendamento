@@ -18,23 +18,31 @@ import { AppointmentsService } from './appointments.service';
 import {
   AppointmentListQueryDto,
   AppointmentSlotsQueryDto,
+  AttentionQueryDto,
   CancelAppointmentDto,
+  ClientSearchQueryDto,
   CreateAppointmentDto,
+  FinishAppointmentDto,
   ManagementAgendaQueryDto,
+  ManualAppointmentDto,
   RescheduleAppointmentDto,
 } from './dto/appointment.dto';
 import { AppointmentValidationPipe } from './http/appointment-validation.pipe';
 import {
   AppointmentAttemptApi,
   AppointmentDetailApi,
+  AttentionApi,
   ChangeAppointmentApi,
   ChangeSlotsApi,
   ClientAppointmentsApi,
+  ClientSearchApi,
   CreateAppointmentApi,
   DailyAgendaApi,
+  FinishAppointmentApi,
   ListAppointmentsApi,
   ManagementAppointmentDetailApi,
   ManagementAppointmentsApi,
+  ManualAppointmentApi,
 } from './http/appointments.openapi';
 import { ClientGuard, CurrentClientId } from './http/current-client';
 import { IdempotencyKey, IdempotencyKeyPipe } from './http/idempotency-key.pipe';
@@ -131,6 +139,44 @@ export class AppointmentsManagementController {
   @DailyAgendaApi()
   agenda(@Query() query: ManagementAgendaQueryDto) {
     return this.appointments.dailyAgenda(query);
+  }
+
+  @Post()
+  @Header('Cache-Control', 'no-store')
+  @ManualAppointmentApi()
+  create(
+    @Req() request: Request & { authenticatedManagerId: string },
+    @IdempotencyKey(IdempotencyKeyPipe) key: string,
+    @Body() body: ManualAppointmentDto,
+  ) {
+    return this.appointments.manualCreate(request.authenticatedManagerId, key, body);
+  }
+
+  @Get('clients')
+  @Header('Cache-Control', 'no-store')
+  @ClientSearchApi()
+  clients(@Query() query: ClientSearchQueryDto) {
+    return this.appointments.clients(query);
+  }
+
+  @Get('attention')
+  @Header('Cache-Control', 'no-store')
+  @AttentionApi()
+  attention(@Query() query: AttentionQueryDto) {
+    return this.appointments.attention(query);
+  }
+
+  @Post(':id/finish')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @FinishAppointmentApi()
+  finish(
+    @Req() request: Request & { authenticatedManagerId: string },
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @IdempotencyKey(IdempotencyKeyPipe) key: string,
+    @Body() body: FinishAppointmentDto,
+  ) {
+    return this.appointments.finish(request.authenticatedManagerId, id, key, body);
   }
 
   @Post(':id/cancel')

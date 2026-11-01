@@ -23,6 +23,10 @@ const origin = httpUrl.refine((value) => {
 export const environmentSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    DEMO_MODE: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
     HOST: z.string().trim().min(1).default('0.0.0.0'),
     PORT: port.default(3001),
     DATABASE_URL: z
@@ -51,6 +55,23 @@ export const environmentSchema = z
         path: [env.SMTP_USER ? 'SMTP_PASSWORD' : 'SMTP_USER'],
         message: 'Configure usuário e senha SMTP em conjunto.',
       });
+    }
+
+    if (env.DEMO_MODE) {
+      let dedicated = false;
+      try {
+        dedicated = /^agendamento_demo(?:_[a-z0-9_]+)?$/.test(
+          decodeURIComponent(new URL(env.DATABASE_URL).pathname.slice(1)),
+        );
+      } catch {
+        /* The DATABASE_URL validator reports malformed URLs. */
+      }
+      if (!dedicated)
+        context.addIssue({
+          code: 'custom',
+          path: ['DATABASE_URL'],
+          message: 'Use um banco dedicado à demonstração.',
+        });
     }
 
     if (env.NODE_ENV !== 'production') return;

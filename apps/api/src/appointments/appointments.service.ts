@@ -15,11 +15,16 @@ import {
   parseDate,
 } from '../availability/availability-rules';
 import { Database } from '../database';
+import { DatabaseLocks } from '../database-locks';
 import { Prisma } from '../generated/prisma/client';
 import {
   AppointmentListQueryDto,
+  AttentionQueryDto,
+  ClientSearchQueryDto,
   CreateAppointmentDto,
+  FinishAppointmentDto,
   ManagementAgendaQueryDto,
+  ManualAppointmentDto,
 } from './dto/appointment.dto';
 
 const CREATE_OPERATION = 'CREATE_APPOINTMENT';
@@ -27,6 +32,9 @@ const reservationSelection = {
   id: true,
   serviceId: true,
   clientId: true,
+  walkInName: true,
+  walkInPhone: true,
+  service: { select: { active: true } },
   startAt: true,
   endAt: true,
   status: true,
@@ -34,7 +42,7 @@ const reservationSelection = {
   priceCents: true,
   durationMinutes: true,
   createdAt: true,
-  professional: { select: { id: true, name: true } },
+  professional: { select: { id: true, name: true, active: true } },
   client: { select: { id: true, name: true, phone: true, email: true } },
   events: {
     select: {
@@ -43,6 +51,9 @@ const reservationSelection = {
       createdAt: true,
       actorUserId: true,
       reason: true,
+      previousStatus: true,
+      newStatus: true,
+      actorUser: { select: { name: true, role: true } },
       previousStartAt: true,
       previousEndAt: true,
       newStartAt: true,
@@ -52,20 +63,51 @@ const reservationSelection = {
   },
 } as const;
 
+const summarySelection = {
+  ...reservationSelection,
+  walkInPhone: false,
+  events: false,
+  client: { select: { id: true, name: true } },
+} as const;
+
+type ReservationSummary = Prisma.ReservationGetPayload<{ select: typeof summarySelection }>;
+
 type ReservationResult = Prisma.ReservationGetPayload<{ select: typeof reservationSelection }>;
 
 @Injectable()
 export class AppointmentsService {
   constructor(
     private readonly db: Database,
+    private readonly locks: DatabaseLocks,
     private readonly availability: AvailabilityService,
     private readonly clock: AvailabilityClock,
   ) {}
 
-  async create(clientId: string, idempotencyKey: string, data: CreateAppointmentDto) {
+  manualCreate(actorId: string, key: string, data: ManualAppointmentDto) {
+    const clientId = data.customer.kind === 'REGISTERED' ? data.customer.clientId : null;
+    const walkIn =
+      data.customer.kind === 'WALK_IN'
+        ? { name: data.customer.name, phone: data.customer.phone }
+        : null;
+
+    return this.create(clientId, key, data, { actorId, walkIn });
+  }
+
+  async create(
+    clientId: string | null,
+    idempotencyKey: string,
+    data: CreateAppointmentDto,
+    management?: { actorId: string; walkIn: { name: string; phone: string } | null },
+  ) {
+    const actorId = management?.actorId ?? clientId;
+
+    if (!actorId) throw new BadRequestException('Cliente obrigatório.');
+
+    const operation = management ? 'MANUAL_CREATE_APPOINTMENT' : CREATE_OPERATION;
     const startAt = new Date(data.startAt);
     const requestHash = digest(
       JSON.stringify({
+        ...(management ? { clientId, walkIn: management.walkIn } : {}),
         serviceId: data.serviceId,
         professionalId: data.professionalId,
         startAt: startAt.toISOString(),
@@ -78,17 +120,13 @@ export class AppointmentsService {
     try {
       const reservationId = await this.db.$transaction(
         async (tx) => {
-          const client = await tx.$queryRaw<
-            { id: string }[]
-          >`SELECT id FROM "User" WHERE id = ${clientId}::uuid AND role = 'CLIENT' FOR UPDATE`;
-
-          if (!client.length) throw new NotFoundException('Cliente não encontrado.');
+          await this.locks.lockUser(tx, actorId);
 
           const existing = await tx.idempotencyRecord.findUnique({
             where: {
               userId_operation_key: {
-                userId: clientId,
-                operation: CREATE_OPERATION,
+                userId: actorId,
+                operation,
                 key: idempotencyKey,
               },
             },
@@ -105,11 +143,15 @@ export class AppointmentsService {
             return existing.reservationId;
           }
 
-          const professional = await tx.$queryRaw<
-            { id: string }[]
-          >`SELECT id FROM "Professional" WHERE id = ${data.professionalId}::uuid FOR UPDATE`;
+          if (clientId) {
+            const clientExists = await this.locks.lockClient(tx, clientId);
 
-          if (!professional.length) throw new NotFoundException('Profissional não encontrado.');
+            if (!clientExists) throw new NotFoundException('Cliente cadastrado não encontrado.');
+          }
+
+          const professionalExists = await this.locks.lockProfessional(tx, data.professionalId);
+
+          if (!professionalExists) throw new NotFoundException('Profissional não encontrado.');
 
           const validated = await this.availability.validateReservation(tx, {
             serviceId: data.serviceId,
@@ -127,15 +169,17 @@ export class AppointmentsService {
               message: 'O serviço mudou durante a revisão. Revise preço e duração novamente.',
             });
 
-          const clientConflict = await tx.reservation.findFirst({
-            where: {
-              clientId,
-              status: { not: 'CANCELLED' },
-              startAt: { lt: validated.endAt },
-              endAt: { gt: validated.startAt },
-            },
-            select: { id: true },
-          });
+          const clientConflict = clientId
+            ? await tx.reservation.findFirst({
+                where: {
+                  clientId,
+                  status: { not: 'CANCELLED' },
+                  startAt: { lt: validated.endAt },
+                  endAt: { gt: validated.startAt },
+                },
+                select: { id: true },
+              })
+            : null;
 
           if (clientConflict)
             throw new ConflictException({
@@ -146,6 +190,8 @@ export class AppointmentsService {
           const created = await tx.reservation.create({
             data: {
               clientId,
+              walkInName: management?.walkIn?.name,
+              walkInPhone: management?.walkIn?.phone,
               professionalId: data.professionalId,
               serviceId: data.serviceId,
               startAt: validated.startAt,
@@ -162,17 +208,29 @@ export class AppointmentsService {
             data: {
               reservationId: created.id,
               type: 'CREATED',
-              actorUserId: clientId,
+              actorUserId: actorId,
+              newStatus: 'CONFIRMED',
             },
           });
 
+          const manualResult = management
+            ? this.toManagementResponse(
+                await tx.reservation.findUniqueOrThrow({
+                  where: { id: created.id },
+                  select: reservationSelection,
+                }),
+                validated.timezone,
+              )
+            : undefined;
+
           await tx.idempotencyRecord.create({
             data: {
-              userId: clientId,
-              operation: CREATE_OPERATION,
+              userId: actorId,
+              operation,
               key: idempotencyKey,
               requestHash,
               reservationId: created.id,
+              result: manualResult,
             },
           });
 
@@ -180,6 +238,14 @@ export class AppointmentsService {
         },
         { maxWait: 5_000, timeout: 10_000 },
       );
+
+      if (management) {
+        const record = await this.db.idempotencyRecord.findUniqueOrThrow({
+          where: { userId_operation_key: { userId: actorId, operation, key: idempotencyKey } },
+        });
+
+        return record.result;
+      }
 
       const reservation = await this.reservation(reservationId);
 
@@ -200,22 +266,33 @@ export class AppointmentsService {
     manager: boolean,
     id: string,
     key: string,
-    action: 'cancel' | 'reschedule',
-    data: { reason?: string; startAt?: string },
+    action: 'cancel' | 'reschedule' | 'finish',
+    data: { reason?: string; startAt?: string; status?: 'COMPLETED' | 'NO_SHOW' },
   ) {
-    if (manager && !data.reason) throw new BadRequestException('Informe o motivo da alteração.');
+    if (manager && action !== 'finish' && !data.reason)
+      throw new BadRequestException('Informe o motivo da alteração.');
 
-    const operation = action === 'cancel' ? 'CANCEL_APPOINTMENT' : 'RESCHEDULE_APPOINTMENT';
+    const operation =
+      action === 'finish'
+        ? 'FINISH_APPOINTMENT'
+        : action === 'cancel'
+          ? 'CANCEL_APPOINTMENT'
+          : 'RESCHEDULE_APPOINTMENT';
     const startAt = data.startAt ? new Date(data.startAt) : undefined;
     const requestHash = digest(
-      JSON.stringify({ id, reason: data.reason ?? null, startAt: startAt?.toISOString() ?? null }),
+      JSON.stringify({
+        id,
+        reason: data.reason ?? null,
+        startAt: startAt?.toISOString() ?? null,
+        ...(action === 'finish' ? { status: data.status } : {}),
+      }),
     );
 
     try {
       return await this.db.$transaction(
         async (tx) => {
-          // Serialize keys per actor, then use the same client/professional lock order as creation.
-          await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${actorId}::uuid FOR UPDATE`;
+          // Serializa as tentativas do autor e mantém a ordem cliente → profissional da criação.
+          await this.locks.lockUser(tx, actorId);
 
           const existing = await tx.idempotencyRecord.findUnique({
             where: { userId_operation_key: { userId: actorId, operation, key } },
@@ -238,16 +315,29 @@ export class AppointmentsService {
           if (!original) throw new NotFoundException('Agendamento não encontrado.');
 
           if (original.clientId && original.clientId !== actorId) {
-            await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${original.clientId}::uuid FOR UPDATE`;
+            await this.locks.lockUser(tx, original.clientId);
           }
 
-          await tx.$queryRaw`SELECT id FROM "Professional" WHERE id = ${original.professionalId}::uuid FOR UPDATE`;
+          await this.locks.lockProfessional(tx, original.professionalId);
 
           const reservation = await tx.reservation.findUniqueOrThrow({ where: { id } });
           const repeatedCancel = action === 'cancel' && reservation.status === 'CANCELLED';
 
           if (!repeatedCancel) {
-            this.assertChangeAllowed(reservation, manager);
+            if (action === 'finish') {
+              if (!manager || !data.status || reservation.status !== 'CONFIRMED')
+                throw new ConflictException({
+                  code: 'INVALID_STATUS_TRANSITION',
+                  message: 'Somente atendimentos confirmados podem ser encerrados.',
+                });
+              if (reservation.startAt.getTime() > this.clock.now().getTime())
+                throw new ConflictException({
+                  code: 'APPOINTMENT_NOT_STARTED',
+                  message: 'O atendimento só pode ser encerrado a partir do horário de início.',
+                });
+            } else {
+              this.assertChangeAllowed(reservation, manager);
+            }
 
             let endAt: Date | undefined;
 
@@ -283,21 +373,48 @@ export class AppointmentsService {
             const moved =
               action === 'reschedule' && startAt?.getTime() !== reservation.startAt.getTime();
 
-            if (action === 'cancel' || moved) {
+            if (action === 'cancel' || action === 'finish' || moved) {
               await tx.reservation.update({
                 where: { id },
-                data: action === 'cancel' ? { status: 'CANCELLED' } : { startAt, endAt },
+                data:
+                  action === 'finish'
+                    ? { status: data.status }
+                    : action === 'cancel'
+                      ? { status: 'CANCELLED' }
+                      : { startAt, endAt },
               });
               await tx.reservationEvent.create({
                 data: {
                   reservationId: id,
-                  type: action === 'cancel' ? 'CANCELLED' : 'RESCHEDULED',
+                  type:
+                    action === 'finish' && data.status
+                      ? data.status
+                      : action === 'cancel'
+                        ? 'CANCELLED'
+                        : 'RESCHEDULED',
+                  previousStatus: reservation.status,
+                  newStatus:
+                    action === 'finish'
+                      ? data.status
+                      : action === 'cancel'
+                        ? 'CANCELLED'
+                        : reservation.status,
                   actorUserId: actorId,
                   reason: data.reason ?? null,
                   previousStartAt: reservation.startAt,
                   previousEndAt: reservation.endAt,
-                  newStartAt: action === 'reschedule' ? startAt : null,
-                  newEndAt: action === 'reschedule' ? endAt : null,
+                  newStartAt:
+                    action === 'finish'
+                      ? reservation.startAt
+                      : action === 'reschedule'
+                        ? startAt
+                        : null,
+                  newEndAt:
+                    action === 'finish'
+                      ? reservation.endAt
+                      : action === 'reschedule'
+                        ? endAt
+                        : null,
                 },
               });
             }
@@ -422,20 +539,96 @@ export class AppointmentsService {
 
     const dayStart = localDateTimeToUtc(query.date, 0, establishment.timezone);
     const dayEnd = localDateTimeToUtc(query.date, 1440, establishment.timezone);
-    const reservations = await this.db.reservation.findMany({
-      where: {
-        startAt: { gte: dayStart, lt: dayEnd },
-        ...(query.professionalId ? { professionalId: query.professionalId } : {}),
-      },
-      select: reservationSelection,
-      orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
-    });
+    const where: Prisma.ReservationWhereInput = {
+      startAt: { gte: dayStart, lt: dayEnd },
+      ...(query.professionalId ? { professionalId: query.professionalId } : {}),
+      ...(query.status ? { status: query.status } : {}),
+    };
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 20;
+    const [total, reservations] = await this.db.$transaction(
+      [
+        this.db.reservation.count({ where }),
+        this.db.reservation.findMany({
+          where,
+          select: summarySelection,
+          orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+      ],
+      { isolationLevel: 'RepeatableRead' },
+    );
 
     return {
       date: query.date,
       timezone: establishment.timezone,
+      page,
+      pageSize,
+      total,
       appointments: reservations.map((reservation) =>
-        this.toManagementResponse(reservation, establishment.timezone),
+        this.toManagementSummary(reservation, establishment.timezone),
+      ),
+    };
+  }
+
+  finish(actorId: string, id: string, key: string, data: FinishAppointmentDto) {
+    return this.change(actorId, true, id, key, 'finish', data);
+  }
+
+  async clients(query: ClientSearchQueryDto) {
+    const where: Prisma.UserWhereInput = {
+      role: 'CLIENT',
+      OR: [
+        { name: { contains: query.search, mode: 'insensitive' } },
+        { email: { contains: query.search, mode: 'insensitive' } },
+        { phone: { contains: query.search } },
+      ],
+    };
+    const [total, clients] = await this.db.$transaction(
+      [
+        this.db.user.count({ where }),
+        this.db.user.findMany({
+          where,
+          select: { id: true, name: true, email: true, phone: true },
+          orderBy: [{ name: 'asc' }, { id: 'asc' }],
+          skip: (query.page - 1) * query.pageSize,
+          take: query.pageSize,
+        }),
+      ],
+      { isolationLevel: 'RepeatableRead' },
+    );
+
+    return { page: query.page, pageSize: query.pageSize, total, clients };
+  }
+
+  async attention(query: AttentionQueryDto) {
+    const where: Prisma.ReservationWhereInput = {
+      status: 'CONFIRMED',
+      startAt: { gt: this.clock.now() },
+      OR: [{ service: { active: false } }, { professional: { active: false } }],
+    };
+    const [total, reservations] = await this.db.$transaction(
+      [
+        this.db.reservation.count({ where }),
+        this.db.reservation.findMany({
+          where,
+          select: summarySelection,
+          orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
+          skip: (query.page - 1) * query.pageSize,
+          take: query.pageSize,
+        }),
+      ],
+      { isolationLevel: 'RepeatableRead' },
+    );
+    const timezone = await this.timezone();
+
+    return {
+      page: query.page,
+      pageSize: query.pageSize,
+      total,
+      appointments: reservations.map((reservation) =>
+        this.toManagementSummary(reservation, timezone),
       ),
     };
   }
@@ -451,7 +644,7 @@ export class AppointmentsService {
     return this.toManagementResponse(reservation, await this.timezone());
   }
 
-  private toClientResponse(reservation: ReservationResult, timezone: string) {
+  private toClientResponse(reservation: ReservationSummary, timezone: string) {
     return {
       id: reservation.id,
       status: reservation.status,
@@ -467,7 +660,7 @@ export class AppointmentsService {
         priceCents: reservation.priceCents,
         durationMinutes: reservation.durationMinutes,
       },
-      professional: reservation.professional,
+      professional: { id: reservation.professional.id, name: reservation.professional.name },
     };
   }
 
@@ -475,6 +668,11 @@ export class AppointmentsService {
     return {
       ...this.toClientResponse(reservation, timezone),
       client: reservation.client,
+      walkInContact:
+        reservation.walkInName && reservation.walkInPhone
+          ? { name: reservation.walkInName, phone: reservation.walkInPhone }
+          : null,
+      ...this.managementState(reservation),
       events: reservation.events.map((event) => ({
         ...event,
         createdAt: event.createdAt.toISOString(),
@@ -483,6 +681,33 @@ export class AppointmentsService {
         newStartAt: event.newStartAt?.toISOString() ?? null,
         newEndAt: event.newEndAt?.toISOString() ?? null,
       })),
+    };
+  }
+
+  private toManagementSummary(reservation: ReservationSummary, timezone: string) {
+    return {
+      ...this.toClientResponse(reservation, timezone),
+      client: reservation.client,
+      walkInContact: reservation.walkInName ? { name: reservation.walkInName } : null,
+      ...this.managementState(reservation),
+    };
+  }
+
+  private managementState(reservation: ReservationSummary) {
+    return {
+      catalogWarnings: [
+        ...(!reservation.service.active ? ['SERVICE_INACTIVE'] : []),
+        ...(!reservation.professional.active ? ['PROFESSIONAL_INACTIVE'] : []),
+      ],
+      allowedActions: {
+        cancel: reservation.status === 'CONFIRMED' && reservation.startAt > this.clock.now(),
+        reschedule:
+          reservation.status === 'CONFIRMED' &&
+          reservation.startAt > this.clock.now() &&
+          reservation.service.active &&
+          reservation.professional.active,
+        finish: reservation.status === 'CONFIRMED' && reservation.startAt <= this.clock.now(),
+      },
     };
   }
 

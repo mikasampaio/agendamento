@@ -89,7 +89,9 @@ export function UpdateEstablishmentApi() {
 }
 
 export function ManagementServicesApi() {
-  return applyDecorators(CatalogResponse(z.array(serviceResponse)));
+  return applyDecorators(
+    CatalogResponse(z.array(serviceResponse.extend({ futureReservationCount: z.number().int() }))),
+  );
 }
 
 export function CreateServiceApi() {
@@ -101,7 +103,11 @@ export function UpdateServiceApi() {
 }
 
 export function ManagementProfessionalsApi() {
-  return applyDecorators(CatalogResponse(z.array(professionalResponse)));
+  return applyDecorators(
+    CatalogResponse(
+      z.array(professionalResponse.extend({ futureReservationCount: z.number().int() })),
+    ),
+  );
 }
 
 export function CreateProfessionalApi() {

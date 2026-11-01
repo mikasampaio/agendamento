@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Database } from '../database';
+import { DatabaseLocks } from '../database-locks';
 import { SessionChannel, User } from '../generated/prisma/client';
 import { AuthSession, publicUser } from './auth.types';
 import { digest, token } from './security/crypto';
@@ -10,7 +11,10 @@ const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class SessionsService {
-  constructor(private readonly db: Database) {}
+  constructor(
+    private readonly db: Database,
+    private readonly locks: DatabaseLocks,
+  ) {}
 
   async create(user: User, channel: SessionChannel, upgradedHash?: string): Promise<AuthSession> {
     const id = randomUUID();
@@ -19,8 +23,8 @@ export class SessionsService {
     const now = Date.now();
 
     const session = await this.db.$transaction(async (tx) => {
-      // Serialize with password changes: a previously checked password cannot create a session after reset.
-      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
+      // Compartilha o lock com a troca de senha: credenciais verificadas antes do reset precisam ser revalidadas.
+      await this.locks.lockUser(tx, user.id);
 
       const current = await tx.user.findUniqueOrThrow({ where: { id: user.id } });
 

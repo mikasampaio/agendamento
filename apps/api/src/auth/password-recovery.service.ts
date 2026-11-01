@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { Database } from '../database';
+import { DatabaseLocks } from '../database-locks';
 import { Mail } from './mail';
 import { digest, token } from './security/crypto';
 import { hashPassword } from './security/password';
@@ -12,6 +13,7 @@ export class PasswordRecoveryService {
 
   constructor(
     private readonly db: Database,
+    private readonly locks: DatabaseLocks,
     private readonly mail: Mail,
   ) {}
 
@@ -23,7 +25,7 @@ export class PasswordRecoveryService {
     const resetToken = token();
 
     const reset = await this.db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
+      await this.locks.lockUser(tx, user.id);
 
       await tx.passwordReset.updateMany({
         where: { userId: user.id, usedAt: null },
@@ -58,7 +60,7 @@ export class PasswordRecoveryService {
     const passwordHash = await hashPassword(password);
 
     await this.db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${found.userId}::uuid FOR UPDATE`;
+      await this.locks.lockUser(tx, found.userId);
 
       const now = new Date();
 

@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Database } from '../database';
+import { DatabaseLocks } from '../database-locks';
 import type { Prisma } from '../generated/prisma/client';
 import { AvailabilityClock } from './availability-clock';
 import {
@@ -38,6 +39,7 @@ type NormalizedConfiguration = {
 export class AvailabilityService {
   constructor(
     private readonly db: Database,
+    private readonly locks: DatabaseLocks,
     private readonly clock: AvailabilityClock,
   ) {}
 
@@ -246,11 +248,9 @@ export class AvailabilityService {
     const timezone = await this.timezone();
 
     await this.db.$transaction(async (tx) => {
-      const locked = await tx.$queryRaw<
-        { id: string }[]
-      >`SELECT id FROM "Professional" WHERE id = ${professionalId}::uuid FOR UPDATE`;
+      const locked = await this.locks.lockProfessional(tx, professionalId);
 
-      if (!locked.length) throw new NotFoundException('Profissional não encontrado.');
+      if (!locked) throw new NotFoundException('Profissional não encontrado.');
 
       const reservations = await tx.reservation.findMany({
         where: {

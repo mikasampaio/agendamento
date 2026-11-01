@@ -1,4 +1,15 @@
 import { z } from 'zod';
+import { schemas } from '../../auth/dto/auth.schemas';
+
+const status = z.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']);
+const pagination = {
+  page: z.coerce.number().int().min(1).max(100000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+};
+const customer = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('REGISTERED'), clientId: z.uuid() }).strict(),
+  z.object({ kind: z.literal('WALK_IN'), ...schemas.profile.shape }).strict(),
+]);
 
 export class CreateAppointmentDto {
   static readonly schema = z
@@ -33,11 +44,16 @@ export class ManagementAgendaQueryDto {
     .object({
       date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
       professionalId: z.uuid().optional(),
+      status: status.optional(),
+      ...pagination,
     })
     .strict();
 
   date!: string;
   professionalId?: string;
+  status?: z.infer<typeof status>;
+  page!: number;
+  pageSize!: number;
 }
 
 export class CancelAppointmentDto {
@@ -61,4 +77,39 @@ export class AppointmentSlotsQueryDto {
   static readonly schema = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict();
 
   date!: string;
+}
+
+export class ManualAppointmentDto extends CreateAppointmentDto {
+  static readonly schema = CreateAppointmentDto.schema.extend({ customer });
+
+  customer!: z.infer<typeof customer>;
+}
+
+export class FinishAppointmentDto {
+  static readonly schema = z
+    .object({
+      status: z.enum(['COMPLETED', 'NO_SHOW']),
+      reason: z.string().trim().min(1).max(500).optional(),
+    })
+    .strict();
+
+  status!: 'COMPLETED' | 'NO_SHOW';
+  reason?: string;
+}
+
+export class ClientSearchQueryDto {
+  static readonly schema = z
+    .object({ search: z.string().trim().min(2).max(100), ...pagination })
+    .strict();
+
+  search!: string;
+  page!: number;
+  pageSize!: number;
+}
+
+export class AttentionQueryDto {
+  static readonly schema = z.object(pagination).strict();
+
+  page!: number;
+  pageSize!: number;
 }

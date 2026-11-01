@@ -4,7 +4,7 @@
 
 - Produto autoral de portfólio para barbearia fictícia, uma unidade. App cliente Expo/React Native, painel Next.js, API NestJS e PostgreSQL/Prisma.
 - Fonte do escopo: https://app.notion.com/p/4035713e6e4980d18bd7ca6542523e96 e decisões humanas registradas em `docs/architecture.md`.
-- Etapa atual autorizada: autenticação/autorização, catálogo, estabelecimento, profissionais, expediente, bloqueios, disponibilidade, criação, consulta, cancelamento e reagendamento nos três projetos. Atendimento de balcão e transições operacionais continuam fora do escopo sem nova solicitação.
+- Etapa atual autorizada: autenticação/autorização, catálogo, estabelecimento, profissionais, expediente, bloqueios, disponibilidade, criação, consulta, cancelamento e reagendamento nos três projetos; operação do painel com criação manual para conta cadastrada ou balcão, encerramento como concluído/não compareceu e filtros/paginação.
 - Não adicionar microsserviços, pagamentos, marketplace, múltiplas unidades, push ou infraestrutura paga por iniciativa própria.
 - Não inventar requisitos ausentes. Diferenciar decisões aprovadas, propostas e pendências. Explicar custos relevantes para que o autor consiga defender o projeto em entrevistas.
 
@@ -94,8 +94,18 @@
 
 ## Agendamentos
 
-- Criação é exclusiva de cliente autenticado. Identidade, status, preço, duração e término são definidos no servidor; o corpo não aceita proprietário, status nem valores autoritativos.
+- Criação pelo app é exclusiva de cliente autenticado e não aceita proprietário ou status. Criação manual exige ManagerGuard e seleção explícita de conta CLIENT ou contato de balcão sem vínculo automático. Preço, duração, término e estado inicial são definidos no servidor.
 - Toda confirmação usa transação, lock do cliente e do profissional, revalidação de disponibilidade e constraints de exclusão PostgreSQL para profissional e cliente. Intervalos são semiabertos; `CANCELLED` não ocupa agenda.
 - `Idempotency-Key` pertence ao cliente e à operação. Mesma chave e mesmo conteúdo retorna a mesma reserva; conteúdo diferente retorna 409. Reserva, evento `CREATED` e resultado idempotente são persistidos atomicamente.
 - O app mantém somente a tentativa incerta no SecureStore até recuperar/repetir com a mesma chave. Não criar nova chave após timeout. Limpar a tentativa em sucesso ou erro determinístico.
 - Cliente só consulta as próprias reservas. Rotas de agenda e detalhes do painel aplicam `ManagerGuard` e não substituem a autorização por proteção visual.
+
+
+## Operação do painel
+
+- Contatos de balcão pertencem à reserva, com nome e telefone; nunca vincular/criar conta automaticamente por coincidência de contato.
+- Criação manual reusa disponibilidade, snapshots, transação, locks e idempotência da criação do app; respeita a mesma janela de 60 minutos a 30 dias.
+- Somente gestor pode encerrar `CONFIRMED` como `COMPLETED` ou `NO_SHOW`, a partir do instante de início inclusive. Estados finais não aceitam novas transições ou alterações comuns; replay idempotente não duplica eventos.
+- Conclusão/falta preservam o intervalo ocupado. Toda ação registra autor e instante; novas transições também registram estado anterior/novo.
+- Desativação preserva reservas futuras. Exibir impacto no catálogo, avisos na agenda/detalhe e lista paginada de atenção. Não trocar serviço/profissional nem cancelar automaticamente.
+- Listagens de agenda, atenção e busca de clientes são paginadas e restritas ao gestor. A busca não retorna hashes/sessões.

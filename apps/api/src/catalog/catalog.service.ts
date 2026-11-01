@@ -1,5 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { AvailabilityClock } from '../availability/availability-clock';
 import { Database } from '../database';
+import { DatabaseLocks } from '../database-locks';
 import { Professional } from '../generated/prisma/client';
 import { EstablishmentDto, ProfessionalDto, ServiceDto } from './dto/catalog.dto';
 
@@ -15,7 +17,11 @@ const publicProfessional = { id: true, name: true, bio: true } as const;
 
 @Injectable()
 export class CatalogService {
-  constructor(private readonly db: Database) {}
+  constructor(
+    private readonly db: Database,
+    private readonly locks: DatabaseLocks,
+    private readonly clock: AvailabilityClock,
+  ) {}
 
   async establishment() {
     const establishment = await this.db.establishment.findUnique({
@@ -88,8 +94,22 @@ export class CatalogService {
     return qualification;
   }
 
-  managedServices() {
-    return this.db.service.findMany({ orderBy: [{ name: 'asc' }, { id: 'asc' }] });
+  async managedServices() {
+    const services = await this.db.service.findMany({
+      include: {
+        _count: {
+          select: {
+            reservations: { where: { status: 'CONFIRMED', startAt: { gt: this.clock.now() } } },
+          },
+        },
+      },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    });
+
+    return services.map(({ _count, ...service }) => ({
+      ...service,
+      futureReservationCount: _count.reservations,
+    }));
   }
 
   async createService(data: ServiceDto) {
@@ -106,12 +126,20 @@ export class CatalogService {
 
   async managedProfessionals() {
     const professionals = await this.db.professional.findMany({
-      include: { services: { where: { enabled: true }, select: { serviceId: true } } },
+      include: {
+        services: { where: { enabled: true }, select: { serviceId: true } },
+        _count: {
+          select: {
+            reservations: { where: { status: 'CONFIRMED', startAt: { gt: this.clock.now() } } },
+          },
+        },
+      },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
     });
 
-    return professionals.map(({ services, ...professional }) => ({
+    return professionals.map(({ services, _count, ...professional }) => ({
       ...professional,
+      futureReservationCount: _count.reservations,
       serviceIds: services.map(({ serviceId }) => serviceId),
     }));
   }
@@ -128,12 +156,10 @@ export class CatalogService {
       let professional: Professional;
 
       if (id) {
-        // Serialize simultaneous edits before replacing the enabled qualifications.
-        const locked = await tx.$queryRaw<
-          { id: string }[]
-        >`SELECT id FROM "Professional" WHERE id = ${id}::uuid FOR UPDATE`;
+        // Serializa edições simultâneas antes de substituir as habilitações.
+        const locked = await this.locks.lockProfessional(tx, id);
 
-        if (!locked.length) throw new NotFoundException('Profissional não encontrado.');
+        if (!locked) throw new NotFoundException('Profissional não encontrado.');
 
         professional = await tx.professional.update({ where: { id }, data: profile });
       } else {

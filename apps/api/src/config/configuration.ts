@@ -8,6 +8,7 @@ export function validateConfiguration(input: Record<string, unknown>) {
     app: {
       environment: env.NODE_ENV,
       production,
+      demoMode: env.DEMO_MODE,
       host: env.HOST,
       port: env.PORT,
       webOrigin: env.WEB_ORIGIN,

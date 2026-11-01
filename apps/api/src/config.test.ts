@@ -91,3 +91,18 @@ test('erros de configuração não expõem valores sensíveis', () => {
     },
   );
 });
+
+test('demo exige booleano explícito e banco dedicado, sem expor a conexão', () => {
+  assert.equal(validateConfiguration({ DATABASE_URL }).app.demoMode, false);
+  assert.throws(() => validateConfiguration({ DATABASE_URL, DEMO_MODE: 'yes' }), /DEMO_MODE/);
+  assert.throws(() => validateConfiguration({ DATABASE_URL, DEMO_MODE: 'true' }), /DATABASE_URL/);
+  for (const name of ['agendamento_demo', 'agendamento_demo_20261101']) {
+    assert.equal(
+      validateConfiguration({
+        DATABASE_URL: `postgresql://local:local@localhost/${name}`,
+        DEMO_MODE: 'true',
+      }).app.demoMode,
+      true,
+    );
+  }
+});

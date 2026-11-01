@@ -21,6 +21,8 @@ import { slotsResponse } from '../../availability/http/availability.openapi';
 import {
   CancelAppointmentDto,
   CreateAppointmentDto,
+  FinishAppointmentDto,
+  ManualAppointmentDto,
   RescheduleAppointmentDto,
 } from '../dto/appointment.dto';
 
@@ -47,10 +49,16 @@ export const managementAppointmentResponse = clientAppointmentResponse.extend({
   client: z
     .object({ id: z.uuid(), name: z.string(), phone: z.string(), email: z.email() })
     .nullable(),
+  walkInContact: z.object({ name: z.string(), phone: z.string() }).nullable(),
+  catalogWarnings: z.array(z.enum(['SERVICE_INACTIVE', 'PROFESSIONAL_INACTIVE'])),
+  allowedActions: z.object({ cancel: z.boolean(), reschedule: z.boolean(), finish: z.boolean() }),
   events: z.array(
     z.object({
       id: z.uuid(),
-      type: z.enum(['CREATED', 'CANCELLED', 'RESCHEDULED']),
+      type: z.enum(['CREATED', 'CANCELLED', 'RESCHEDULED', 'COMPLETED', 'NO_SHOW']),
+      previousStatus: clientAppointmentResponse.shape.status.nullable(),
+      newStatus: clientAppointmentResponse.shape.status.nullable(),
+      actorUser: z.object({ name: z.string(), role: z.enum(['CLIENT', 'MANAGER']) }),
       reason: z.string().nullable(),
       previousStartAt: z.iso.datetime().nullable(),
       previousEndAt: z.iso.datetime().nullable(),
@@ -61,10 +69,19 @@ export const managementAppointmentResponse = clientAppointmentResponse.extend({
     }),
   ),
 });
+export const managementAppointmentSummary = managementAppointmentResponse
+  .omit({ events: true, client: true, walkInContact: true })
+  .extend({
+    client: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+    walkInContact: z.object({ name: z.string() }).nullable(),
+  });
 export const dailyAgendaResponse = z.object({
   date: z.string(),
   timezone: z.string(),
-  appointments: z.array(managementAppointmentResponse),
+  appointments: z.array(managementAppointmentSummary),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  total: z.number().int(),
 });
 
 function AppointmentBody() {
@@ -143,6 +160,12 @@ export function DailyAgendaApi() {
   return applyDecorators(
     ApiQuery({ name: 'professionalId', type: String, format: 'uuid', required: false }),
     ApiQuery({ name: 'date', type: String, format: 'date' }),
+    ApiQuery({
+      name: 'status',
+      enum: ['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW'],
+      required: false,
+    }),
+    ...paginationDocumentation(),
     AppointmentResponse(dailyAgendaResponse),
   );
 }
@@ -182,5 +205,74 @@ export function ChangeSlotsApi() {
     ApiQuery({ name: 'date', type: String, format: 'date' }),
     AppointmentResponse(slotsResponse),
     ApiConflictResponse({ description: 'Prazo vencido ou estado inválido.' }),
+  );
+}
+
+function paginationDocumentation() {
+  return [
+    ApiQuery({ name: 'page', required: false, type: Number, minimum: 1, maximum: 100000 }),
+    ApiQuery({ name: 'pageSize', required: false, type: Number, minimum: 1, maximum: 100 }),
+  ];
+}
+
+export function ManualAppointmentApi() {
+  return applyDecorators(
+    ApiBody({
+      schema: z.toJSONSchema(ManualAppointmentDto.schema, {
+        target: 'openapi-3.0',
+        io: 'input',
+      }) as SchemaObject,
+    }),
+    ApiHeader({ name: 'Idempotency-Key', required: true }),
+    AppointmentResponse(managementAppointmentResponse, true),
+    ApiBadRequestResponse({
+      description: 'Escolha cliente cadastrado ou contato de balcão, sem campos extras.',
+    }),
+    ApiConflictResponse({
+      description: 'Conflito de horário/cliente, catálogo alterado ou chave reutilizada.',
+    }),
+  );
+}
+
+export function FinishAppointmentApi() {
+  return applyDecorators(
+    ApiBody({
+      schema: z.toJSONSchema(FinishAppointmentDto.schema, {
+        target: 'openapi-3.0',
+        io: 'input',
+      }) as SchemaObject,
+    }),
+    ApiHeader({ name: 'Idempotency-Key', required: true }),
+    AppointmentResponse(managementAppointmentResponse),
+    ApiBadRequestResponse({ description: 'Estado de destino ou corpo inválido.' }),
+    ApiConflictResponse({
+      description: 'Reserva não confirmada, início futuro ou chave reutilizada.',
+    }),
+  );
+}
+
+export function ClientSearchApi() {
+  return applyDecorators(
+    ApiQuery({ name: 'search', type: String, minLength: 2, maxLength: 100 }),
+    ...paginationDocumentation(),
+    AppointmentResponse(
+      z.object({
+        page: z.number(),
+        pageSize: z.number(),
+        total: z.number(),
+        clients: z.array(
+          z.object({ id: z.uuid(), name: z.string(), phone: z.string(), email: z.email() }),
+        ),
+      }),
+    ),
+    ApiBadRequestResponse({ description: 'Busca ou paginação inválida.' }),
+  );
+}
+
+export function AttentionApi() {
+  return applyDecorators(
+    ...paginationDocumentation(),
+    AppointmentResponse(dailyAgendaResponse.omit({ date: true, timezone: true })),
+    ApiBadRequestResponse({ description: 'Paginação inválida.' }),
   );
 }

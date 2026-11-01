@@ -26,6 +26,8 @@ enum ReservationStatus {
 }
 
 enum ReservationEventType {
+  COMPLETED
+  NO_SHOW
   CANCELLED
   RESCHEDULED
   CREATED
@@ -143,6 +145,8 @@ model Reservation {
   professional       Professional        @relation(fields: [professionalId], references: [id], onDelete: Restrict)
   serviceId          String              @db.Uuid
   service            Service             @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  walkInName         String?             @db.VarChar(100)
+  walkInPhone        String?             @db.VarChar(25)
   clientId           String?             @db.Uuid
   client             User?               @relation(fields: [clientId], references: [id], onDelete: Restrict)
   startAt            DateTime            @db.Timestamptz(3)
@@ -155,6 +159,7 @@ model Reservation {
   events             ReservationEvent[]
   idempotencyRecords IdempotencyRecord[]
 
+  @@index([status, startAt, id])
   @@index([professionalId, startAt, endAt])
   @@index([clientId, startAt, endAt])
 }
@@ -163,6 +168,8 @@ model ReservationEvent {
   id              String               @id @default(uuid()) @db.Uuid
   reservationId   String               @db.Uuid
   reservation     Reservation          @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  previousStatus  ReservationStatus?
+  newStatus       ReservationStatus?
   reason          String?              @db.VarChar(500)
   previousStartAt DateTime?            @db.Timestamptz(3)
   previousEndAt   DateTime?            @db.Timestamptz(3)
