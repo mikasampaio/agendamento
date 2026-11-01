@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 jobs:
-  authentication:
+  portfolio:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -23,7 +23,19 @@ jobs:
       - run: pnpm db:seed
       - run: pnpm check
       - run: pnpm test:integration
+      - name: Contrato OpenAPI corresponde ao código
+        run: |
+          cp docs/openapi.json "$RUNNER_TEMP/openapi-before.json"
+          pnpm docs:openapi
+          cmp "$RUNNER_TEMP/openapi-before.json" docs/openapi.json
       - run: pnpm build
+      - name: Export Android (JS/assets, não APK)
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-js-export-not-apk
+          path: apps/mobile/dist
+          if-no-files-found: error
+          retention-days: 7
       - name: Logs do banco em caso de falha
         if: failure()
         run: docker compose --env-file infra/.env -f infra/compose.yaml logs

@@ -1,0 +1,21 @@
+{
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "environment": "preview",
+      "android": {
+        "buildType": "apk"
+      },
+      "node": "24.17.0",
+      "pnpm": "11.8.0"
+    },
+    "production": {
+      "environment": "production",
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "node": "24.17.0",
+      "pnpm": "11.8.0"
+    }
+  }
+}
