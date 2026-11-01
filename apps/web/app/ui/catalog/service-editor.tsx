@@ -30,6 +30,13 @@ export function ServiceEditor({
       }}
     >
       <h3>{service ? 'Editar serviço' : 'Novo serviço'}</h3>
+      {service && (
+        <p role="note">
+          {service.futureReservationCount ?? 0} reserva(s) futura(s) confirmada(s). Desativar
+          preserva essas reservas e seus horários; revise a lista de atenção na agenda. Reative o
+          cadastro para reagendar, ou cancele com motivo antes do início.
+        </p>
+      )}
       <fieldset disabled={busy}>
         <label>
           Nome

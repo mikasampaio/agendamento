@@ -1,5 +1,5 @@
 import { Link, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text } from 'react-native';
 import {
   type Appointment,
@@ -14,7 +14,12 @@ import { Button, Field, Message, Screen } from '../../src/ui';
 
 export default function AppointmentDetails() {
   const { id, created } = useLocalSearchParams<{ id: string; created?: string }>();
-  const { client, status } = useSession();
+  const { client, status, user, message: sessionMessage } = useSession();
+  const running = useRef(false);
+  const generation = useRef(0);
+  const scope = useRef('');
+  const currentId = useRef(id);
+  currentId.current = id;
   const [appointment, setAppointment] = useState<Appointment | null>(null);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<'cancel' | 'reschedule' | null>(null);
@@ -25,7 +30,21 @@ export default function AppointmentDetails() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState(created === 'true' ? 'Agendamento confirmado.' : '');
 
+  useEffect(() => {
+    if (status === 'error' || status === 'loading') return;
+    const next = `${user?.id ?? ''}:${id}`;
+    if (scope.current !== next) {
+      scope.current = next;
+      setMode(null);
+      setReason('');
+      setDate('');
+      setSlots(null);
+      setSelected(null);
+    }
+  }, [id, user?.id, status]);
+
   const load = useCallback(async () => {
+    const version = ++generation.current;
     if (status !== 'authenticated') {
       setAppointment(null);
       setLoading(false);
@@ -36,24 +55,36 @@ export default function AppointmentDetails() {
     setLoading(true);
 
     try {
-      setAppointment(await appointmentDetail(client, id));
+      const result = await appointmentDetail(client, id);
+      if (version === generation.current) {
+        setAppointment(result);
+        return true;
+      }
+      return false;
     } catch (error) {
+      if (version !== generation.current) return;
       setAppointment(null);
       setMessage(error instanceof Error ? error.message : 'Não foi possível carregar.');
+      return false;
     } finally {
-      setLoading(false);
+      if (version === generation.current) setLoading(false);
     }
   }, [client, id, status]);
 
   useFocusEffect(
     useCallback(() => {
       void load();
+
+      return () => {
+        generation.current++;
+      };
     }, [load]),
   );
 
   async function run(action: () => Promise<void>) {
-    if (busy) return;
+    if (running.current) return;
 
+    running.current = true;
     setBusy(true);
     setMessage('');
 
@@ -66,6 +97,7 @@ export default function AppointmentDetails() {
         uncertain ? `${text} Recupere a tentativa antes de iniciar outra alteração.` : text,
       );
     } finally {
+      running.current = false;
       setBusy(false);
     }
   }
@@ -82,15 +114,14 @@ export default function AppointmentDetails() {
       },
     });
 
+    if (currentId.current !== result.id) return;
     setAppointment(result);
-    await load();
+    const refreshed = await load();
     setMode(null);
     setSelected(null);
     setSlots(null);
     setMessage(
-      mode === 'cancel'
-        ? 'Agendamento cancelado. O horário foi liberado.'
-        : 'Reagendamento confirmado.',
+      `${mode === 'cancel' ? 'Agendamento cancelado. O horário foi liberado.' : 'Reagendamento confirmado.'}${refreshed ? '' : ' Tente atualizar os detalhes novamente.'}`,
     );
   }
 
@@ -99,6 +130,15 @@ export default function AppointmentDetails() {
       <Link href="/appointments">Voltar aos agendamentos</Link>
       {status !== 'authenticated' && <Link href="/login">Entre para consultar</Link>}
       {loading && <ActivityIndicator accessibilityLabel="Carregando agendamento" />}
+      {status === 'error' && (
+        <>
+          <Message text={sessionMessage} />
+          <Button title="Verificar sessão novamente" onPress={() => void client.restore()} />
+        </>
+      )}
+      {status === 'authenticated' && !appointment && !loading && (
+        <Button title="Tentar carregar detalhes novamente" onPress={() => void load()} />
+      )}
       {appointment && status === 'authenticated' && (
         <>
           <Text accessibilityRole="header">{appointment.service.name}</Text>
@@ -180,6 +220,7 @@ export default function AppointmentDetails() {
                     <Button
                       key={slot.startAt}
                       title={slot.localTime}
+                      selected={selected?.startAt === slot.startAt}
                       disabled={busy}
                       onPress={() => setSelected(slot)}
                     />
@@ -219,7 +260,11 @@ export default function AppointmentDetails() {
             }
           />
           {busy && <ActivityIndicator accessibilityLabel="Processando alteração" />}
-          <Button title="Atualizar detalhes" onPress={() => void load()} />
+          <Button
+            title="Atualizar detalhes"
+            disabled={busy || loading}
+            onPress={() => void load()}
+          />
         </>
       )}
       <Message text={message} />

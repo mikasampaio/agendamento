@@ -21,10 +21,13 @@ async function send<T>(
   method = 'POST',
   headers: Record<string, string> = {},
 ): Promise<T> {
-  let response: Response;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10_000);
+
   try {
-    response = await fetch(`${base}${path}`, {
+    const response = await fetch(`${base}${path}`, {
       method,
+      signal: controller.signal,
       credentials: 'include',
       cache: 'no-store',
       headers: {
@@ -33,18 +36,35 @@ async function send<T>(
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-  } catch {
-    throw new ApiError(0, 'Sem conexão com o servidor. Tente novamente.');
-  }
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok)
+    const data = await response.json().catch(() => {
+      if (response.ok)
+        throw new ApiError(0, 'Resposta interrompida. Recupere a tentativa antes de enviar outra.');
+
+      return {};
+    });
+
+    if (!response.ok)
+      throw new ApiError(
+        response.status,
+        typeof data.message === 'string'
+          ? data.message
+          : 'Não foi possível concluir a solicitação.',
+        data,
+      );
+
+    return data;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+
     throw new ApiError(
-      response.status,
-      typeof data.message === 'string' ? data.message : 'Não foi possível concluir a solicitação.',
-      data,
+      0,
+      'Sem conexão ou tempo esgotado. O resultado pode ser incerto; recupere a tentativa.',
     );
-  return data;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
+
 export async function api<T>(
   path: string,
   body?: unknown,
@@ -85,4 +105,17 @@ export async function manager(): Promise<User> {
 export function signalSessionChange() {
   // Metadata only: no credentials or profile is persisted in Web Storage.
   localStorage.setItem('barbearia.sessionChanged', `${Date.now()}-${Math.random()}`);
+}
+
+export function isSessionError(error: unknown): error is ApiError {
+  return (
+    error instanceof ApiError &&
+    [401, 403].includes(error.status) &&
+    !(
+      typeof error.details === 'object' &&
+      error.details !== null &&
+      'code' in error.details &&
+      error.details.code === 'DEMO_READ_ONLY'
+    )
+  );
 }

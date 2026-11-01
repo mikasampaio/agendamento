@@ -8,31 +8,46 @@ export type Service = {
   priceCents: number;
   durationMinutes: number;
   active: boolean;
+  futureReservationCount?: number;
 };
 export type Professional = {
   id: string;
   name: string;
   bio: string;
   active: boolean;
+  futureReservationCount?: number;
   serviceIds: string[];
 };
-export type ServiceInput = Omit<Service, 'id'>;
-export type ProfessionalInput = Omit<Professional, 'id'>;
+export type ServiceInput = Omit<Service, 'id' | 'futureReservationCount'>;
+export type ProfessionalInput = Omit<Professional, 'id' | 'futureReservationCount'>;
 export type TimeInterval = { start: string; end: string };
 export type AvailabilityConfiguration = {
   weekly: { weekday: number; intervals: TimeInterval[] }[];
   blocks: { date: string; start: string; end: string; reason: string }[];
 };
 
+export const CATALOG_CHANGED = 'barbearia.catalogChanged';
+
+function notifyChange(method: string) {
+  if (method !== 'GET' && typeof window !== 'undefined')
+    window.dispatchEvent(new Event(CATALOG_CHANGED));
+}
+
 export async function catalogRequest<T>(path: string, body?: unknown, method = 'GET'): Promise<T> {
   try {
-    return await api<T>(`/management/catalog/${path}`, body, method);
+    const result = await api<T>(`/management/catalog/${path}`, body, method);
+    notifyChange(method);
+
+    return result;
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error;
 
     await manager();
 
-    return api<T>(`/management/catalog/${path}`, body, method);
+    const result = await api<T>(`/management/catalog/${path}`, body, method);
+    notifyChange(method);
+
+    return result;
   }
 }
 
@@ -42,13 +57,27 @@ export async function availabilityRequest<T>(
   method = 'GET',
 ): Promise<T> {
   try {
-    return await api<T>(`/management/availability/professionals/${professionalId}`, body, method);
+    const result = await api<T>(
+      `/management/availability/professionals/${professionalId}`,
+      body,
+      method,
+    );
+    notifyChange(method);
+
+    return result;
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error;
 
     await manager();
 
-    return api<T>(`/management/availability/professionals/${professionalId}`, body, method);
+    const result = await api<T>(
+      `/management/availability/professionals/${professionalId}`,
+      body,
+      method,
+    );
+    notifyChange(method);
+
+    return result;
   }
 }
 

@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { ApiError } from '../../../lib/api';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiError, isSessionError } from '../../../lib/api';
 import {
   type AvailabilityConfiguration,
   availabilityRequest,
@@ -39,30 +39,40 @@ export function AvailabilityEditor({
 }) {
   const [configuration, setConfiguration] = useState<EditorConfiguration>(empty);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+  const generation = useRef(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
-  useEffect(() => {
-    let active = true;
+  const load = useCallback(async () => {
+    const version = ++generation.current;
+    setLoading(true);
+    setLoaded(false);
+    setError('');
 
-    availabilityRequest<AvailabilityConfiguration>(professional.id)
-      .then((result) => {
-        if (active) setConfiguration(editable(result));
-      })
-      .catch((cause) => {
-        if (!active) return;
-        if (cause instanceof ApiError && [401, 403].includes(cause.status)) onSessionExpired();
-        else setError(cause instanceof Error ? cause.message : 'Não foi possível carregar.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    try {
+      const result = await availabilityRequest<AvailabilityConfiguration>(professional.id);
+      if (version === generation.current) {
+        setConfiguration(editable(result));
+        setLoaded(true);
+      }
+    } catch (cause) {
+      if (version !== generation.current) return;
+      if (isSessionError(cause)) onSessionExpired();
+      else setError(cause instanceof Error ? cause.message : 'Não foi possível carregar.');
+    } finally {
+      if (version === generation.current) setLoading(false);
+    }
+  }, [professional.id, onSessionExpired]);
+
+  useEffect(() => {
+    void load();
 
     return () => {
-      active = false;
+      generation.current++;
     };
-  }, [professional.id, onSessionExpired]);
+  }, [load]);
 
   function updateDay(weekday: number, intervals: (TimeInterval & { key: string })[]) {
     setConfiguration((current) => ({
@@ -72,7 +82,7 @@ export function AvailabilityEditor({
   }
 
   async function save() {
-    if (busy) return;
+    if (busy || !loaded) return;
 
     setBusy(true);
     setError('');
@@ -100,7 +110,7 @@ export function AvailabilityEditor({
       setConfiguration(editable(result));
       setMessage('Expediente e bloqueios salvos.');
     } catch (cause) {
-      if (cause instanceof ApiError && [401, 403].includes(cause.status)) {
+      if (isSessionError(cause)) {
         onSessionExpired();
       } else if (cause instanceof ApiError && cause.status === 409) {
         const details = cause.details as { conflicts?: unknown[] } | undefined;
@@ -120,10 +130,20 @@ export function AvailabilityEditor({
       {loading && <p role="status">Carregando disponibilidade…</p>}
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
-      {!loading && (
+      {!loading && !loaded && (
+        <button type="button" onClick={() => void load()}>
+          Tentar carregar expediente novamente
+        </button>
+      )}
+      {!loading && !loaded && (
+        <button type="button" onClick={close}>
+          Fechar expediente
+        </button>
+      )}
+      {!loading && loaded && (
         <>
           {configuration.weekly.map((day) => (
-            <fieldset key={day.weekday}>
+            <fieldset key={day.weekday} disabled={busy}>
               <legend>{days[day.weekday]}</legend>
               {!day.intervals.length && <p>Sem expediente.</p>}
               {day.intervals.map((interval, index) => (

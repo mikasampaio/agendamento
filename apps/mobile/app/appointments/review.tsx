@@ -1,5 +1,5 @@
 import { Link, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text } from 'react-native';
 import {
   type AppointmentRequest,
@@ -19,32 +19,40 @@ export default function AppointmentReview() {
     localDate: string;
     localTime: string;
   }>();
-  const { client, status } = useSession();
+  const { client, status, message: sessionMessage } = useSession();
   const [selection, setSelection] = useState<Selection | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const generation = useRef(0);
   const [uncertain, setUncertain] = useState(false);
 
-  useEffect(() => {
-    let active = true;
+  const loadSelection = useCallback(async () => {
+    const version = ++generation.current;
+    setLoading(true);
+    setMessage('');
+    setSelection(null);
 
-    publicRequest<Selection>(`services/${params.serviceId}/professionals/${params.professionalId}`)
-      .then((result) => {
-        if (active) setSelection(result);
-      })
-      .catch((error) => {
-        if (active)
-          setMessage(error instanceof Error ? error.message : 'Não foi possível revisar.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    try {
+      const result = await publicRequest<Selection>(
+        `services/${params.serviceId}/professionals/${params.professionalId}`,
+      );
+      if (version === generation.current) setSelection(result);
+    } catch (error) {
+      if (version === generation.current)
+        setMessage(error instanceof Error ? error.message : 'Não foi possível revisar.');
+    } finally {
+      if (version === generation.current) setLoading(false);
+    }
+  }, [params.professionalId, params.serviceId]);
+
+  useEffect(() => {
+    void loadSelection();
 
     return () => {
-      active = false;
+      generation.current++;
     };
-  }, [params.professionalId, params.serviceId]);
+  }, [loadSelection]);
 
   function request(): AppointmentRequest | null {
     if (!selection) return null;
@@ -78,7 +86,7 @@ export default function AppointmentReview() {
     } catch (error) {
       const details = error instanceof ApiError ? (error.details as { code?: string }) : undefined;
 
-      if (error instanceof ApiError && error.status === 0) {
+      if (!(error instanceof ApiError) || error.status === 0 || error.status >= 500) {
         setUncertain(true);
         setMessage(
           'A conexão caiu antes de sabermos o resultado. Recupere esta tentativa; não inicie outra.',
@@ -116,6 +124,8 @@ export default function AppointmentReview() {
         params: { id: appointment.id, created: 'true' },
       });
     } catch (error) {
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500)
+        setUncertain(false);
       setMessage(
         error instanceof Error ? error.message : 'Não foi possível recuperar a tentativa.',
       );
@@ -129,7 +139,16 @@ export default function AppointmentReview() {
       <Link href={{ pathname: '/services/[id]', params: { id: params.serviceId } }}>
         Voltar aos horários
       </Link>
+      {status === 'error' && (
+        <>
+          <Message text={sessionMessage} />
+          <Button title="Verificar sessão novamente" onPress={() => void client.restore()} />
+        </>
+      )}
       {loading && <ActivityIndicator accessibilityLabel="Carregando revisão" />}
+      {!loading && !selection && (
+        <Button title="Tentar carregar revisão novamente" onPress={() => void loadSelection()} />
+      )}
       {selection && (
         <>
           <Text accessibilityRole="header">{selection.service.name}</Text>
@@ -142,7 +161,7 @@ export default function AppointmentReview() {
           {status === 'authenticated' ? (
             <Button
               title={busy ? 'Confirmando…' : 'Confirmar agendamento'}
-              disabled={busy}
+              disabled={busy || uncertain}
               onPress={() => void confirm()}
             />
           ) : (

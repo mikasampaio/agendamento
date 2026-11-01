@@ -1,5 +1,9 @@
 import { ApiError, api, manager } from './api';
 
+export type AppointmentStatus = 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW';
+export type ClientOption = { id: string; name: string; phone: string; email: string };
+export type Page<T> = { page: number; pageSize: number; total: number } & T;
+
 export type ManagementAppointment = {
   id: string;
   status: 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW';
@@ -12,9 +16,15 @@ export type ManagementAppointment = {
   service: { id: string; name: string; priceCents: number; durationMinutes: number };
   professional: { id: string; name: string };
   client: { id: string; name: string; phone: string; email: string } | null;
+  walkInContact: { name: string; phone: string } | null;
+  catalogWarnings: ('SERVICE_INACTIVE' | 'PROFESSIONAL_INACTIVE')[];
+  allowedActions: { cancel: boolean; reschedule: boolean; finish: boolean };
   events: {
     id: string;
-    type: 'CREATED' | 'CANCELLED' | 'RESCHEDULED';
+    type: 'CREATED' | 'CANCELLED' | 'RESCHEDULED' | 'COMPLETED' | 'NO_SHOW';
+    previousStatus: AppointmentStatus | null;
+    newStatus: AppointmentStatus | null;
+    actorUser: { name: string; role: 'CLIENT' | 'MANAGER' };
     reason: string | null;
     previousStartAt: string | null;
     previousEndAt: string | null;
@@ -24,11 +34,16 @@ export type ManagementAppointment = {
     createdAt: string;
   }[];
 };
-export type DailyAgenda = {
+export type ManagementAppointmentSummary = Omit<
+  ManagementAppointment,
+  'client' | 'walkInContact' | 'events'
+> & { client: Pick<ClientOption, 'id' | 'name'> | null; walkInContact: { name: string } | null };
+
+export type DailyAgenda = Page<{
   date: string;
   timezone: string;
-  appointments: ManagementAppointment[];
-};
+  appointments: ManagementAppointmentSummary[];
+}>;
 
 export async function appointmentRequest<T>(
   path: string,

@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,12 +14,21 @@ import {
 } from 'react-native';
 export function Screen({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.screen}>
-      <Text accessibilityRole="header" style={styles.title}>
-        {title}
-      </Text>
-      {children}
-    </ScrollView>
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={styles.screen}
+      >
+        <Text accessibilityRole="header" style={styles.title}>
+          {title}
+        </Text>
+        {children}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 export function Field({ label, ...props }: TextInputProps & { label: string }) {
@@ -32,18 +43,20 @@ export function Button({
   title,
   onPress,
   disabled,
+  selected,
 }: {
   title: string;
   onPress: () => void;
   disabled?: boolean;
+  selected?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: !!disabled }}
+      accessibilityState={{ disabled: !!disabled, selected }}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.button, disabled && { opacity: 0.6 }]}
+      style={[styles.button, disabled && { backgroundColor: '#52615a' }]}
     >
       <Text style={styles.buttonText}>{title}</Text>
     </Pressable>

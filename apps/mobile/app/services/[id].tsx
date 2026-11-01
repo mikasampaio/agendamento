@@ -39,7 +39,6 @@ export default function ServiceDetails() {
   useEffect(() => {
     if (query.isFetching) {
       generation.current++;
-      setSelection(null);
       setAvailability(null);
       setSelectedStartAt('');
       task.setMessage('');
@@ -49,6 +48,18 @@ export default function ServiceDetails() {
       generation.current++;
     };
   }, [query.isFetching, task.setMessage]);
+
+  useEffect(() => {
+    if (!query.data) return;
+
+    setSelection((current) => {
+      const professional = query.data.professionals.find(
+        ({ id }) => id === current?.professional.id,
+      );
+
+      return professional ? { service: query.data.service, professional } : null;
+    });
+  }, [query.data]);
 
   async function select(professionalId: string) {
     const version = ++generation.current;
@@ -113,6 +124,7 @@ export default function ServiceDetails() {
               <Text>{professional.bio}</Text>
               <Button
                 title={`Selecionar ${professional.name}`}
+                selected={selection?.professional.id === professional.id}
                 disabled={task.busy || query.isFetching}
                 onPress={() => void select(professional.id)}
               />
@@ -145,7 +157,7 @@ export default function ServiceDetails() {
               />
               <Button
                 title={task.busy ? 'Consultando…' : 'Consultar horários'}
-                disabled={task.busy || !date}
+                disabled={task.busy || query.isFetching || !date}
                 onPress={() => void loadAvailability()}
               />
               {availability && !availability.slots.length && (
@@ -156,6 +168,7 @@ export default function ServiceDetails() {
                   key={slot.startAt}
                   title={`${slot.localTime}${selectedStartAt === slot.startAt ? ' — selecionado' : ''}`}
                   disabled={task.busy}
+                  selected={selectedStartAt === slot.startAt}
                   onPress={() => setSelectedStartAt(slot.startAt)}
                 />
               ))}

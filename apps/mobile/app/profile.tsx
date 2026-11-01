@@ -1,16 +1,24 @@
 import { Link, Redirect } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSession } from '../src/session';
 import { Button, Field, Loading, Message, Screen, useTask } from '../src/ui';
 export default function Profile() {
   const { user, status, client, message } = useSession();
   const task = useTask();
+  const profileId = useRef<string | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   useEffect(() => {
-    setName(user?.name ?? '');
-    setPhone(user?.phone ?? '');
-  }, [user]);
+    if (user && profileId.current !== user.id) {
+      profileId.current = user.id;
+      setName(user.name);
+      setPhone(user.phone);
+    } else if (status === 'anonymous') {
+      profileId.current = null;
+      setName('');
+      setPhone('');
+    }
+  }, [user, status]);
   if (status === 'loading') return <Loading />;
   if (status === 'error')
     return (

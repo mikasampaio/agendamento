@@ -56,11 +56,13 @@ test('logout limpa credenciais/cache e descarta resposta privada atrasada antes 
       'barbearia.pendingAppointmentChange',
       JSON.stringify({ id: 'reservation-ana', key: 'key-ana', action: 'cancel', body: {} }),
     );
+    f.items.set('barbearia.pendingAppointment', JSON.stringify({ key: 'old-key', request: {} }));
     const late = f.client.request('/auth/me');
     const rejected = assert.rejects(late, /sessão anterior/);
     await f.client.logout();
     assert.equal(f.items.has('barbearia.refresh'), false);
     assert.equal(f.items.has('barbearia.pendingAppointmentChange'), false);
+    assert.equal(f.items.has('barbearia.pendingAppointment'), false);
     assert.equal(f.cache.getQueryData(['profile']), undefined);
     assert.equal(f.client.getSnapshot().user, null);
     await f.client.login('bia', 'senha');
@@ -155,6 +157,54 @@ test('login atrasado após logout não restaura sessão e revoga o token criado'
     assert.equal(f.client.getSnapshot().user, null);
     assert.equal(f.items.has('barbearia.refresh'), false);
     assert.equal(revoked, 'refresh-ana');
+  } finally {
+    f.client.dispose();
+    f.cache.clear();
+  }
+});
+
+test('JSON de sucesso interrompido é resultado incerto, não um objeto vazio', async () => {
+  const f = fixture((path) =>
+    path === '/auth/login' ? json(tokens('ana')) : new Response('{"id":', { status: 201 }),
+  );
+  try {
+    await f.client.login('ana', 'senha');
+    await assert.rejects(
+      f.client.request('/appointments', {}, 'POST'),
+      (error: unknown) => error instanceof Error && 'status' in error && error.status === 0,
+    );
+  } finally {
+    f.client.dispose();
+    f.cache.clear();
+  }
+});
+
+test('renovação mantém a tela autenticada e revalidação expirada permanece anônima', async () => {
+  let expire = false;
+  let first = true;
+  const f = fixture((path) => {
+    if (path === '/auth/login') return json(tokens('ana'));
+    if (path === '/auth/refresh') return expire ? json({}, 401) : json(tokens('ana'));
+    if (first || expire) {
+      first = false;
+      return json({}, 401);
+    }
+
+    return json(user('ana'));
+  });
+  try {
+    await f.client.login('ana', 'senha');
+    const states: string[] = [];
+    const stop = f.client.subscribe(() => {
+      states.push(f.client.getSnapshot().status);
+    });
+    await f.client.request('/auth/me');
+    assert.equal(states.includes('loading'), false);
+    expire = true;
+    await f.client.revalidate();
+    assert.equal(f.client.getSnapshot().status, 'anonymous');
+    assert.equal(f.client.getSnapshot().user, null);
+    stop();
   } finally {
     f.client.dispose();
     f.cache.clear();

@@ -29,38 +29,48 @@ export type Availability = {
   slots: { startAt: string; endAt: string; localTime: string }[];
 };
 
-export async function publicRequest<T>(path: string, signal?: AbortSignal): Promise<T> {
+async function publicGet<T>(prefix: string, path: string, signal?: AbortSignal): Promise<T> {
   const base = process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:3001';
-  let response: Response;
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  const timeout = setTimeout(abort, 10_000);
+  signal?.addEventListener('abort', abort, { once: true });
+  if (signal?.aborted) abort();
 
   try {
-    response = await fetch(`${base}/catalog/${path}`, { signal, cache: 'no-store' });
-  } catch {
-    throw new Error('Sem conexão com o catálogo. Tente atualizar.');
+    const response = await fetch(`${base}/${prefix}/${path}`, {
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+    const body = await response.json().catch(() => {
+      if (response.ok) throw new Error('Resposta incompleta. Tente atualizar novamente.');
+
+      return {};
+    });
+
+    if (!response.ok)
+      throw new Error(
+        typeof body.message === 'string' ? body.message : 'Não foi possível consultar os dados.',
+      );
+
+    return body;
+  } catch (error) {
+    if (controller.signal.aborted || error instanceof TypeError)
+      throw new Error('Sem conexão ou tempo esgotado. Tente atualizar novamente.');
+
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', abort);
   }
-
-  const body = await response.json().catch(() => ({}));
-
-  if (!response.ok) throw new Error(body.message ?? 'Não foi possível carregar o catálogo.');
-
-  return body;
 }
 
-export async function availabilityRequest<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const base = process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:3001';
-  let response: Response;
+export function publicRequest<T>(path: string, signal?: AbortSignal): Promise<T> {
+  return publicGet<T>('catalog', path, signal);
+}
 
-  try {
-    response = await fetch(`${base}/availability/${path}`, { signal, cache: 'no-store' });
-  } catch {
-    throw new Error('Sem conexão com a disponibilidade. Tente atualizar.');
-  }
-
-  const body = await response.json().catch(() => ({}));
-
-  if (!response.ok) throw new Error(body.message ?? 'Não foi possível consultar os horários.');
-
-  return body;
+export function availabilityRequest<T>(path: string, signal?: AbortSignal): Promise<T> {
+  return publicGet<T>('availability', path, signal);
 }
 
 export function useCatalogQuery<T>(path: string, load: (signal: AbortSignal) => Promise<T>) {
@@ -90,3 +100,6 @@ export function useCatalogQuery<T>(path: string, load: (signal: AbortSignal) => 
 
 export const money = (cents: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
+
+export const demoStatus = (signal?: AbortSignal) =>
+  publicGet<{ readOnly: boolean }>('demo', 'status', signal);

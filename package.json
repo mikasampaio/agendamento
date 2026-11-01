@@ -14,7 +14,7 @@
     "build": "pnpm -r build",
     "lint": "biome check . --error-on-warnings",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm --filter @agendamento/api test && pnpm --filter @agendamento/mobile test",
+    "test": "pnpm --filter @agendamento/api test && pnpm --filter @agendamento/mobile test && pnpm --filter @agendamento/web test",
     "test:integration": "pnpm --filter @agendamento/api test:integration",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "db:up": "docker compose --env-file infra/.env -f infra/compose.yaml up -d --wait",
@@ -27,7 +27,8 @@
     "db:generate": "pnpm --filter @agendamento/api db:generate",
     "lint:fix": "biome check . --write",
     "format": "biome format . --write",
-    "docs:openapi": "pnpm --filter @agendamento/api docs:openapi"
+    "docs:openapi": "pnpm --filter @agendamento/api docs:openapi",
+    "demo:seed": "pnpm --filter @agendamento/api demo:seed"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.3",

@@ -26,7 +26,8 @@ type AppointmentStorage = {
   setItemAsync(key: string, value: string): Promise<void>;
   deleteItemAsync(key: string): Promise<void>;
 };
-type AuthenticatedClient = Pick<SessionClient, 'request'>;
+type AuthenticatedClient = Pick<SessionClient, 'request'> &
+  Partial<Pick<SessionClient, 'getSnapshot'>>;
 
 const PENDING_KEY = 'barbearia.pendingAppointment';
 
@@ -60,13 +61,18 @@ async function clear(key: string, storage?: AppointmentStorage) {
   if (current?.key === key) await resolvedStorage.deleteItemAsync(PENDING_KEY);
 }
 
-export async function createAppointment(
+async function submitAppointment(
   client: AuthenticatedClient,
   request: AppointmentRequest,
   storage?: AppointmentStorage,
 ) {
   const resolvedStorage = storage ?? (await nativeStorage());
   const current = await pending(resolvedStorage);
+
+  if (await hasPendingAppointmentChange(resolvedStorage))
+    throw new Error(
+      'Existe uma alteração incerta. Recupere em Meus agendamentos antes de criar outra reserva.',
+    );
 
   if (current && JSON.stringify(current.request) !== JSON.stringify(request))
     throw new Error(
@@ -86,17 +92,14 @@ export async function createAppointment(
 
     return result;
   } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 0)
+    if (error instanceof ApiError && error.status >= 400 && error.status < 500)
       await clear(attempt.key, resolvedStorage);
 
     throw error;
   }
 }
 
-export async function recoverAppointment(
-  client: AuthenticatedClient,
-  storage?: AppointmentStorage,
-) {
+async function recoverCreation(client: AuthenticatedClient, storage?: AppointmentStorage) {
   const resolvedStorage = storage ?? (await nativeStorage());
   const attempt = await pending(resolvedStorage);
 
@@ -120,7 +123,7 @@ export async function recoverAppointment(
 
     return result;
   } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 0)
+    if (error instanceof ApiError && error.status >= 400 && error.status < 500)
       await clear(attempt.key, resolvedStorage);
 
     throw error;
@@ -155,7 +158,7 @@ async function clearChange(key: string, store: AppointmentStorage) {
   }
 }
 
-export async function changeAppointment(
+async function submitChange(
   client: AuthenticatedClient,
   change: AppointmentChange,
   storage?: AppointmentStorage,
@@ -163,6 +166,11 @@ export async function changeAppointment(
   const store = storage ?? (await nativeStorage());
   const saved = await store.getItemAsync(CHANGE_KEY);
   const existing = saved ? (JSON.parse(saved) as PendingChange) : null;
+
+  if (await hasPendingAppointment(store))
+    throw new Error(
+      'Existe uma confirmação incerta. Recupere em Meus agendamentos antes de alterar outra reserva.',
+    );
 
   if (
     existing &&
@@ -197,10 +205,7 @@ export async function changeAppointment(
   }
 }
 
-export async function recoverAppointmentChange(
-  client: AuthenticatedClient,
-  storage?: AppointmentStorage,
-) {
+async function recoverChange(client: AuthenticatedClient, storage?: AppointmentStorage) {
   const store = storage ?? (await nativeStorage());
   const saved = await store.getItemAsync(CHANGE_KEY);
 
@@ -208,11 +213,78 @@ export async function recoverAppointmentChange(
 
   const { id, action, body } = JSON.parse(saved) as PendingChange;
 
-  return changeAppointment(client, { id, action, body }, store);
+  return submitChange(client, { id, action, body }, store);
 }
 
 export async function hasPendingAppointmentChange(storage?: AppointmentStorage) {
   const store = storage ?? (await nativeStorage());
 
   return (await store.getItemAsync(CHANGE_KEY)) !== null;
+}
+
+// One in-flight mutation per authenticated client prevents two taps from saving different keys.
+const submitting = new WeakSet<AuthenticatedClient>();
+
+async function singleAttempt<T>(
+  client: AuthenticatedClient,
+  action: (scoped: AuthenticatedClient) => Promise<T>,
+) {
+  if (submitting.has(client))
+    throw new Error('Uma tentativa já está em andamento. Aguarde o resultado.');
+
+  submitting.add(client);
+  const ownerId = client.getSnapshot?.().user?.id;
+  const scoped: AuthenticatedClient = {
+    request: async <R>(
+      path: string,
+      body?: unknown,
+      method?: string,
+      headers?: Record<string, string>,
+    ) => {
+      const current = client.getSnapshot?.();
+      if (current && current.user?.id !== ownerId) {
+        if (current.status === 'error' || current.status === 'loading')
+          throw new ApiError(0, 'Verifique a sessão e recupere a tentativa antes de enviar outra.');
+        throw new ApiError(
+          401,
+          'A conta mudou durante a tentativa. A operação anterior não foi enviada.',
+        );
+      }
+
+      return client.request<R>(path, body, method, headers);
+    },
+  };
+
+  try {
+    return await action(scoped);
+  } finally {
+    submitting.delete(client);
+  }
+}
+
+export function createAppointment(
+  client: AuthenticatedClient,
+  request: AppointmentRequest,
+  storage?: AppointmentStorage,
+) {
+  return singleAttempt(client, (scoped) => submitAppointment(scoped, request, storage));
+}
+
+export function recoverAppointment(client: AuthenticatedClient, storage?: AppointmentStorage) {
+  return singleAttempt(client, (scoped) => recoverCreation(scoped, storage));
+}
+
+export function changeAppointment(
+  client: AuthenticatedClient,
+  change: AppointmentChange,
+  storage?: AppointmentStorage,
+) {
+  return singleAttempt(client, (scoped) => submitChange(scoped, change, storage));
+}
+
+export function recoverAppointmentChange(
+  client: AuthenticatedClient,
+  storage?: AppointmentStorage,
+) {
+  return singleAttempt(client, (scoped) => recoverChange(scoped, storage));
 }

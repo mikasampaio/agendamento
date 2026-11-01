@@ -249,3 +249,135 @@ test('resposta tardia de alteração anterior não apaga nova tentativa', async 
   await rejected;
   assert.equal(fixture.values.get('barbearia.pendingAppointmentChange'), replacement);
 });
+
+test('criação preserva chave após 5xx e recuperação repete exatamente a tentativa', async () => {
+  const fixture = storageFixture();
+  let key = '';
+  const client = {
+    request: async <_T>(
+      _path: string,
+      _body?: unknown,
+      _method?: string,
+      headers?: Record<string, string>,
+    ) => {
+      key = headers?.['Idempotency-Key'] ?? '';
+      throw new ApiError(503, 'Indisponível');
+    },
+  };
+  await assert.rejects(createAppointment(client, request, fixture.storage));
+  assert.equal(await hasPendingAppointment(fixture.storage), true);
+  const recovered = await recoverAppointment(
+    {
+      request: async <T>(
+        path: string,
+        body?: unknown,
+        _method?: string,
+        headers?: Record<string, string>,
+      ) => {
+        if (path.includes('/attempts/')) throw new ApiError(404, 'Não encontrado');
+        assert.equal(headers?.['Idempotency-Key'], key);
+        assert.deepEqual(body, request);
+
+        return appointment as T;
+      },
+    },
+    fixture.storage,
+  );
+  assert.equal(recovered?.id, appointment.id);
+  assert.equal(await hasPendingAppointment(fixture.storage), false);
+});
+
+test('dois envios simultâneos não criam duas chaves nem concorrem no armazenamento', async () => {
+  const fixture = storageFixture();
+  let release!: () => void;
+  let started!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const client = {
+    request: async <T>() => {
+      started();
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+
+      return appointment as T;
+    },
+  };
+  const first = createAppointment(client, request, fixture.storage);
+  await ready;
+  await assert.rejects(createAppointment(client, request, fixture.storage), /em andamento/);
+  release();
+  await first;
+  assert.equal(await hasPendingAppointment(fixture.storage), false);
+});
+
+test('criação e alteração incertas não podem iniciar outra operação', async () => {
+  const fixture = storageFixture();
+  const client = {
+    request: async <_T>() => {
+      throw new ApiError(0, 'offline');
+    },
+  };
+  await assert.rejects(createAppointment(client, request, fixture.storage));
+  await assert.rejects(
+    changeAppointment(client, { id: appointment.id, action: 'cancel', body: {} }, fixture.storage),
+    /confirmação incerta/,
+  );
+  fixture.values.clear();
+  await assert.rejects(
+    changeAppointment(client, { id: appointment.id, action: 'cancel', body: {} }, fixture.storage),
+  );
+  await assert.rejects(createAppointment(client, request, fixture.storage), /alteração incerta/);
+});
+
+test('troca de conta durante leitura do SecureStore não envia a intenção antiga pela nova conta', async () => {
+  const fixture = storageFixture();
+  let owner = 'ana';
+  let release!: () => void;
+  let started!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  let block = true;
+  const store = {
+    ...fixture.storage,
+    getItemAsync: async (key: string) => {
+      if (block) {
+        block = false;
+        started();
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      }
+
+      return fixture.storage.getItemAsync(key);
+    },
+  };
+  let calls = 0;
+  const client = {
+    getSnapshot: () => ({
+      status: 'authenticated' as const,
+      message: '',
+      user: {
+        id: owner,
+        name: 'Fictício',
+        phone: '11999990000',
+        email: 'ficticio@barbearia.test',
+        role: 'CLIENT' as const,
+      },
+    }),
+    request: async <T>() => {
+      calls++;
+      return appointment as T;
+    },
+  };
+  const creating = createAppointment(client, request, store);
+  const rejected = assert.rejects(creating, /conta mudou/);
+  await ready;
+  owner = 'bia';
+  release();
+  await rejected;
+  assert.equal(calls, 0);
+  assert.equal(await hasPendingAppointment(store), false);
+});

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiError } from '../../../lib/api';
+import { isSessionError } from '../../../lib/api';
 import {
   catalogRequest,
   type Establishment,
@@ -32,7 +32,7 @@ export function CatalogManager({ onSessionExpired }: { onSessionExpired: () => v
     (cause: unknown) => {
       if (!mounted.current) return;
 
-      if (cause instanceof ApiError && (cause.status === 401 || cause.status === 403)) {
+      if (isSessionError(cause)) {
         setCatalog(null);
         onSessionExpired();
 
@@ -81,7 +81,9 @@ export function CatalogManager({ onSessionExpired }: { onSessionExpired: () => v
     setMessage('');
 
     try {
-      await catalogRequest(path, body, method);
+      const { futureReservationCount: _count, ...input } = body as Record<string, unknown>;
+
+      await catalogRequest(path, input, method);
 
       if (!mounted.current) return;
 
@@ -103,7 +105,8 @@ export function CatalogManager({ onSessionExpired }: { onSessionExpired: () => v
       <h2>Catálogo e equipe</h2>
       <p>
         Desativar preserva os registros. Somente serviços e profissionais ativos e habilitados
-        aparecem nas seleções.
+        aparecem nas seleções. Reservas futuras não são canceladas automaticamente. Consulte os
+        avisos e a lista de atenção na agenda após uma desativação.
       </p>
       <button type="button" disabled={loading || busy} onClick={() => void load()}>
         Atualizar catálogo
@@ -111,7 +114,7 @@ export function CatalogManager({ onSessionExpired }: { onSessionExpired: () => v
       {loading && <p role="status">Carregando catálogo…</p>}
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
-      {catalog && !loading && (
+      {catalog && (
         <>
           <section aria-labelledby="services-title">
             <h2 id="services-title">Serviços</h2>
@@ -125,6 +128,7 @@ export function CatalogManager({ onSessionExpired }: { onSessionExpired: () => v
                   <strong>{service.name}</strong> — {money(service.priceCents)} ·{' '}
                   {service.durationMinutes} min · {service.active ? 'Ativo' : 'Inativo'}
                   <p>{service.description}</p>
+                  <p>{service.futureReservationCount ?? 0} reserva(s) futura(s) preservada(s).</p>
                   <button
                     type="button"
                     disabled={busy}
@@ -173,6 +177,9 @@ export function CatalogManager({ onSessionExpired }: { onSessionExpired: () => v
                 <li key={id}>
                   <strong>{professional.name}</strong> · {professional.active ? 'Ativo' : 'Inativo'}
                   <p>{professional.bio}</p>
+                  <p>
+                    {professional.futureReservationCount ?? 0} reserva(s) futura(s) preservada(s).
+                  </p>
                   <p>
                     Serviços:{' '}
                     {catalog.services

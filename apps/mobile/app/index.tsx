@@ -1,6 +1,7 @@
 import { Link } from 'expo-router';
 import { ActivityIndicator, Linking, Text, View } from 'react-native';
 import {
+  demoStatus,
   type Establishment,
   money,
   publicRequest,
@@ -11,8 +12,9 @@ import { useSession } from '../src/session';
 import { Button, Message, Screen, useTask } from '../src/ui';
 
 export default function Home() {
-  const { status } = useSession();
+  const { status, client, message } = useSession();
   const task = useTask();
+  const demo = useCatalogQuery('demo-status', (signal) => demoStatus(signal));
   const query = useCatalogQuery('home', async (signal) => {
     const [establishment, services] = await Promise.all([
       publicRequest<Establishment>('establishment', signal),
@@ -24,10 +26,19 @@ export default function Home() {
 
   return (
     <Screen title={query.data?.establishment.name ?? 'Barbearia'}>
+      {demo.data?.readOnly && (
+        <Message text="Demonstração pública somente leitura. Use a conta de cliente do README. Alterações e cadastro estão disponíveis na execução local." />
+      )}
       <Link href={status === 'authenticated' ? '/profile' : '/login'}>
         {status === 'authenticated' ? 'Meu perfil' : 'Entrar ou criar conta'}
       </Link>
       {status === 'authenticated' && <Link href="/appointments">Meus agendamentos</Link>}
+      {status === 'error' && (
+        <>
+          <Message text={message} />
+          <Button title="Verificar sessão novamente" onPress={() => void client.restore()} />
+        </>
+      )}
       <Button
         title={query.isFetching ? 'Atualizando…' : 'Atualizar catálogo'}
         disabled={query.isFetching}

@@ -88,7 +88,15 @@ export class SessionClient {
         },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-      const data = await res.json().catch(() => ({}));
+      const data = await res.json().catch(() => {
+        if (res.ok)
+          throw new ApiError(
+            0,
+            'Resposta interrompida. Recupere a tentativa antes de enviar outra.',
+          );
+
+        return {};
+      });
       if (!res.ok)
         throw new ApiError(
           res.status,
@@ -144,7 +152,7 @@ export class SessionClient {
       }
       await this.renew();
     } catch (error) {
-      if (version === this.epoch && this.state.status !== 'anonymous')
+      if (version === this.epoch && this.getSnapshot().status !== 'anonymous')
         this.emit(
           'error',
           null,
@@ -165,6 +173,7 @@ export class SessionClient {
       await this.write(async () => {
         await this.storage.deleteItemAsync(KEY);
         await this.storage.deleteItemAsync('barbearia.pendingAppointmentChange');
+        await this.storage.deleteItemAsync('barbearia.pendingAppointment');
       });
       const tokens = await this.raw<Tokens>('/auth/login', { email, password });
       await this.install(tokens, version);
@@ -177,7 +186,7 @@ export class SessionClient {
     if (this.renewing) return this.renewing;
     const version = this.epoch;
     const refreshToken = this.refreshToken;
-    this.emit('loading');
+    // Renewal keeps the current authenticated screen mounted and its form in memory.
     this.renewing = (async () => {
       if (!refreshToken) throw new ApiError(401, 'Entre novamente.');
       try {
@@ -213,6 +222,7 @@ export class SessionClient {
       if (pendingToken) await this.queueRevocation(pendingToken);
       await this.storage.deleteItemAsync(KEY);
       await this.storage.deleteItemAsync('barbearia.pendingAppointmentChange');
+      await this.storage.deleteItemAsync('barbearia.pendingAppointment');
     });
   }
   async request<T>(
@@ -289,13 +299,12 @@ export class SessionClient {
   }
   async revalidate() {
     if (this.state.status !== 'authenticated') return;
-    this.emit('loading');
     const version = this.epoch;
     try {
       const user = await this.request<User>('/auth/me');
       if (version === this.epoch) this.emit('authenticated', user);
     } catch (error) {
-      if (version === this.epoch)
+      if (version === this.epoch && this.getSnapshot().status !== 'anonymous')
         this.emit(
           'error',
           null,

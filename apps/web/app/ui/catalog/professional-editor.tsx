@@ -31,6 +31,13 @@ export function ProfessionalEditor({
       }}
     >
       <h3>{professional ? 'Editar profissional' : 'Novo profissional'}</h3>
+      {professional && (
+        <p role="note">
+          {professional.futureReservationCount ?? 0} reserva(s) futura(s) confirmada(s). Desativar
+          preserva essas reservas e seus horários; revise a lista de atenção na agenda. Reative o
+          cadastro para reagendar, ou cancele com motivo antes do início.
+        </p>
+      )}
       <fieldset disabled={busy}>
         <label>
           Nome

@@ -1,5 +1,5 @@
 import { Link, router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import {
   type Appointment,
@@ -14,47 +14,70 @@ import { useSession } from '../../src/session';
 import { Button, Message, Screen } from '../../src/ui';
 
 export default function Appointments() {
-  const { client, status } = useSession();
+  const { client, status, message: sessionMessage } = useSession();
   const [upcoming, setUpcoming] = useState<Appointment[]>([]);
   const [history, setHistory] = useState<Appointment[]>([]);
+  const sequence = useRef(0);
+  const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [pendingChange, setPendingChange] = useState(false);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
 
-  const load = useCallback(async () => {
-    if (status !== 'authenticated') {
-      setLoading(false);
+  const load = useCallback(
+    async (clearMessage = true) => {
+      const version = ++sequence.current;
+      if (status !== 'authenticated') {
+        setUpcoming([]);
+        setHistory([]);
+        setPending(false);
+        setPendingChange(false);
+        setLoaded(false);
+        setLoading(false);
 
-      return;
-    }
+        return;
+      }
 
-    setLoading(true);
-    setMessage('');
+      setLoading(true);
+      setLoaded(false);
+      if (clearMessage) setMessage('');
 
-    try {
-      const [next, previous, hasPending, hasChange] = await Promise.all([
-        listAppointments(client, 'upcoming'),
-        listAppointments(client, 'history'),
-        hasPendingAppointment(),
-        hasPendingAppointmentChange(),
-      ]);
+      try {
+        const [hasPending, hasChange] = await Promise.all([
+          hasPendingAppointment(),
+          hasPendingAppointmentChange(),
+        ]);
+        if (version !== sequence.current) return;
+        setPending(hasPending);
+        setPendingChange(hasChange);
+        const [next, previous] = await Promise.all([
+          listAppointments(client, 'upcoming'),
+          listAppointments(client, 'history'),
+        ]);
 
-      setUpcoming(next);
-      setHistory(previous);
-      setPending(hasPending);
-      setPendingChange(hasChange);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Não foi possível carregar.');
-    } finally {
-      setLoading(false);
-    }
-  }, [client, status]);
+        if (version !== sequence.current) return;
+
+        setLoaded(true);
+        setUpcoming(next);
+        setHistory(previous);
+      } catch (error) {
+        if (version === sequence.current)
+          setMessage(error instanceof Error ? error.message : 'Não foi possível carregar.');
+      } finally {
+        if (version === sequence.current) setLoading(false);
+      }
+    },
+    [client, status],
+  );
 
   useFocusEffect(
     useCallback(() => {
       void load();
+
+      return () => {
+        sequence.current++;
+      };
     }, [load]),
   );
 
@@ -76,7 +99,7 @@ export default function Appointments() {
       setMessage(error instanceof Error ? error.message : 'Não foi possível recuperar.');
     } finally {
       setBusy(false);
-      void load();
+      void load(false);
     }
   }
 
@@ -113,18 +136,24 @@ export default function Appointments() {
           onPress={() => void recover(true)}
         />
       )}
-      {pending && (
+      {pending && status === 'authenticated' && (
         <Button
           title={busy ? 'Recuperando…' : 'Recuperar confirmação pendente'}
           disabled={busy}
           onPress={() => void recover()}
         />
       )}
+      {status === 'error' && (
+        <>
+          <Message text={sessionMessage} />
+          <Button title="Verificar sessão novamente" onPress={() => void client.restore()} />
+        </>
+      )}
       {status === 'authenticated' && !loading && (
         <>
           <Button title="Atualizar agendamentos" disabled={busy} onPress={() => void load()} />
-          {section('Próximos', upcoming, 'Nenhum próximo agendamento.')}
-          {section('Histórico', history, 'Seu histórico está vazio.')}
+          {loaded && section('Próximos', upcoming, 'Nenhum próximo agendamento.')}
+          {loaded && section('Histórico', history, 'Seu histórico está vazio.')}
         </>
       )}
       <Message text={message} />
