@@ -2,7 +2,7 @@
 
 ## Contexto
 
-Fonte: [escopo no Notion](https://app.notion.com/p/4035713e6e4980d18bd7ca6542523e96). Arquitetura aprovada pelo autor em 24/10/2026, com início sem custo. Fundação, autenticação/autorização, catálogo, configuração de profissionais, disponibilidade, criação e consulta de agendamentos foram implementados. Cancelamento e reagendamento foram autorizados explicitamente em 25/10/2026 e incluídos nos três projetos. Gestão operacional do atendimento continua fora desta entrega.
+Fonte: [escopo no Notion](https://app.notion.com/p/4035713e6e4980d18bd7ca6542523e96). Arquitetura aprovada pelo autor em 24/10/2026, com início sem custo. Fundação, autenticação/autorização, catálogo, configuração de profissionais, disponibilidade, criação e consulta de agendamentos foram implementados. Cancelamento e reagendamento foram autorizados explicitamente em 25/10/2026 e incluídos nos três projetos. A operação diária do painel foi autorizada em 01/11/2026: criação manual para conta cadastrada ou balcão, encerramento, filtros e paginação.
 
 O objetivo é demonstrar competências mobile/front-end em nível Pleno com um fluxo confiável e decisões defensáveis. Trata-se de barbearia fictícia, sem operação comercial ou métricas de uso reais.
 
@@ -11,13 +11,13 @@ O objetivo é demonstrar competências mobile/front-end em nível Pleno com um f
 - Uma unidade, cliente no app e gestor no painel; profissionais sem conta própria.
 - Um serviço e um profissional por reserva; confirmação automática; pagamento presencial, sem controle financeiro.
 - Cliente: antecedência mínima de 1h, janela de 30 dias e cancelamento/reagendamento até 2h antes. Informar antes da confirmação quando a reserva já estiver fora do prazo de alteração.
-- Gestor pode registrar atendimento imediato, respeitando expediente, bloqueios e conflitos.
+- Atendimento imediato consta como evolução de produto; a criação manual desta entrega respeita a antecedência mínima de 1h, além de expediente, bloqueios e conflitos, conforme a solicitação de aplicar as mesmas regras do app.
 - Reagendamento altera apenas data/hora, preservando serviço, profissional, preço e duração. Serviço/profissional desativado exige resolução pelo gestor.
 - Mudança de preço/duração durante a revisão exige nova revisão antes da confirmação.
 - Android primeiro; iOS e push ficam para evolução. Nenhum serviço pago nesta etapa.
 - Conclusão/falta não deve disponibilizar o restante do intervalo previsto.
 
-O restante dos fluxos, permissões, histórico e critérios de qualidade segue o escopo lido. Atendimento imediato e resolução de desativações pelo gestor ainda precisam de aceite específico antes da implementação. Cancelamento e reagendamento receberam esse aceite em 25/10/2026.
+O restante dos fluxos, permissões, histórico e critérios de qualidade segue o escopo lido. A criação manual foi autorizada em 01/11/2026 com as mesmas regras de disponibilidade do app, incluindo antecedência de 60 minutos. Atendimento imediato e troca de serviço/profissional de reservas existentes continuam pendentes de autorização. Cancelamento e reagendamento receberam esse aceite em 25/10/2026.
 
 ## Organização
 
@@ -174,7 +174,7 @@ O teste HTTP `appointments.test.mjs` usa a API compilada e PostgreSQL real. Ele 
 
 Autorização explícita do autor nesta etapa: cancelamento e reagendamento no app, painel e API. Cliente altera somente reservas próprias `CONFIRMED`, com início a pelo menos 120 minutos do relógio do servidor (igualdade aceita). Após esse limite a API retorna `409 CHANGE_DEADLINE_EXPIRED` e orienta contato com o estabelecimento. Gestor pode agir enquanto o início é estritamente futuro e deve informar motivo de 1–500 caracteres. Cancelamento preserva a reserva e o intervalo histórico com status `CANCELLED`; repeti-lo não registra outro evento, mesmo com nova chave.
 
-Reagendamento altera apenas início/fim, preservando serviço, profissional, nome, valor e duração contratada. `AvailabilityService` recebe duração e exclusão da própria reserva como parâmetros internos: busca e validação de slots não recebem duração autoritativa do cliente. A seleção continua exigindo serviço/profissional ativos e habilitação vigente, expediente, bloqueios e a janela de destino de 60 minutos a 30 dias da criação. O gestor também segue essa janela de destino; a exceção do gestor refere-se ao prazo para alterar a reserva original. A resolução de catálogo desativado permanece pendente.
+Reagendamento altera apenas início/fim, preservando serviço, profissional, nome, valor e duração contratada. `AvailabilityService` recebe duração e exclusão da própria reserva como parâmetros internos: busca e validação de slots não recebem duração autoritativa do cliente. A seleção continua exigindo serviço/profissional ativos e habilitação vigente, expediente, bloqueios e a janela de destino de 60 minutos a 30 dias da criação. O gestor também segue essa janela de destino; a exceção do gestor refere-se ao prazo para alterar a reserva original. A etapa operacional de 01/11/2026 acrescenta avisos e revisão manual das reservas afetadas; não permite trocar serviço/profissional automaticamente.
 
 As alterações usam DTOs Zod estritos, pipes, guards e respostas padrão do NestJS 11, seguindo [controllers](https://docs.nestjs.com/controllers) e o padrão existente de decorators documentais compostos. Não foram adicionadas dependências ou infraestrutura. O `ManagerGuard` disponibiliza o identificador autenticado ao handler e mantém a exigência de Origin em escritas por cookie; o corpo não aceita identidade ou status.
 
@@ -185,3 +185,75 @@ Eventos `CANCELLED`/`RESCHEDULED` registram autor, motivo opcional para cliente/
 O mobile guarda somente chave, ID, ação e corpo da alteração incerta em SecureStore. Recuperação repete exatamente a mesma requisição, inclusive após reiniciar o app, sem criar nova chave. Sucesso/erro HTTP determinístico limpam a tentativa; rede/erro 5xx a preservam. Logout, expiração e troca de conta limpam essa tentativa, e respostas de sessão anterior continuam descartadas. A lista permite recuperar cancelamento/reagendamento pendente. O painel mantém a tentativa incerta em memória e pede manter a página aberta para recuperá-la; não há persistência de credenciais ou perfis em Web Storage.
 
 O app oferece confirmação de cancelamento, busca por data civil, seleção, revisão com horário anterior/novo e resultado; listas recarregam em foco e detalhes após operação. O painel exige motivo, revisa o novo horário e exibe histórico no fuso do estabelecimento. Falhas de prazo e conflito mantêm as mensagens específicas da API. PostgreSQL real testa rollback, disputa simultânea, liberação, autorização, duração preservada após edição do catálogo, replay sem novos eventos, Origin e limites de ±1 ms em torno das duas horas. Testes mobile cobrem recuperação de chave/corpo e limpeza da tentativa.
+
+
+## Operação diária do gestor (01/11/2026)
+
+A solicitação explícita do autor amplia a entrega para criar manualmente reservas para uma conta CLIENT selecionada ou para uma pessoa de balcão, encerrar atendimentos e organizar a agenda por data, profissional e status. O critério é permitir operar o dia pelo painel, sem edição direta do banco. Não foram adicionadas dependências ou infraestrutura.
+
+### Identidade do cliente e criação manual
+
+`POST /management/appointments` usa `ManagerGuard`, Origin obrigatório para cookies, DTO estrito e `Idempotency-Key`. `customer` é uma união discriminada: `{ kind: REGISTERED, clientId }` ou `{ kind: WALK_IN, name, phone }`. O cliente cadastrado é escolhido por busca paginada de nome/e-mail/telefone; a API revalida o papel CLIENT sob lock. O modo balcão mantém `clientId = null` e armazena `walkInName`/`walkInPhone` na reserva. Não cria usuário, credenciais ou sessão e não procura contas por telefone. O mesmo contato em duas reservas não prova identidade; sem conta selecionada não existe lock ou constraint por cliente, mas a proteção por profissional permanece.
+
+A criação manual chama o mesmo fluxo da criação do app: lock do autor, depois do cliente selecionado e do profissional; revalidação de serviço ativo, habilitação, expediente, bloqueios e conflitos; snapshot de nome/preço/duração; reserva CONFIRMED, evento CREATED e idempotência na mesma transação. Não há bypass de horário nem duração livre. A janela permanece de 60 minutos a 30 dias, em slots de 15 minutos. Atendimento imediato não foi inferido da expressão “balcão”.
+
+O resultado manual é persistido como JSON na transação e recuperado pela repetição do mesmo POST. A chave é escopada ao gestor e à operação `MANUAL_CREATE_APPOINTMENT`, incluindo conta ou contato no hash normalizado. Nome/preço/duração enviados são expectativas de revisão, não valores autoritativos. O custo do reaproveitamento é um contexto de criação interno; o benefício é impedir divergência das garantias entre app e painel.
+
+### Encerramento e estados finais
+
+`POST /management/appointments/:id/finish` aceita somente `{ status: COMPLETED | NO_SHOW, reason? }`. O servidor verifica `CONFIRMED` e `agora >= startAt` após obter os mesmos locks das demais alterações. Não basta ocultar os botões. As transições permitidas são CONFIRMED→CANCELLED antes do início, CONFIRMED→COMPLETED/NO_SHOW a partir do início e reagendamento de CONFIRMED dentro das políticas existentes. CANCELLED, COMPLETED e NO_SHOW não admitem nova transição ou reagendamento; repetir cancelamento continua sem efeitos extras, e replay da mesma chave recupera o resultado persistido.
+
+Estado, evento e resultado idempotente do encerramento são atômicos. Os novos eventos incluem responsável, instante de registro no banco, motivo opcional e estados anterior/novo; os intervalos anterior/novo permanecem iguais ao encerrar. As ações cancelamento/reagendamento também passam a registrar os estados, sem alterar eventos históricos. Conclusão/falta não diminuem nem liberam o intervalo original: as constraints continuam excluindo apenas CANCELLED. Requisições simultâneas de conclusão/falta aceitam uma única transição.
+
+A resposta de gestão inclui `allowedActions`, calculadas pelo servidor, para orientar o painel; toda escrita revalida a permissão temporal/estado. Os limites são instantes UTC, sem depender de relógio ou timezone do navegador.
+
+### Desativação e reservas futuras
+
+Desativar profissional ou serviço não cancela nem altera reservas. As listagens de catálogo incluem `futureReservationCount` (CONFIRMED com início futuro), exibida junto aos registros e nos editores. Agenda/detalhes incluem `catalogWarnings`, e `GET /management/appointments/attention` oferece uma lista paginada de todas as reservas futuras com serviço ou profissional inativo, independente do dia selecionado. Alertas são calculados no momento da consulta, sem status adicional ou cópia de dados que ficaria desatualizada.
+
+O gestor pode contatar a pessoa, cancelar antes do início com motivo, reativar o cadastro para reagendar ou encerrar após o início. A reserva mantém seus snapshots e continua visível para o cliente cadastrado. Reagendar ainda exige catálogo ativo e habilitação vigente; não existe troca automática de profissional/serviço. Habilitação retirada impede seleção e reagendamento, conforme a regra anterior; a lista de atenção desta etapa é específica para desativação de serviço/profissional.
+
+Contagens são informativas: podem mudar entre consulta e escrita. `CatalogModule` importa `AvailabilityModule` para usar o mesmo relógio injetado nas contagens de reservas futuras, sem criar outro relógio de domínio. A alteração de catálogo não ganha cancelamento em cascata.
+
+### Paginação, interfaces e verificações
+
+Agenda, busca de clientes e atenção usam `page` (padrão 1) e `pageSize` (padrão 20, máximo 100). Agenda aceita data civil obrigatória, profissional e status opcionais; ordena por início/ID. Busca ordena por nome/ID e exige pelo menos dois caracteres, retornando apenas ID, nome, e-mail e telefone para seleção explícita. Atenção ordena por início/ID. Contagem e página usam a mesma transação RepeatableRead; o custo é uma consulta de contagem por página e paginação por offset, adequada ao porte atual. Catálogo continua pequeno, restrito à unidade; histórico de eventos pertence ao detalhe de uma reserva.
+
+O painel mantém tentativas incertas em memória por gestor, inclusive durante a desmontagem temporária dos componentes por revalidação da sessão. A chave e o corpo são reutilizados, sem Web Storage. Fechar/recarregar a página perde essa memória; consultar a agenda é necessário antes de iniciar nova tentativa. O fluxo informa essa limitação, bloqueia ações concorrentes enquanto há tentativa incerta e fornece recuperação explícita. Campos de balcão, busca de clientes, revisão, confirmação, filtros e paginação têm rótulos e estados de carregamento/vazio/erro.
+
+`management-operations.test.mjs` usa a aplicação compilada e PostgreSQL real: contato coincidente não vincula conta; criação manual disputa com criação do app; conflito do mesmo cliente em profissionais diferentes é rejeitado; prazo/estado/Origin/papel são revalidados; conclusão exatamente no início funciona; estados finais preservam intervalos e bloqueiam alterações; evento/idempotência não duplicam; filtros, páginas e avisos de desativação são consultáveis. Os arquivos de integração são executados em sequência porque testes de catálogo alteram temporariamente o fuso da única unidade. Cenários de concorrência continuam disparando requisições simultâneas dentro de cada teste.
+
+Rotas e autorização continuam usando o padrão de [guards do NestJS 11](https://docs.nestjs.com/guards), DTOs Zod e decorators documentais compostos; nenhum mecanismo paralelo de autenticação foi adicionado. A migração acrescenta campos de balcão, consistência de vínculo/contato, eventos, estados históricos e índice de status/início/ID. Contatos legados sem conta e sem nome/telefone permanecem válidos para não reescrever dados anteriores; novos contatos são exigidos pelo DTO.
+
+
+## Concentração dos locks e leitura do SQL
+
+Após a revisão com o autor, mantivemos Prisma e concentramos as consultas `SELECT ... FOR UPDATE` no provider `DatabaseLocks`, exportado pelo `DatabaseModule`. O provider segue a injeção/registro padrão de [providers](https://docs.nestjs.com/providers) e [módulos do NestJS 11](https://docs.nestjs.com/modules). É uma extração das operações existentes, não uma camada de repositórios ou uma infraestrutura genérica de locks.
+
+`lockUser`, `lockClient` e `lockProfessional` recebem a transação Prisma já aberta e retornam se a linha foi encontrada. `lockClient` conserva o filtro `role = CLIENT`; os demais conservam seus filtros por ID. Os serviços continuam decidindo mensagens de erro, autorização, ordem, leituras e efeitos. Transações e pontos de aquisição permanecem nos mesmos lugares, incluindo os locks usados por sessão/reset de senha, configuração e habilitações. O provider não abre transações, não cria registros e não implementa desbloqueio manual; PostgreSQL libera os locks no commit/rollback.
+
+O custo é uma dependência injetada nos serviços consumidores. O benefício é manter o SQL parametrizado em três métodos e deixar a intenção visível nos fluxos, sem trocar de ORM ou alterar garantias. Não adotamos `Serializable` com retries: isso mudaria a estratégia de concorrência e exigiria avaliar custo e comportamento de repetição de cada transação. Também não adicionamos TypeORM para conviver com Prisma apenas por esses comandos.
+
+Constraints de exclusão e demais SQLs de migração permanecem como estão. O upsert e a limpeza do rate limiting também permanecem com o relógio do banco; receberam comentários explicando as etapas, sem mudar a contagem. O [guia de Prisma, locks e SQL](database-concurrency.md) oferece o exemplo didático e registra como verificar as garantias com PostgreSQL real. A refatoração não muda schema, ambiente, contrato HTTP ou políticas.
+
+
+## Revisão integrada e recuperação de falhas
+
+O roteiro, as correções e os limites de validação estão em [integrated-review.md](integrated-review.md). O teste sequencial usa os clientes TypeScript reais do app/painel contra a API compilada e PostgreSQL real; não é um teste visual de React Native/Next. O relógio controlado e a resposta truncada são injeções de falha do teste, sem alterar a reserva diretamente para simular uma conclusão.
+
+Transportes autenticados tratam um JSON de sucesso interrompido como resultado incerto e limitam a espera a 10 segundos, inclusive leitura do corpo. Criação mobile preserva a tentativa em rede/5xx, como já acontecia com alteração. Um envio em andamento por cliente evita duas chaves gravadas por duplo toque; captura da identidade antes do armazenamento evita enviar uma intenção antiga em outra conta. Logout/troca de conta limpam criação e alteração. Renovação de acesso mantém a mesma tela; revalidação definitivamente inválida continua removendo sessão e cache. Dados privados não são persistidos em rascunhos.
+
+O painel mantém formulários montados e ocultos durante revalidação da mesma conta, em vez de destruí-los a cada foco. Falha/expiração definitiva e logout removem os dados da tela. Mudanças de catálogo e expediente emitem evento local para invalidar consumidores, sem WebSocket ou infraestrutura adicional. O app conserva profissional/data ao voltar, mas descarta slots consultados anteriormente para revalidar. Falhas de carga não são apresentadas como listas vazias nem permitem salvar expediente vazio por engano.
+
+Listagens de agenda/atenção usam projeção de resumo desde a consulta Prisma: sem telefone, e-mail, telefone de balcão ou eventos. O detalhe e as escritas autorizadas continuam retornando os dados necessários ao gestor. Isso reduz tráfego e exposição incidental sem retirar permissões do fluxo. OpenAPI e tipos do painel distinguem resumo/detalhe. O runner tsx foi declarado como dependência de desenvolvimento do painel, na versão já instalada no workspace, para proteger transportes e invalidação em testes sem navegador. Não há nova dependência de produção.
+
+
+## Preparação para avaliação pública (01/11/2026)
+
+A execução local mantém o fluxo completo aprovado. A futura demo compartilhada será somente leitura: `DEMO_MODE=true` com `ConfigService` tipado e guard global `APP_GUARD`, conforme o [padrão NestJS](https://docs.nestjs.com/guards). Só consultas e POSTs exatos de login/refresh/logout passam; guards de sessão, papel, Origin e propriedade continuam obrigatórios. Cadastro, recuperação/troca de senha e perfil também são bloqueados para impedir alteração das contas compartilhadas. O custo é não permitir ao visitante confirmar reservas na demo pública; a avaliação completa ocorre localmente e no vídeo. Não há novo papel de domínio ou dependência.
+
+A configuração exige nome de banco dedicado e o seed público preserva papéis/senhas existentes. Essa validação reduz enganos, mas não substitui isolamento de dados e credenciais. A restauração cria outra base, migra e semeia fixtures antes de trocar a conexão; não apaga a anterior. Ver [demo e restauração](demo.md).
+
+O painel prepara um rewrite Next.js de `/api` para `API_INTERNAL_URL`, mantendo cookies de navegador na mesma origem sem relaxar SameSite/Origin. O custo é um salto adicional e dependência do proxy da hospedagem; TLS, cookies, SSR e rate limiting atrás de proxies exigem teste remoto. O app mantém acesso direto à API HTTPS. Não há publicação automática em CI nem segredos em bundles.
+
+Proposta sujeita à decisão do autor: Vercel Hobby, Render Free, Neon Free e EAS Free. As cotas, partida a frio e bloqueio de SMTP limitam a demonstração; não constituem arquitetura validada para operação comercial. Conexão direta, `btree_gist`, backup prévio e uma execução de `migrate deploy` por release são condições de publicação. Planos pagos não foram contratados. [Serviços, custos e procedimento](deployment.md).

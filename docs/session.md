@@ -124,3 +124,15 @@ Em desenvolvimento/teste, `/docs` fornece a UI Swagger e `/docs-json` o contrato
 ### Sessão nas alterações de agendamento
 
 Cancelamento e reagendamento usam a mesma autenticação por chamada: proprietário `CLIENT` no app e `ManagerGuard` no painel, com Origin obrigatório em escritas por cookie. A tentativa incerta mobile (ID, ação, corpo e chave) fica em SecureStore e é limpa na saída, expiração ou troca de conta. Nenhum perfil privado é persistido junto à tentativa; respostas tardias continuam sujeitas à versão da sessão. O painel mantém apenas a tentativa em memória. Detalhes das regras e locks em [architecture.md](architecture.md#cancelamento-e-reagendamento-25102026).
+
+
+### Operação diária do gestor
+
+Criação manual, busca de clientes, atenção, filtros da agenda e encerramento exigem `ManagerGuard`. Escritas por cookie mantêm Origin obrigatório; busca de clientes não retorna hash, sessão ou token. Balcão não cria usuário nem sessão e não vincula contatos por telefone. Nome/telefone ficam na reserva restrita ao gestor, com `clientId = null`; clientes não conseguem consultar esse registro como se fosse da própria conta. Tentativas incertas de gestão ficam apenas em memória por ID do gestor e sobrevivem à remontagem dos componentes durante revalidação; fechar/recarregar a página perde essa memória.
+
+
+### Revalidação durante preenchimento e respostas incompletas
+
+Renovação mobile mantém o estado autenticado durante a solicitação para preservar a tela da mesma conta. Uma resposta definitiva de sessão inválida remove credenciais e cache; revalidação não a substitui indevidamente por um estado de erro recuperável. O painel oculta a área privada enquanto verifica a sessão, mantendo os componentes da mesma conta em memória; logout/negação definitiva os removem. Troca de identidade remove formulários anteriores.
+
+JSON de sucesso interrompido é falha incerta nos dois transportes. Chave/corpo de criação e alteração mobile permanecem no SecureStore em rede/5xx e são limpos em sucesso, erro determinístico ou saída/troca de conta. Uma mutação por vez e a conferência da identidade antes do envio impedem competição por chaves e envio atrasado de intenção na conta seguinte. O [relatório integrado](integrated-review.md) separa esses testes do armazenamento nativo e da validação visual, que continuam pendentes.

@@ -6,24 +6,40 @@ Projeto autoral de portfólio para uma barbearia fictícia de uma unidade. O cli
 
 A implementação reúne **React Native com Expo**, **Next.js**, **NestJS** e **PostgreSQL com Prisma** em um monorepo TypeScript. O foco técnico está na integração entre interfaces e API, no ciclo seguro de sessão e na consistência dos agendamentos diante de requisições simultâneas e falhas de conexão.
 
-**Estado atual:** autenticação, catálogo, disponibilidade, criação, consulta, cancelamento e reagendamento implementados nos três projetos. A execução é local; publicação e validação completa em aparelho Android permanecem pendentes. Trata-se de uma demonstração, sem operação comercial ou métricas de usuários reais.
+**Estado atual:** autenticação, catálogo, disponibilidade, criação, consulta, cancelamento e reagendamento implementados nos três projetos, além de criação manual e encerramento de atendimentos no painel. A execução é local; publicação e validação completa em aparelho Android permanecem pendentes. Trata-se de uma demonstração, sem operação comercial ou métricas de usuários reais.
 
 [Funcionalidades](#funcionalidades) · [Arquitetura](#arquitetura) · [Decisões técnicas](#decisões-técnicas) · [Execução local](#execução-local) · [Testes](#testes-e-qualidade) · [Documentação](#documentação)
 
+## Avaliação do portfólio
+
+**Problema e público:** clientes precisam encontrar horários e administrar suas reservas; o gestor precisa manter expediente e organizar os atendimentos de uma única barbearia. O projeto demonstra esse fluxo com dados fictícios, sem clientes reais ou resultados comerciais medidos.
+
+| Situação         | Evidência disponível                                                                                                                    |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Publicado        | Nenhum deploy público, APK/AAB ou vídeo publicado foi comprovado nesta entrega                                                          |
+| Disponível agora | Código, execução local completa, OpenAPI e testes automatizados                                                                         |
+| Preparado        | Demo somente leitura, seed dedicado, configuração de produção/proxy, perfis EAS e roteiro de vídeo                                      |
+| Pendente         | Contas e configuração dos provedores, publicação, assinatura/instalação Android e testes visuais/acessibilidade em navegador e aparelho |
+
+**Para experimentar agora:** execute os passos de instalação abaixo, entre no painel com o gestor local e cadastre dois clientes fictícios no app. O [roteiro de avaliação e vídeo](docs/portfolio.md) conecta app e painel. Para uma futura demo pública, as [contas limitadas e restauração](docs/demo.md) estão preparadas; ainda não existe um link de acesso público verificado.
+
+Antes de publicar, revisar a [proposta de serviços, custos, configurações externas e migrações](docs/deployment.md). Nenhuma contratação ou publicação é automática. A descrição de currículo e as limitações verificadas estão em [docs/portfolio.md](docs/portfolio.md).
+
 ## Funcionalidades
 
-| Área                    | Aplicativo do cliente                                                       | Painel do gestor                                                    |
-| ----------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Conta                   | Cadastro, login, edição de perfil, logout e recuperação de senha            | Login restrito ao gestor, logout e recuperação de senha             |
-| Estabelecimento         | Consulta de endereço, telefone e contato pelo discador                      | Edição dos dados da unidade e do fuso horário                       |
-| Catálogo                | Serviços ativos com descrição, preço e duração                              | Criação, edição, ativação e desativação de serviços                 |
-| Profissionais           | Consulta dos profissionais ativos habilitados para o serviço                | Gestão de profissionais e habilitações por serviço                  |
-| Disponibilidade         | Busca de horários por serviço, profissional e data                          | Configuração de expediente semanal e bloqueios excepcionais         |
-| Agendamentos            | Revisão e confirmação, próximos agendamentos, histórico e detalhes próprios | Agenda diária, filtro por profissional e detalhes do cliente        |
-| Cancelamento            | Confirmação da ação e orientação quando o prazo vence                       | Cancelamento antes do início, com motivo obrigatório                |
-| Reagendamento           | Escolha de novo horário, revisão e resultado                                | Reagendamento antes do início, com motivo obrigatório               |
-| Histórico de alterações | Consulta do estado atualizado da reserva                                    | Responsável, motivo e intervalos anterior e novo                    |
-| Falhas de conexão       | Recuperação de tentativa incerta de criação ou alteração                    | Recuperação da alteração incerta enquanto a página permanece aberta |
+| Área                    | Aplicativo do cliente                                                       | Painel do gestor                                                                       |
+| ----------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Conta                   | Cadastro, login, edição de perfil, logout e recuperação de senha            | Login restrito ao gestor, logout e recuperação de senha                                |
+| Estabelecimento         | Consulta de endereço, telefone e contato pelo discador                      | Edição dos dados da unidade e do fuso horário                                          |
+| Catálogo                | Serviços ativos com descrição, preço e duração                              | Criação, edição, ativação e desativação de serviços                                    |
+| Profissionais           | Consulta dos profissionais ativos habilitados para o serviço                | Gestão de profissionais e habilitações por serviço                                     |
+| Disponibilidade         | Busca de horários por serviço, profissional e data                          | Configuração de expediente semanal e bloqueios excepcionais                            |
+| Agendamentos            | Revisão e confirmação, próximos agendamentos, histórico e detalhes próprios | Agenda diária, filtros por profissional/status, paginação e detalhes do cliente        |
+| Cancelamento            | Confirmação da ação e orientação quando o prazo vence                       | Cancelamento antes do início, com motivo obrigatório                                   |
+| Reagendamento           | Escolha de novo horário, revisão e resultado                                | Reagendamento antes do início, com motivo obrigatório                                  |
+| Operação diária         | Consulta do estado da própria reserva                                       | Criação manual para cliente cadastrado ou balcão; marcação de concluído/não compareceu |
+| Histórico de alterações | Consulta do estado atualizado da reserva                                    | Responsável, motivo e intervalos anterior e novo                                       |
+| Falhas de conexão       | Recuperação de tentativa incerta de criação ou alteração                    | Recuperação da alteração incerta enquanto a página permanece aberta                    |
 
 As interfaces incluem estados de carregamento, vazio, erro e recuperação, além de rótulos de acessibilidade. A validação visual e de acessibilidade em dispositivo ainda precisa ser concluída.
 
@@ -83,6 +99,12 @@ O PostgreSQL aplica constraints de exclusão com `btree_gist` para impedir sobre
 
 **Motivo da escolha:** uma consulta prévia isolada não protege contra duas pessoas confirmando o mesmo horário ao mesmo tempo. O banco mantém a garantia final de consistência. O custo é utilizar SQL específico do PostgreSQL e exigir suporte à extensão na hospedagem futura.
 
+### Onde fica o SQL?
+
+O projeto usa **Prisma ORM** no acesso comum aos dados. Os locks repetidos ficam no provider [DatabaseLocks](apps/api/src/database-locks.ts): os serviços chamam `lockUser`, `lockClient` e `lockProfessional` dentro da transação, em vez de repetir consultas SQL. Isso mantém explícita a sequência das operações sem espalhar `SELECT ... FOR UPDATE` pelos serviços.
+
+SQL específico permanece nas migrações para impedir sobreposição no PostgreSQL e no contador atômico de rate limiting. O [guia de Prisma e concorrência](docs/database-concurrency.md) explica cada caso com um exemplo de duas confirmações simultâneas. O custo desta organização é um provider pequeno; não há novo ORM, dependência ou mudança das regras.
+
 ### Idempotência e recuperação após timeout
 
 Operações de criação, cancelamento e reagendamento exigem `Idempotency-Key`, vinculada ao usuário, à operação e ao conteúdo da solicitação. Repetir uma chave com conteúdo diferente retorna conflito. Alterações bem-sucedidas persistem seu resultado junto à reserva e ao evento, na mesma transação.
@@ -132,7 +154,7 @@ O painel atualiza a agenda por ação manual, ao ganhar foco e a cada 30 segundo
 | Mudança de expediente/bloqueios         | Rejeitada se invalidar uma reserva futura não cancelada                                                   |
 | Desativação no catálogo                 | Preserva registros e vínculos; serviço/profissional inativo ou habilitação desativada impede nova seleção |
 
-Na criação, alterações de nome, preço ou duração após a revisão exigem nova revisão. O reagendamento exige catálogo ativo e habilitação vigente; resolução de reservas com catálogo desativado pelo gestor permanece fora desta entrega.
+Na criação, alterações de nome, preço ou duração após a revisão exigem nova revisão. O reagendamento exige catálogo ativo e habilitação vigente; o painel sinaliza reservas com serviço/profissional desativado e oferece revisão, cancelamento antes do início ou encerramento após o início. Reative o cadastro para reagendar; não há troca automática de serviço/profissional.
 
 ## Execução local
 
@@ -199,7 +221,7 @@ A saúde HTTP indica que a API está em execução; a integração testa a conex
 | Gestor local | E-mail `gestor@barbearia.test` · senha `Gestor-local-2026!`                     |
 | Cliente      | Crie uma conta no app com nome, e-mail, telefone e senha de 12 a 128 caracteres |
 
-O painel aceita somente gestor; o app, somente cliente. O seed não redefine senhas, não promove contas existentes e é desabilitado em produção. Se o e-mail demonstrativo já pertencer a um cliente, ele falha em vez de elevar o privilégio.
+O painel aceita somente gestor; o app, somente cliente. O seed local não redefine senhas, não promove contas existentes e é desabilitado em produção. O seed público separado exige modo somente leitura e banco dedicado; veja [demo](docs/demo.md). Se o e-mail demonstrativo já pertencer a um cliente, ele falha em vez de elevar o privilégio.
 
 Em um banco novo, o seed cria a **Barbearia Aurora**, profissionais e os serviços:
 
@@ -235,18 +257,20 @@ O SMTP é exercitado contra o Mailpit, que captura mensagens localmente e não e
 
 ## Configuração
 
-| Arquivo de exemplo                                   | Variáveis                                                                                                                                                                  |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [infra/.env.example](infra/.env.example)             | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`, `MAILPIT_SMTP_PORT`, `MAILPIT_HTTP_PORT`                                                             |
-| [apps/api/.env.example](apps/api/.env.example)       | `HOST`, `PORT`, `WEB_ORIGIN`, `DATABASE_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, `PASSWORD_RESET_URL`, `MAILPIT_TEST_URL` |
-| [apps/web/.env.example](apps/web/.env.example)       | `NEXT_PUBLIC_API_URL` e `API_INTERNAL_URL` opcional para renderização no servidor                                                                                          |
-| [apps/mobile/.env.example](apps/mobile/.env.example) | `EXPO_PUBLIC_API_URL`                                                                                                                                                      |
+| Arquivo de exemplo                                   | Variáveis                                                                                                                                                                               |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [infra/.env.example](infra/.env.example)             | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`, `MAILPIT_SMTP_PORT`, `MAILPIT_HTTP_PORT`                                                                          |
+| [apps/api/.env.example](apps/api/.env.example)       | `HOST`, `PORT`, `WEB_ORIGIN`, `DATABASE_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, `PASSWORD_RESET_URL`, `MAILPIT_TEST_URL`, `DEMO_MODE` |
+| [apps/web/.env.example](apps/web/.env.example)       | `NEXT_PUBLIC_API_URL` e `API_INTERNAL_URL` opcional para renderização no servidor                                                                                                       |
+| [apps/mobile/.env.example](apps/mobile/.env.example) | `EXPO_PUBLIC_API_URL`                                                                                                                                                                   |
 
 A API carrega configuração com `ConfigModule`/`ConfigService` do Nest e valida o ambiente com Zod na inicialização, em grupos tipados `app`, `database` e `mail`. O ambiente externo prevalece sobre `.env`. Erros informam nomes de variáveis sem expor credenciais. Reinicie os processos após alterar a configuração.
 
+`DEMO_MODE` aceita `true` ou `false` (padrão `false`). Quando ligado, exige banco `agendamento_demo` ou `agendamento_demo_*` e bloqueia todas as escritas HTTP, exceto login/refresh/logout. Use `pnpm demo:seed` somente nessa base dedicada; [contas e restauração](docs/demo.md). Templates de produção estão em `apps/{api,web,mobile}/.env.production.example`; `env:setup` não os aplica.
+
 `NODE_ENV` aceita `development`, `test` ou `production`. `SMTP_SECURE` aceita `true` ou `false`; credenciais SMTP devem ser configuradas em conjunto. Produção exige URLs HTTPS e configuração explícita de host/remetente SMTP. `MAILPIT_TEST_URL` é usado somente pelos testes de integração.
 
-Variáveis `NEXT_PUBLIC_*` e `EXPO_PUBLIC_*` entram nos bundles e nunca devem conter segredos. No painel, use o mesmo hostname para API e web, como `localhost`, para preservar o fluxo de cookies na renderização do Next. Não misture `localhost` com `127.0.0.1` na navegação. Uma implantação com subdomínios exige configuração deliberada de domínio e caminhos dos cookies.
+Variáveis `NEXT_PUBLIC_*` e `EXPO_PUBLIC_*` entram nos bundles e nunca devem conter segredos. No painel, use o mesmo hostname para API e web, como `localhost`, para preservar o fluxo de cookies na renderização do Next. Não misture `localhost` com `127.0.0.1` na navegação. Para provedores em origens distintas, a configuração preparada usa `NEXT_PUBLIC_API_URL=/api` e `API_INTERNAL_URL` no build e runtime: o Next encaminha o navegador pela origem do painel. Veja [deploy e cookies](docs/deployment.md); o comportamento remoto ainda precisa ser verificado.
 
 ### Emulador, aparelho físico e portas
 
@@ -289,38 +313,46 @@ A integração requer a infraestrutura iniciada, ambientes configurados e migra�
 
 As garantias de concorrência e transação são testadas com PostgreSQL real. Os testes do cliente mobile usam armazenamento em memória; isso verifica o comportamento TypeScript, mas não o armazenamento nativo do Android.
 
-O [workflow de CI](.github/workflows/ci.yml) está configurado para pushes e pull requests: instala com lockfile congelado, prepara ambientes, sobe PostgreSQL/Mailpit, aplica migrações e seed, executa `check`, integração e build. A configuração versionada não equivale a uma execução remota comprovada; consulte o histórico de Actions do repositório para resultados publicados.
+O [workflow de CI](.github/workflows/ci.yml) está configurado para pushes e pull requests: instala com lockfile congelado, prepara ambientes, sobe PostgreSQL/Mailpit, aplica migrações e seed, executa `check`, integração, comparação do OpenAPI e build, e guarda uma exportação Android explicitamente identificada como JS/assets, não APK. A configuração versionada não equivale a uma execução remota comprovada; consulte o histórico de Actions do repositório para resultados publicados.
 
 ## Comandos úteis
 
-| Comando                                                   | Finalidade                                                          |
-| --------------------------------------------------------- | ------------------------------------------------------------------- |
-| `pnpm env:setup`                                          | Criar `.env` a partir dos exemplos, preservando arquivos existentes |
-| `pnpm dev`                                                | Iniciar API, painel e Metro                                         |
-| `pnpm dev:api` / `pnpm dev:web` / `pnpm dev:mobile`       | Iniciar uma aplicação                                               |
-| `pnpm check`                                              | Verificar lint, tipos e testes unitários                            |
-| `pnpm lint` / `pnpm typecheck` / `pnpm test`              | Executar verificações separadamente                                 |
-| `pnpm lint:fix` / `pnpm format`                           | Aplicar correções seguras ou somente formatar                       |
-| `pnpm test:integration`                                   | Compilar API e executar a suíte de integração                       |
-| `pnpm build`                                              | Compilar os três projetos                                           |
-| `pnpm db:up` / `pnpm db:down`                             | Iniciar/parar infraestrutura sem excluir o volume                   |
-| `pnpm db:validate` / `pnpm db:migrate` / `pnpm db:status` | Validar schema, aplicar e consultar migrações                       |
-| `pnpm db:generate`                                        | Gerar cliente Prisma                                                |
-| `pnpm db:seed`                                            | Preparar dados fictícios preservando os existentes                  |
-| `pnpm docs:openapi`                                       | Gerar o contrato OpenAPI versionado                                 |
+| Comando                                                   | Finalidade                                                                 |
+| --------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `pnpm env:setup`                                          | Criar `.env` a partir dos exemplos, preservando arquivos existentes        |
+| `pnpm dev`                                                | Iniciar API, painel e Metro                                                |
+| `pnpm dev:api` / `pnpm dev:web` / `pnpm dev:mobile`       | Iniciar uma aplicação                                                      |
+| `pnpm check`                                              | Verificar lint, tipos e testes unitários                                   |
+| `pnpm lint` / `pnpm typecheck` / `pnpm test`              | Executar verificações separadamente, incluindo transportes do painel       |
+| `pnpm lint:fix` / `pnpm format`                           | Aplicar correções seguras ou somente formatar                              |
+| `pnpm test:integration`                                   | Compilar API e executar a suíte de integração                              |
+| `pnpm build`                                              | Compilar os três projetos                                                  |
+| `pnpm db:up` / `pnpm db:down`                             | Iniciar/parar infraestrutura sem excluir o volume                          |
+| `pnpm db:validate` / `pnpm db:migrate` / `pnpm db:status` | Validar schema, aplicar e consultar migrações                              |
+| `pnpm db:generate`                                        | Gerar cliente Prisma                                                       |
+| `pnpm demo:seed`                                          | Preparar contas públicas limitadas em banco dedicado; exige DEMO_MODE=true |
+| `pnpm db:seed`                                            | Preparar dados fictícios preservando os existentes                         |
+| `pnpm docs:openapi`                                       | Gerar o contrato OpenAPI versionado                                        |
 
 Após o build, `pnpm --filter @agendamento/api start` e `pnpm --filter @agendamento/web start` iniciam os servidores compilados. Evite executar build junto de start ou integração sobre a mesma aplicação, pois a compilação substitui `dist`/`.next`.
 
 ## Documentação
 
-| Referência                                                                                                                   | Conteúdo                                                          |
-| ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| [Arquitetura e decisões](docs/architecture.md)                                                                               | Escopo aprovado, responsabilidades, regras, alternativas e custos |
-| [Autenticação e sessões](docs/session.md)                                                                                    | Endpoints, expiração, rotação, cookies, CSRF e rate limiting      |
-| [Contrato OpenAPI](docs/openapi.json)                                                                                        | Contrato HTTP gerado a partir de controllers e schemas            |
-| [Guia Postman](postman/README.md)                                                                                            | Importação e execução dos cenários disponíveis na collection      |
-| [Collection](postman/Barbearia.postman_collection.json) e [ambiente local](postman/Barbearia.local.postman_environment.json) | Requisições e variáveis para exploração da API                    |
-| [Diretrizes de desenvolvimento](AGENTS.md)                                                                                   | Convenções e limites para manutenção do projeto                   |
+- [Portfólio, roteiro de vídeo, currículo e evidências](docs/portfolio.md).
+- [Demo pública limitada e restauração dos dados](docs/demo.md).
+- [Produção, serviços/custos, migrações e build Android](docs/deployment.md).
+
+
+| Referência                                                                                                                   | Conteúdo                                                            |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| [Arquitetura e decisões](docs/architecture.md)                                                                               | Escopo aprovado, responsabilidades, regras, alternativas e custos   |
+| [Revisão integrada](docs/integrated-review.md)                                                                               | Fluxo executado, correções, testes e verificações visuais pendentes |
+| [Prisma, locks e SQL](docs/database-concurrency.md)                                                                          | Explicação das transações, locks, constraints e rate limiting       |
+| [Autenticação e sessões](docs/session.md)                                                                                    | Endpoints, expiração, rotação, cookies, CSRF e rate limiting        |
+| [Contrato OpenAPI](docs/openapi.json)                                                                                        | Contrato HTTP gerado a partir de controllers e schemas              |
+| [Guia Postman](postman/README.md)                                                                                            | Importação e execução dos cenários disponíveis na collection        |
+| [Collection](postman/Barbearia.postman_collection.json) e [ambiente local](postman/Barbearia.local.postman_environment.json) | Requisições e variáveis para exploração da API                      |
+| [Diretrizes de desenvolvimento](AGENTS.md)                                                                                   | Convenções e limites para manutenção do projeto                     |
 
 O Swagger UI é somente consulta e fica disponível em desenvolvimento; `/docs` e `/docs-json` não são registrados em produção. A documentação de segurança não substitui guards e autorização reais. Use as aplicações ou Postman para executar os fluxos autenticados.
 
@@ -329,9 +361,34 @@ Para atualizar o contrato, execute `pnpm docs:openapi`. A geração usa os mesmo
 ## Limites atuais e evolução
 
 - Validação visual, acessibilidade e armazenamento nativo ainda precisam ser exercitados em emulador/aparelho Android.
-- O build mobile exporta JavaScript e assets Android; não gera APK/AAB. Distribuição instalável e suporte iOS permanecem para evolução.
-- Não há implantação pública nem entrega de e-mail externo validada. Hospedagem, SMTP de produção e retenção de dados dependem de decisões futuras.
-- Atendimento de balcão, conclusão/falta e resolução de reservas afetadas por desativação de catálogo permanecem fora da entrega atual.
+- O build mobile exporta JavaScript e assets Android; não gera APK/AAB. Perfis EAS para APK/AAB estão preparados; geração, assinatura, instalação e suporte iOS permanecem pendentes.
+- Não há implantação pública nem entrega de e-mail externo validada. A proposta de hospedagem, seus custos e procedimentos estão documentados; contas externas, SMTP de produção e publicação dependem do autor.
+- Atendimento imediato sem a antecedência mínima e troca de serviço/profissional em reservas existentes permanecem fora da entrega atual.
 - Pagamentos integrados, múltiplas unidades, marketplace e notificações push não fazem parte do escopo atual.
 
 O projeto prioriza um fluxo completo e verificável de agendamento para uma unidade, com decisões e custos documentados para discussão técnica.
+
+
+## Operação diária no painel
+
+1. Abra **Agenda e operação do dia** e escolha data, profissional e status. Use os controles de página quando houver mais resultados.
+2. Em **Novo agendamento manual**, selecione uma conta pela busca de clientes ou escolha **Cliente de balcão** e informe nome e telefone. O modo balcão não cria conta nem associa automaticamente um telefone existente.
+3. Escolha serviço, profissional, data e horário; revise contato, duração e valor e confirme. A API aplica as mesmas regras e proteções do app, incluindo antecedência de 1h, limite de 30 dias e conflitos de profissional/cliente cadastrado.
+4. A partir do início, abra o detalhe e confirme **Marcar como concluído** ou **Marcar não comparecimento**. Observação é opcional. O servidor impede encerrar uma reserva futura e rejeita alterações em estados finais.
+5. Consulte o histórico para conferir responsável, instante, motivo e transição. Conclusão/falta preservam o intervalo ocupado; cancelamento libera o horário.
+6. Ao desativar um serviço ou profissional, confira a contagem de reservas futuras no catálogo e a lista **Reservas futuras que exigem atenção**. Reservas não são excluídas ou canceladas automaticamente. Entre em contato, cancele com motivo antes do início, reative o cadastro para reagendar ou encerre após o início.
+
+| Rota de gestão                                    | Contrato                                                                                                                           |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /management/appointments`                   | Expectativas do serviço, profissional e início; `customer: { kind: "REGISTERED", clientId }` ou `{ kind: "WALK_IN", name, phone }` |
+| `GET /management/appointments/clients?search=...` | Busca de contas CLIENT por nome/e-mail/telefone, com `page`/`pageSize`                                                             |
+| `GET /management/appointments?date=AAAA-MM-DD`    | Filtros opcionais `professionalId`/`status` e paginação                                                                            |
+| `POST /management/appointments/:id/finish`        | `{ status, reason?: string }`, com status COMPLETED ou NO_SHOW                                                                     |
+| `GET /management/appointments/attention`          | Reservas futuras com serviço/profissional desativado, paginadas                                                                    |
+
+As escritas exigem `ManagerGuard`, `Idempotency-Key` e Origin autorizado quando autenticadas por cookie. Páginas começam em 1; `pageSize` tem padrão 20 e máximo 100. Os endpoints retornam `total` e a página para navegação. Não há nova variável ou dependência. Aplique a migração com `pnpm db:migrate`; `pnpm test:integration` inclui os cenários operacionais com PostgreSQL real.
+
+Tentativas incertas permanecem em memória por gestor e sobrevivem à revalidação da sessão enquanto a página está aberta. Recuperação repete chave e corpo. Recarregar/fechar a página perde a tentativa: consulte a agenda antes de criar outra reserva. A suíte de integração serializa arquivos que compartilham a configuração da unidade; requisições de disputa de horário continuam concorrentes dentro dos testes.
+
+
+A [revisão integrada](docs/integrated-review.md) executa os clientes TypeScript do app e do painel contra PostgreSQL real e simula uma resposta perdida após commit. Ela não substitui testes de telas em navegador/aparelho. `pnpm test` inclui os testes dos transportes do painel; `pnpm check` continua agregando lint, tipos e testes. A agenda/atenção retornam resumos sem contatos completos/histórico; o detalhe autorizado mantém esses dados. A preparação pública acrescenta `DEMO_MODE`; consulte [demo](docs/demo.md) e [deploy](docs/deployment.md).
