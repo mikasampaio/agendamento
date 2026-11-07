@@ -45,6 +45,12 @@ export type DailyAgenda = Page<{
   appointments: ManagementAppointmentSummary[];
 }>;
 
+export type Slots = {
+  date: string;
+  timezone: string;
+  slots: { startAt: string; localTime: string }[];
+};
+
 export async function appointmentRequest<T>(
   path: string,
   body?: unknown,

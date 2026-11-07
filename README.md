@@ -392,3 +392,9 @@ Tentativas incertas permanecem em memória por gestor e sobrevivem à revalidaç
 
 
 A [revisão integrada](docs/integrated-review.md) executa os clientes TypeScript do app e do painel contra PostgreSQL real e simula uma resposta perdida após commit. Ela não substitui testes de telas em navegador/aparelho. `pnpm test` inclui os testes dos transportes do painel; `pnpm check` continua agregando lint, tipos e testes. A agenda/atenção retornam resumos sem contatos completos/histórico; o detalhe autorizado mantém esses dados. A preparação pública acrescenta `DEMO_MODE`; consulte [demo](docs/demo.md) e [deploy](docs/deployment.md).
+
+### Interface operacional do gestor
+
+O painel inclui navegação por Agenda, Serviços, Profissionais, Expedientes e bloqueios, Configurações e Meu perfil (pelo nome do gestor). A Agenda alterna entre grade diária e lista; filtros e paginação usam a API. A busca por cliente na tabela se aplica à página carregada. Criação manual, detalhes, editores e confirmações preservam as operações existentes.
+
+A interface usa Manrope e assets do Figma hospedados localmente, componentes shadcn/ui adaptados sobre Radix e Tailwind CSS v4. A instalação continua por `pnpm install --frozen-lockfile`, sem nova variável de ambiente. Os componentes ficam em `apps/web/components/ui`; tokens e configuração do Tailwind ficam em `apps/web/app/tailwind.css` e `apps/web/postcss.config.mjs`. Foto de profissional permanece indisponível porque a API não oferece upload; endereço é editado como campo completo. Veja a [cobertura do Figma, adaptações e validação visual](docs/web-figma.md).
