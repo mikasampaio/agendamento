@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import type { ReactNode } from 'react';
 import type { AppointmentStatus } from '../../lib/appointments';
+import { cn } from '../../lib/utils';
 
 const statusLabels: Record<AppointmentStatus, string> = {
   CONFIRMED: 'Confirmado',
@@ -39,7 +40,7 @@ export function Icon({ name }: { name: string }) {
   );
 }
 
-export function Avatar({ name }: { name: string }) {
+export function Avatar({ name, className }: { name: string; className?: string }) {
   const initials = name
     .split(' ')
     .filter(Boolean)
@@ -48,7 +49,7 @@ export function Avatar({ name }: { name: string }) {
     .join('');
 
   return (
-    <span className="panel-avatar" aria-hidden="true">
+    <span className={cn('panel-avatar', className)} aria-hidden="true">
       {initials}
     </span>
   );

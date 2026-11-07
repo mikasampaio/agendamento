@@ -103,6 +103,13 @@
   outline: 3px solid #2457c5;
   outline-offset: 3px;
 }
+.panel-main input:focus-visible,
+.panel-main textarea:focus-visible,
+.panel-main select:focus-visible {
+  outline: none;
+  border-color: #2457c5;
+  box-shadow: 0 0 0 3px rgb(36 87 197 / 0.15);
+}
 .panel-main input,
 .panel-main textarea,
 .panel-main select {
@@ -1266,22 +1273,6 @@
   }
 }
 
-.profile-summary {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  border-bottom: 1px solid #e2e6ec;
-  padding-bottom: 20px;
-  margin-bottom: 20px;
-}
-.profile-summary .panel-avatar {
-  width: 64px;
-  height: 64px;
-  font-size: 22px;
-}
-.profile-summary small {
-  display: block;
-}
 .inline-icon {
   display: inline-flex;
   align-items: center;
