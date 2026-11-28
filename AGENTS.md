@@ -2,10 +2,10 @@
 
 ## Escopo e autorização
 
-- Produto autoral de portfólio para barbearia fictícia, uma unidade. App cliente Expo/React Native, painel Next.js, API NestJS e PostgreSQL/Prisma.
+- Produto autoral de portfólio para rede fictícia de barbearias da mesma marca, com múltiplas unidades (autorizado em 18/11/2026; não é marketplace). App cliente Expo/React Native, painel Next.js, API NestJS e PostgreSQL/Prisma.
 - Fonte do escopo: https://app.notion.com/p/4035713e6e4980d18bd7ca6542523e96 e decisões humanas registradas em `docs/architecture.md`.
-- Etapa atual autorizada: autenticação/autorização, catálogo, estabelecimento, profissionais, expediente, bloqueios, disponibilidade, criação, consulta, cancelamento e reagendamento nos três projetos; operação do painel com criação manual para conta cadastrada ou balcão, encerramento como concluído/não compareceu e filtros/paginação.
-- Não adicionar microsserviços, pagamentos, marketplace, múltiplas unidades, push ou infraestrutura paga por iniciativa própria.
+- Etapa atual autorizada: autenticação/autorização, catálogo, estabelecimento, profissionais, expediente, bloqueios, disponibilidade, criação, consulta, cancelamento e reagendamento nos três projetos; operação do painel com criação manual para conta cadastrada ou balcão, encerramento como concluído/não compareceu e filtros/paginação. Evolução para múltiplas unidades autorizada em 18/11/2026 (decisões em `docs/architecture.md`), implementada por fases.
+- Não adicionar microsserviços, pagamentos, marketplace, push ou infraestrutura paga por iniciativa própria.
 - Não inventar requisitos ausentes. Diferenciar decisões aprovadas, propostas e pendências. Explicar custos relevantes para que o autor consiga defender o projeto em entrevistas.
 
 ## Ferramentas e organização
@@ -80,7 +80,7 @@
 
 ## Catálogo
 
-- Uma unidade com chave fixa 1. Valores em centavos inteiros, durações em minutos e fuso validado pelo Intl (IANA).
+- Unidades com ID próprio (a chave fixa 1 vale só até a migração da v2). Valores em centavos inteiros, durações em minutos e fuso validado pelo Intl (IANA).
 - Gestão aplica ManagerGuard e Origin obrigatório em escritas por cookie. Público recebe projeções mínimas apenas de registros ativos.
 - Não excluir serviços, profissionais ou habilitações para desativar. Preservar registros e relacionamentos com active/enabled. Seleção deve revalidar serviço, profissional e habilitação juntos na API.
 - Seed usa IDs fixos e não sobrescreve edições/desativações ou expedientes existentes. Reservas preservam nome, preço e duração do serviço confirmados.
@@ -109,3 +109,12 @@
 - Conclusão/falta preservam o intervalo ocupado. Toda ação registra autor e instante; novas transições também registram estado anterior/novo.
 - Desativação preserva reservas futuras. Exibir impacto no catálogo, avisos na agenda/detalhe e lista paginada de atenção. Não trocar serviço/profissional nem cancelar automaticamente.
 - Listagens de agenda, atenção e busca de clientes são paginadas e restritas ao gestor. A busca não retorna hashes/sessões.
+
+## Múltiplas unidades
+
+- Rede da mesma marca, não marketplace. Serviços, promoções e profissionais pertencem a uma única unidade; habilitação só entre serviço e profissional da mesma unidade.
+- Políticas de antecedência, janela e prazo de alteração são da rede. Expediente, bloqueios, datas e promoções usam o fuso da unidade.
+- Conta de cliente única na rede. O cliente não pode ter reservas sobrepostas, mesmo em unidades diferentes. Reagendar não troca de unidade.
+- A reserva guarda a unidade (derivada do profissional e validada na transação) e a fotografia de nome/endereço da unidade na confirmação.
+- Papéis: OWNER (rede) e MANAGER atribuído a unidades. Toda rota de gestão valida, no servidor e por chamada, o acesso à unidade; proteção visual não substitui. Cadastro público continua exclusivamente CLIENT.
+- Desativar unidade preserva reservas futuras, sinaliza na atenção e bloqueia novas reservas; não cancelar automaticamente. Mudar profissional de unidade ou o fuso exige ausência de conflito com reservas futuras (409).

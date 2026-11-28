@@ -8,7 +8,7 @@ O objetivo é demonstrar competências mobile/front-end em nível Pleno com um f
 
 ## Decisões aprovadas de produto
 
-- Uma unidade, cliente no app e gestor no painel; profissionais sem conta própria.
+- Rede com múltiplas unidades da mesma marca (desde 18/11/2026; antes, uma unidade), cliente no app e gestor no painel; profissionais sem conta própria.
 - Um serviço e um profissional por reserva; confirmação automática; pagamento presencial, sem controle financeiro.
 - Cliente: antecedência mínima de 1h, janela de 30 dias e cancelamento/reagendamento até 2h antes. Informar antes da confirmação quando a reserva já estiver fora do prazo de alteração.
 - Atendimento imediato consta como evolução de produto; a criação manual desta entrega respeita a antecedência mínima de 1h, além de expediente, bloqueios e conflitos, conforme a solicitação de aplicar as mesmas regras do app.
@@ -140,6 +140,8 @@ A unidade usa chave fixa 1 e restrição CHECK no PostgreSQL; a API não cria ou
 `Service` e `Professional` usam `active`; `ProfessionalService` tem chave composta e `enabled`. Desativação não remove registros nem vínculos. Retirar uma habilitação desabilita a linha; adicioná-la novamente reativa a mesma linha. FKs usam RESTRICT e não há endpoints DELETE. Edições simultâneas das habilitações obtêm lock do profissional antes de substituir o conjunto, na mesma transação. O custo é serializar brevemente edições daquele profissional; evita uma união acidental das escolhas de duas requisições. Não há log de auditoria/versionamento nesta etapa; reservas futuras persistirão a fotografia dos valores, conforme a decisão aprovada.
 
 Consultas públicas usam projeções explícitas, omitem estado interno e só oferecem registros ativos. A validação de seleção exige serviço ativo, profissional ativo e habilitação vigente no filtro da API, sem confiar nos dados mantidos pela tela. Essa resposta representa a seleção naquele momento, sem guardar uma reserva ou garantir disponibilidade futura; a confirmação revalida a condição dentro da transação.
+
+Rotas públicas de profissionais (17/11/2026), pedidas pelo layout do app (lista de profissionais e Profissional · Detalhe): `GET /catalog/professionals` devolve `id`, `name`, `bio` e `serviceIds`; `GET /catalog/professionals/:id` devolve os mesmos dados com `services` completos, incluindo as promoções vigentes. Só aparecem profissionais ativos com ao menos uma habilitação vigente para serviço ativo. Sem isso, a resposta é 404, igual à seleção. A alternativa sem API (consultar `services/:id/professionals` para cada serviço e cruzar no app) custaria N+1 requisições e levaria a regra de reservabilidade para o cliente. Foto, avaliação, galeria, especialidade e números do Figma não existem no domínio e não foram adicionados.
 
 O app usa TanStack Query já instalado, sem persistir catálogo em disco. Faz novas consultas ao focar, retomar ou atualizar manualmente e descarta a seleção durante atualização; cada toque em profissional consulta a combinação atual no servidor. O painel usa a API com cookies e renovação existente. Dados de gestão ficam em memória e seu componente é desmontado ao ocultar/encerrar ou perder a validação da sessão; a verificação periódica em primeiro plano não desmonta formulários válidos. Sem polling do catálogo: atualizar é explícito e o formulário informa sucesso/erro.
 
@@ -276,3 +278,141 @@ Tailwind 4 usa o [plugin PostCSS oficial](https://tailwindcss.com/docs/installat
 Custo: seis pacotes Radix e três utilitários de runtime (CVA, clsx e tailwind-merge), mais Tailwind/PostCSS no build. As versões e dependências transitivas estão no lockfile; não há infraestrutura paga. O benefício é usar o comportamento mantido de foco, Escape, navegação por setas, posicionamento de menus e estado dos switches. A manutenção das personalizações dos componentes locais continua pertencendo ao projeto.
 
 Os portais pertencem à raiz do painel para herdar os tokens. `usePanelSurface` observa a área privada e oculta o conteúdo do Sheet/AlertDialog sincronicamente durante a revalidação. A camada permanece montada com texto público e retry, preservando também os estados internos e campos não controlados; fechar/desmontar a primitive nessa etapa destruiria o rascunho. Acesso negado e logout continuam removendo o componente pela identidade, sem dados privados no navegador. Switch mantém o input nativo de formulário fornecido pelo Radix, preservando `FormData`, o estado inicial e a marcação de alterações pendentes. A API continua sendo a autoridade de permissões e regras.
+
+## Endereço estruturado e formulários do painel (07/11/2026)
+
+Decisão do autor: o endereço da unidade passa a ter campos separados no banco (`postalCode`, `street`, `number`, `complement`, `neighborhood`, `city`, `state`) em vez de texto livre. A migração é aditiva; a coluna `address` permanece como texto formatado, derivado pela API a cada edição (`Rua, número, complemento — Bairro, Cidade/UF — CEP 00000-000`). Assim a projeção pública e o app mobile continuam recebendo apenas `name`, `address`, `phone` e `timezone`, sem mudança de contrato. A gestão recebe também os campos estruturados.
+
+Registros existentes não são reinterpretados: separar texto livre em partes seria adivinhação. Os campos estruturados ficam nulos até a próxima edição, e o painel exibe o endereço legado com orientação para informar o CEP. Uma CHECK no PostgreSQL exige todos os campos obrigatórios nulos ou todos preenchidos e válidos (CEP com 8 dígitos, UF com 2 letras maiúsculas). A condição usa `IS NOT NULL` explícito, porque em CHECK uma comparação com NULL resulta NULL e seria aceita; o teste HTTP comprova a rejeição de um registro parcial. A API valida UF contra as 27 siglas, CEP como 8 dígitos e o fuso via Intl.
+
+O CEP é consultado no ViaCEP diretamente pelo navegador (serviço público e gratuito, sem chave ou conta). A consulta só preenche o formulário; todos os campos continuam editáveis e a API valida o conteúdo ao salvar. Falhas de rede ou CEP inexistente mantêm o preenchimento manual. Custo: dependência de um serviço externo sem SLA para conveniência, não para regra; a API não chama o ViaCEP e não há proxy.
+
+O fuso é escolhido em lista com os fusos IANA do Brasil e o deslocamento atual. A API continua aceitando qualquer fuso IANA válido; um valor salvo fora da lista é preservado como opção.
+
+O fuso fica na tela de expedientes, onde é interpretado, e tem rota própria (`PATCH /management/catalog/establishment/timezone`). O corpo de dados/endereço da unidade deixou de aceitá-lo, para que trocar o fuso não dependa de um endereço estruturado válido. A unidade nasce no seed; essas rotas só alteram a linha existente e respondem 404 se ela não existir. Pendência registrada: alterar o fuso não verifica reservas futuras contra o expediente no novo fuso (comportamento anterior mantido); se isso for desejado, deve seguir a regra de 409 das demais configurações.
+
+Os formulários de perfil e configurações usam React Hook Form com resolver Zod (mesma versão do Zod da API). Os schemas do painel replicam as regras para feedback imediato; a API permanece a autoridade. `FormField` centraliza rótulo, indicador de obrigatório, ajuda e erro com `aria-describedby`/`aria-invalid`; `TextField`, `SelectField` e `PostalCodeField` o reutilizam. Configurações deixaram de depender do estado compartilhado de `CatalogManager` e salvam por conta própria, invalidando o cache do catálogo.
+
+### Expedientes no painel
+
+O expediente semanal usa React Hook Form com `useFieldArray` por dia; a validação de término posterior ao início e sobreposição fica em `lib/schedule.ts` (testada) e roda a cada alteração. Horários são escolhidos em passos de 15 minutos (00:00–24:00); um valor salvo fora da grade é preservado. Copiar horários de um dia substitui os intervalos dos dias escolhidos apenas no formulário, até salvar. Expediente e bloqueios continuam salvos juntos pelo `PUT` existente: cada aba envia sua parte editada e a outra parte como está no servidor. A troca de profissional e de aba fica bloqueada enquanto houver alterações não salvas.
+
+## Promoções por serviço (08/11/2026)
+
+Decisões do autor: promoções são por serviço, com desconto percentual (1–100%) ou em valor fixo (centavos), período por datas civis inclusivas e aplicadas pela **data do atendimento** no fuso da unidade. Reagendar mantém o preço confirmado. O app exibe o preço original riscado e o promocional.
+
+`ServicePromotion` guarda tipo, valor e período. CHECKs validam valor e período, e uma `EXCLUDE USING gist` com `daterange(..., '[]')` impede duas promoções do mesmo serviço no mesmo dia; a criação também obtém lock da linha do serviço e responde 409 `PROMOTION_OVERLAP` antes de depender do erro do banco. Não é permitido criar promoção já encerrada. A remoção é física (`DELETE`), diferente de serviços/profissionais: a reserva guarda `priceCents` (valor cobrado) e `discountCents` (desconto), então apagar a promoção não altera o histórico do que foi confirmado.
+
+A regra de preço é única (`applyPromotion`): percentual arredonda o desconto ao centavo mais próximo; valor fixo é limitado ao preço, que nunca fica negativo. A API calcula o preço em dois pontos com a mesma função: `GET /availability/slots` devolve `pricing` da data consultada (nulo quando a consulta é de reagendamento) e a confirmação recalcula dentro da transação. `expectedPriceCents` passa a ser o preço da data; divergência (promoção criada/removida durante a revisão) retorna 409 `SERVICE_CHANGED`. O catálogo público e o de gestão listam promoções ainda não encerradas. Painel e app reproduzem a regra apenas para exibição; a API continua sendo a autoridade do valor.
+
+No painel, o modal do serviço separa "Dados do serviço" (salvos com o formulário) de "Promoções" (cada inclusão/remoção é salva na hora), com abas montadas para não perder rascunhos. Custo: mais uma consulta por cálculo de preço e um campo novo nas respostas de reserva (`discountCents`, `listPriceCents`), compatível com clientes que ignoram campos extras.
+
+### Encaixes do gestor (08/11/2026)
+
+Decisão do autor: o cliente no app continua restrito aos horários do expediente; o **gestor**, na criação manual, pode registrar atendimentos fora do expediente (hora extra ou exceção em dia de folga). A confirmação manual valida com `ignoreSchedule`: ignora apenas o expediente semanal e mantém bloqueios, conflitos (incluindo as constraints de exclusão), múltiplos de 15 minutos e a janela de 60 minutos a 30 dias. Reagendamento continua seguindo o expediente.
+
+`GET /management/availability/slots` (ManagerGuard) lista o dia inteiro em passos de 15 minutos e classifica cada início como `SCHEDULE` (expediente do dia), `USUAL` (dia de folga, dentro do horário habitual — do início mais cedo ao fim mais tarde do expediente semanal) ou `EXTRA` (encaixe). O painel agrupa as opções nessa ordem; a rota pública de horários não muda. Testes cobrem a classificação, a recusa do app na folga, o encaixe manual e o respeito a bloqueios e conflitos.
+
+### Ajuste de duração pela agenda (08/11/2026)
+
+Decisão do autor: o gestor pode estender ou reduzir uma reserva **confirmada** arrastando a borda inferior do card na grade (ou com as setas, pela alça acessível). Passos de 15 minutos na grade, duração mínima de 15 minutos, sem atravessar a meia-noite local. O início e o preço confirmados não mudam; ao soltar, o painel mostra a prévia e pede confirmação (sem motivo).
+
+`POST /management/appointments/{id}/duration` (ManagerGuard, `Idempotency-Key`) segue o padrão das demais alterações: lock do autor, do cliente e do profissional, replay idempotente, evento `DURATION_CHANGED` com término anterior/novo. Como os encaixes, ignora o expediente semanal (hora extra), mas recusa bloqueios e conflitos com outras reservas do profissional ou do cliente; a constraint de exclusão continua como garantia final. Concluídos, cancelados e não comparecimentos não aceitam ajuste.
+
+## Múltiplas unidades (18/11/2026)
+
+Autorização do autor: evoluir de uma unidade para uma rede de barbearias da mesma marca. Não é marketplace: não há descoberta por proximidade nem barbearias de terceiros, e as telas "Futuro · Marketplace" do Figma continuam fora. A implementação será feita por fases; até a migração, o código mantém a unidade de chave fixa 1.
+
+### Decisões aprovadas
+
+| # | Decisão | Escolha | Alternativa descartada e motivo |
+|---|---|---|---|
+| D1 | Escopo do serviço | Por unidade: nome, preço, duração e promoções próprios | Catálogo da rede com preço por unidade: exige combinar preço base e preço da unidade, sem ganho no porte atual |
+| D2 | Profissional em várias unidades | Não: cada profissional pertence a uma unidade | Atender em várias: expedientes por unidade não sobrepostos e conflito entre unidades |
+| D3 | Políticas (1h, 30 dias, 2h) | Iguais para toda a rede | Por unidade: mais configuração, testes e textos sem demanda real |
+| D4 | Papéis no painel | OWNER (rede) e MANAGER atribuído a unidades | Gestor único com acesso total: não demonstra autorização por recurso |
+| D5 | Conta do cliente | Única na rede | Por unidade: atrito sem ganho |
+| D6 | Busca de clientes pelo gestor | Rede inteira, só ID, nome, e-mail e telefone | Só clientes com histórico na unidade: impede atender cliente novo no balcão |
+| D7 | Fuso | Por unidade, validado pelo Intl (IANA) | — |
+
+### Regras de negócio
+
+**Unidade.** Nome, endereço estruturado, telefone, fuso e `active`. Só OWNER cria, desativa e atribui gestores; o gestor da unidade continua editando nome, endereço, telefone e fuso dela (ajuste de 18/11/2026, para não retirar do gestor a tela de configurações que ele já usa). Desativar não exclui: a unidade some das consultas públicas, novas reservas (app e manuais) são rejeitadas e as reservas futuras são preservadas e sinalizadas na lista de atenção, sem cancelamento automático. Trocar o fuso passa a seguir a regra das demais configurações: 409 se alguma reserva futura não cancelada sair do expediente (resolve a pendência registrada em 07/11/2026).
+
+**Catálogo e profissionais.** Serviço, profissional e habilitação pertencem à mesma unidade; a API rejeita vínculo entre unidades. Mudar um profissional de unidade só é aceito sem reservas futuras não canceladas (409); as habilitações antigas ficam com `enabled = false`, sem exclusão. Promoções continuam por serviço e valem pela data do atendimento no fuso da unidade.
+
+**Cliente.** Escolhe a unidade antes de ver serviços e profissionais; trocar de unidade limpa a seleção em andamento. A confirmação revalida unidade, serviço, profissional e habilitação ativos e da mesma unidade. A constraint de exclusão por cliente continua global: duas reservas sobrepostas são rejeitadas mesmo em unidades diferentes. Cancelamento e reagendamento seguem a política da rede; reagendar não troca de unidade. "Agendar novamente" pré-seleciona unidade, serviço e profissional e avisa se algum estiver inativo. A unidade escolhida fica em memória durante a sessão; sugerir a unidade pela última reserva é pendência.
+
+**Gestor (MANAGER).** Só acessa as unidades atribuídas: agenda, atenção, catálogo, profissionais, expediente, bloqueios, promoções, criação manual, encerramento, cancelamento, reagendamento e ajuste de duração. Rotas de gestão recebem a unidade e validam o acesso por chamada, além do `ManagerGuard`; acesso a unidade não atribuída responde 403. Contatos de balcão continuam pertencendo à reserva, sem vínculo automático com contas.
+
+**Dono (OWNER).** Gerencia unidades e atribuições de gestores e acessa todas as unidades, com autoria registrada nas ações. Contas OWNER/MANAGER vêm do seed ou de atribuição pelo OWNER; o cadastro público continua exclusivamente CLIENT.
+
+**Reserva.** Guarda `unitId`, derivado do profissional e validado na transação, e a fotografia do nome e endereço da unidade na confirmação, como já ocorre com serviço e preço. Instantes continuam em UTC; `localDate`/`localTime` usam o fuso da unidade. Locks de cliente e profissional não mudam; troca de fuso obtém o lock da unidade. A chave idempotente continua pertencendo ao cliente e à operação: mesma chave com outra unidade é conteúdo diferente (409).
+
+### Modelo e migração planejados
+
+`Establishment` passa a representar a unidade, com ID próprio e `active`; a restrição CHECK da chave 1 é removida. `Service`, `Professional` e `Reservation` recebem `unitId`, preenchido na migração com a unidade existente. Uma tabela de atribuição liga gestores a unidades e o enum de papéis ganha OWNER. Tudo em migração versionada e aditiva, sem reset. Rotas públicas passam a receber a unidade e uma rota pública lista as unidades ativas.
+
+### Custos e riscos
+
+A mudança atravessa banco, todas as rotas, autorização e os dois clientes. O principal risco é vazamento entre unidades; por isso o acesso é validado no servidor em cada chamada e coberto por testes com PostgreSQL real (gestor de A não acessa B; reserva sobreposta do mesmo cliente em unidades diferentes; desativação preservando reservas futuras; troca de unidade e de fuso com 409; fusos distintos por unidade). Ganho colateral: os testes de integração deixam de depender do fuso da única unidade e podem criar suas próprias unidades.
+
+### Etapa 1 implementada na API (18/11/2026)
+
+- **Banco:** migração `20261118120000_multiple_units`, aditiva. Remove a restrição da chave 1, dá ID sequencial e `active` à unidade, adiciona `unitId` a serviços, profissionais e reservas (preenchido com a unidade existente), grava `unitName`/`unitAddress` nas reservas, cria `ManagerUnit` e o papel OWNER. Gestores existentes recebem acesso às unidades existentes, para não perderem o acesso que já tinham.
+- **Autorização:** `UnitAccess` (módulo `units`) consulta o papel e as atribuições a cada chamada. Listagens recebem `unitId`; rotas por recurso (serviço, profissional, expediente, reserva) derivam a unidade do registro e validam o acesso. O login web passa a aceitar OWNER.
+- **Consistência:** a habilitação reservável exige serviço, profissional e unidade ativos e serviço e profissional da mesma unidade, na consulta e na confirmação; gravar habilitações só aceita serviços da unidade do profissional. O fuso de slots, confirmação, promoções e respostas vem da unidade do profissional ou da reserva.
+- **Transição:** `unitId` é opcional nas rotas públicas e de gestão enquanto app e painel não enviam a unidade. Sem ele, a API usa a única unidade possível (ativa no público; acessível na gestão) e responde 400 se houver mais de uma. Encerrada na etapa 3 (ver abaixo).
+- **Contrato:** novas `GET /catalog/units` e `?unitId=` documentado; reservas retornam `unit` (fotografia); respostas de gestão de serviço/profissional/unidade incluem `unitId`, `id` e `active`. O painel deixou de reenviar `unitId` no corpo ao ativar/desativar (os DTOs continuam estritos).
+- **Testes:** `test/units.test.mjs` (PostgreSQL real) cobre unidade obrigatória com duas ativas, isolamento entre gestores, acesso do dono, vínculo entre unidades recusado, fotografia e fuso da unidade na reserva, conflito do cliente entre unidades e unidade inativa preservando reservas.
+
+### Etapa 1b implementada na API (18/11/2026)
+
+- **Rotas da rede (`/management/units`, módulo `units`):** `GET` lista as unidades acessíveis (todas para OWNER, atribuídas para MANAGER), para o futuro seletor do painel. `POST` cria unidade com endereço estruturado e fuso; `PATCH /:id/active` ativa/desativa; `GET /:id/managers`, `PUT` e `DELETE /:id/managers/:userId` gerenciam atribuições. Escritas e a lista de gestores são exclusivas do OWNER (403). Só contas MANAGER existentes podem ser atribuídas (400 para cliente): não há promoção nem criação de conta.
+- **Transferência:** `PATCH /management/catalog/professionals/:id/unit` exige acesso às duas unidades e nenhuma reserva não cancelada em andamento ou futura (`409 PROFESSIONAL_HAS_FUTURE_RESERVATIONS`); desabilita as habilitações antigas sem excluí-las. Expediente e bloqueios acompanham o profissional.
+- **Troca de fuso:** bloqueia a unidade e todos os seus profissionais (ordem por ID) e rejeita com `409 TIMEZONE_CONFLICT`, listando as reservas, se alguma reserva futura não cancelada sair do expediente ou cair em bloqueio no novo fuso. Usa a mesma verificação da edição de expediente; por isso, como lá, reservas manuais de encaixe fora do expediente também bloqueiam a troca. Confirmações bloqueiam o profissional antes de ler o fuso, então não há leitura de fuso desatualizado.
+- **Seed e painel:** o seed local cria `dono@barbearia.test` (OWNER, sem promover conta existente). O seed público não ganhou dono. O histórico de reservas no painel identifica ações do dono.
+- **Testes:** `test/units.test.mjs` passou a cobrir também o 409 de fuso, criação/atribuição/desativação pelo dono com 403 para gestor e a transferência com 409 e 403.
+
+### Etapa 2 implementada no painel (18/11/2026)
+
+- **Unidade em uso:** `UnitProvider` (`lib/unit-context.tsx`) carrega `GET /management/units` e guarda a unidade escolhida só em memória; ao recarregar, volta para a primeira unidade ativa. Hooks de catálogo, política, agenda e atenção enviam `unitId` e o usam na chave do TanStack Query, então trocar de unidade consulta os dados dela; invalidações usam o prefixo da chave e alcançam todas as unidades.
+- **Seletor:** no topo do painel, com o nome da unidade quando só há uma. Trocar de unidade passa pela mesma confirmação de descarte que a navegação e remonta o conteúdo, descartando filtros e diálogos da unidade anterior. Unidade inativa continua operável no painel, com aviso; por isso a política aceita `unitId` de unidade inativa.
+- **Dono:** item "Unidades" no menu (só OWNER) para criar unidade (mesmos campos de Configurações, extraídos para `unit-fields.tsx`, mais o fuso), desativar/reativar com confirmação e conceder/remover acesso de gestores. `GET /management/managers` (só OWNER) lista as contas MANAGER para essa escolha; contas continuam sendo criadas fora do painel.
+- **Profissionais:** ação "Mudar de unidade" quando há mais de uma unidade acessível; o 409 da API aparece no diálogo.
+- **Sem unidade:** gestor sem atribuição vê o aviso para pedir acesso ao dono; o dono sem unidades vê o aviso e ainda acessa Unidades.
+- **Verificação:** typecheck, lint dos arquivos alterados, testes e build do painel, além da suíte de integração da API. A navegação real no navegador não foi executada nesta sessão.
+
+### Etapa 3 implementada no app e unidade obrigatória (18/11/2026)
+
+- **Escolha da unidade no app:** `UnitProvider` (`src/units.tsx`) lista `GET /catalog/units`. Com uma só unidade ativa, ela é usada sem perguntar; com várias, a tela `/units` pede a escolha antes do catálogo. A Home mostra a unidade e "Trocar" quando há mais de uma. Catálogo, profissionais e política vão com `?unitId=`, e a unidade faz parte da chave do cache.
+- **Escolha salva no aparelho:** só o ID da unidade, no SecureStore. É dado público, não identifica o cliente nem a conta, então não fere a regra de não guardar perfis privados. Se a unidade salva for desativada, o app volta a pedir a escolha.
+- **Telas abertas por link:** `UnitGate` cobre Home, profissionais, Profissional · Detalhe e Serviço · Detalhe. Sem unidade escolhida, leva à lista de unidades.
+- **Reservas:** a revisão mostra a unidade escolhida; lista, card e detalhe mostram a unidade gravada na reserva (`unit`).
+- **`unitId` obrigatório:** saiu o atalho de transição. Listagens públicas e de gestão, dados e fuso da unidade, criação de serviço/profissional, agenda e atenção respondem 400 sem `unitId`, mesmo com uma só unidade. Rotas por ID continuam derivando a unidade do registro. A coleção Postman usa `unitId=1`, a unidade do seed.
+- **Limite conhecido:** Serviço · Detalhe e Profissional · Detalhe usam a política da unidade escolhida. Um link para serviço de outra unidade mostraria "hoje" no fuso da escolhida; os horários continuam vindo da API no fuso do profissional.
+
+### App cliente: Serviço · Detalhe e Reserva confirmada (F4, 18/11/2026)
+
+- **Confirmação na barra inferior:** Serviço · Detalhe concentra profissional, data, horário e "Confirmar agendamento", como no Figma; a tela intermediária de revisão saiu do fluxo. A lógica de idempotência e de tentativa incerta foi para `src/booking.ts`, sem mudar a regra: sem resposta, a tentativa só pode ser recuperada com a mesma chave.
+- **Seletor de profissional (decisão b):** fileira de chips, ausente no Figma. Com um só profissional, ele já vem escolhido; vindo do perfil, chega preenchido.
+- **Datas e horários:** a fileira cobre de `today` a `maximumDate` da política da API. Os horários vêm de `GET /availability/slots`, consultados ao mudar profissional ou data. O preço da barra é o calculado pela API para a data (promoção incluída) e vai como `expectedPriceCents`. O horário final soma a duração ao `localTime` da API, sem usar o fuso do aparelho.
+- **Contato:** os botões ligam para o telefone da unidade e abrem o endereço no mapa.
+- **Reserva confirmada:** `app/appointments/confirmed.tsx` carrega a reserva gravada e mostra data, horário e a fotografia da unidade. A nota "até 2 horas antes" segue o Figma e o prazo que a API aplica (`CHANGE_DEADLINE_EXPIRED`).
+- **Fora do domínio:** foto do serviço e nota ("4,9") não existem na API e não foram adicionadas.
+
+### App cliente: Minhas reservas e Onboarding (F5, 19/11/2026)
+
+- **Minhas reservas (39:576):** segmentos Próximas/Histórico. A próxima reserva aparece em destaque (fundo verde, horário grande, Avatar Flor) com "Ver detalhes" e "Reagendar"; as demais usam o Card Reserva com "Ver detalhes" e "Cancelar"; o histórico mostra o status e "Agendar novamente", que abre o serviço com o profissional preenchido.
+- **Cancelar e Reagendar:** levam ao detalhe da reserva já no modo escolhido (`action=cancel|reschedule`). O botão aparece em toda reserva confirmada futura; o prazo de 2 horas continua só na API, que responde com a mensagem do prazo. O app não reproduz a regra.
+- **Troca de conta:** a lista anterior é escondida a cada recarga, para não exibir reservas de outra conta enquanto a nova carrega. Tentativas incertas (criação ou alteração) aparecem no topo com o botão de recuperação.
+- **Onboarding (13:3, 51:2, 51:15):** três textos com gesto lateral sobre a mesma foto. Só aparece para quem não entrou e ainda não viu; "Começar" vai ao catálogo e "Já tenho conta" ao login. O aparelho guarda apenas que a apresentação foi vista (SecureStore, sem dado do cliente).
+- **Limite conhecido:** a foto do Onboarding veio do Figma (PNG de 1,5 MB). Antes de publicar, confirmar a licença da imagem e considerar converter para JPEG/WebP.
+
+
+### App cliente: Login e Criar conta (F6, 19/11/2026)
+
+- **Layout (13:25, 13:70):** `AuthLayout` reúne rolagem com teclado e o rodapé que troca entre as duas telas. O `Field` passou a seguir o Input do Figma (pill, rótulo Label/SM, ajuda opcional) em todas as telas; `PasswordField` traz cadeado e mostrar/ocultar senha.
+- **Depois de entrar ou criar a conta:** o app volta para a tela que pediu o login (por exemplo, confirmar a reserva) ou, sem histórico, para o início.
+- **Senha:** a ajuda diz "Mínimo de 12 caracteres", a regra da API; o Figma cita 8.
+- **Fora do domínio:** "Lembrar de mim" mudaria a política de sessão de `docs/session.md` (o refresh já fica no SecureStore), e o aceite de termos depende de termos de uso que não existem. Os dois checkboxes não foram implementados.

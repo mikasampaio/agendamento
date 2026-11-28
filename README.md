@@ -2,7 +2,7 @@
 
 **Aplicativo de agendamento para clientes, painel de gestão e API com regras centralizadas.**
 
-Projeto autoral de portfólio para uma barbearia fictícia de uma unidade. O cliente consulta serviços e profissionais, escolhe um horário e gerencia seus agendamentos pelo aplicativo. O gestor mantém catálogo, equipe, expediente e agenda em um painel web.
+Projeto autoral de portfólio para uma rede fictícia de barbearias da mesma marca, em evolução de uma para múltiplas unidades. O cliente consulta serviços e profissionais, escolhe um horário e gerencia seus agendamentos pelo aplicativo. O gestor mantém catálogo, equipe, expediente e agenda em um painel web.
 
 A implementação reúne **React Native com Expo**, **Next.js**, **NestJS** e **PostgreSQL com Prisma** em um monorepo TypeScript. O foco técnico está na integração entre interfaces e API, no ciclo seguro de sessão e na consistência dos agendamentos diante de requisições simultâneas e falhas de conexão.
 
@@ -97,13 +97,7 @@ Criação e alterações usam transações e locks de cliente e profissional. A 
 
 O PostgreSQL aplica constraints de exclusão com `btree_gist` para impedir sobreposição por profissional e por cliente. Os intervalos têm início incluso e fim exclusivo: uma reserva pode começar exatamente quando outra termina.
 
-**Motivo da escolha:** uma consulta prévia isolada não protege contra duas pessoas confirmando o mesmo horário ao mesmo tempo. O banco mantém a garantia final de consistência. O custo é utilizar SQL específico do PostgreSQL e exigir suporte à extensão na hospedagem futura.
-
-### Onde fica o SQL?
-
-O projeto usa **Prisma ORM** no acesso comum aos dados. Os locks repetidos ficam no provider [DatabaseLocks](apps/api/src/database-locks.ts): os serviços chamam `lockUser`, `lockClient` e `lockProfessional` dentro da transação, em vez de repetir consultas SQL. Isso mantém explícita a sequência das operações sem espalhar `SELECT ... FOR UPDATE` pelos serviços.
-
-SQL específico permanece nas migrações para impedir sobreposição no PostgreSQL e no contador atômico de rate limiting. O [guia de Prisma e concorrência](docs/database-concurrency.md) explica cada caso com um exemplo de duas confirmações simultâneas. O custo desta organização é um provider pequeno; não há novo ORM, dependência ou mudança das regras.
+**Motivo da escolha:** uma consulta prévia isolada não protege contra duas pessoas confirmando o mesmo horário ao mesmo tempo. O banco mantém a garantia final de consistência.
 
 ### Idempotência e recuperação após timeout
 
@@ -219,9 +213,10 @@ A saúde HTTP indica que a API está em execução; a integração testa a conex
 | Perfil       | Acesso                                                                          |
 | ------------ | ------------------------------------------------------------------------------- |
 | Gestor local | E-mail `gestor@barbearia.test` · senha `Gestor-local-2026!`                     |
+| Dono local   | E-mail `dono@barbearia.test` · senha `Dono-local-2026!` (todas as unidades)     |
 | Cliente      | Crie uma conta no app com nome, e-mail, telefone e senha de 12 a 128 caracteres |
 
-O painel aceita somente gestor; o app, somente cliente. O seed local não redefine senhas, não promove contas existentes e é desabilitado em produção. O seed público separado exige modo somente leitura e banco dedicado; veja [demo](docs/demo.md). Se o e-mail demonstrativo já pertencer a um cliente, ele falha em vez de elevar o privilégio.
+O painel aceita gestor e dono; o app, somente cliente. O seed local não redefine senhas, não promove contas existentes e é desabilitado em produção. O seed público separado exige modo somente leitura e banco dedicado; veja [demo](docs/demo.md). Se o e-mail demonstrativo já pertencer a um cliente, ele falha em vez de elevar o privilégio.
 
 Em um banco novo, o seed cria a **Barbearia Aurora**, profissionais e os serviços:
 
@@ -325,7 +320,7 @@ O [workflow de CI](.github/workflows/ci.yml) está configurado para pushes e pul
 | `pnpm check`                                              | Verificar lint, tipos e testes unitários                                   |
 | `pnpm lint` / `pnpm typecheck` / `pnpm test`              | Executar verificações separadamente, incluindo transportes do painel       |
 | `pnpm lint:fix` / `pnpm format`                           | Aplicar correções seguras ou somente formatar                              |
-| `pnpm test:integration`                                   | Compilar API e executar a suíte de integração                              |
+| `pnpm test:integration`                                   | Compilar API em `dist-test` e executar a suíte de integração               |
 | `pnpm build`                                              | Compilar os três projetos                                                  |
 | `pnpm db:up` / `pnpm db:down`                             | Iniciar/parar infraestrutura sem excluir o volume                          |
 | `pnpm db:validate` / `pnpm db:migrate` / `pnpm db:status` | Validar schema, aplicar e consultar migrações                              |
@@ -334,7 +329,7 @@ O [workflow de CI](.github/workflows/ci.yml) está configurado para pushes e pul
 | `pnpm db:seed`                                            | Preparar dados fictícios preservando os existentes                         |
 | `pnpm docs:openapi`                                       | Gerar o contrato OpenAPI versionado                                        |
 
-Após o build, `pnpm --filter @agendamento/api start` e `pnpm --filter @agendamento/web start` iniciam os servidores compilados. Evite executar build junto de start ou integração sobre a mesma aplicação, pois a compilação substitui `dist`/`.next`.
+Após o build, `pnpm --filter @agendamento/api start` e `pnpm --filter @agendamento/web start` iniciam os servidores compilados. `pnpm test:integration` e `pnpm docs:openapi` compilam a API em `dist-test` (`build:isolated`), separado do `dist` usado por `pnpm dev`/`start`; podem rodar com o ambiente de desenvolvimento aberto. O `pnpm build` ainda substitui `dist`/`.next`: evite executá-lo junto de `start` da mesma aplicação.
 
 ## Documentação
 
@@ -364,7 +359,7 @@ Para atualizar o contrato, execute `pnpm docs:openapi`. A geração usa os mesmo
 - O build mobile exporta JavaScript e assets Android; não gera APK/AAB. Perfis EAS para APK/AAB estão preparados; geração, assinatura, instalação e suporte iOS permanecem pendentes.
 - Não há implantação pública nem entrega de e-mail externo validada. A proposta de hospedagem, seus custos e procedimentos estão documentados; contas externas, SMTP de produção e publicação dependem do autor.
 - Atendimento imediato sem a antecedência mínima e troca de serviço/profissional em reservas existentes permanecem fora da entrega atual.
-- Pagamentos integrados, múltiplas unidades, marketplace e notificações push não fazem parte do escopo atual.
+- Pagamentos integrados, marketplace e notificações push não fazem parte do escopo atual. Múltiplas unidades estão implementadas: a API separa dados e acesso por unidade e exige `unitId` nas consultas de uma unidade, o painel tem seletor de unidade e a tela Unidades (dono) e o app pede a escolha da unidade quando a rede tem mais de uma ([decisões](docs/architecture.md#múltiplas-unidades-18112026)).
 
 O projeto prioriza um fluxo completo e verificável de agendamento para uma unidade, com decisões e custos documentados para discussão técnica.
 
@@ -398,3 +393,5 @@ A [revisão integrada](docs/integrated-review.md) executa os clientes TypeScript
 O painel inclui navegação por Agenda, Serviços, Profissionais, Expedientes e bloqueios, Configurações e Meu perfil (pelo nome do gestor). A Agenda alterna entre grade diária e lista; filtros e paginação usam a API. A busca por cliente na tabela se aplica à página carregada. Criação manual, detalhes, editores e confirmações preservam as operações existentes.
 
 A interface usa Manrope e assets do Figma hospedados localmente, componentes shadcn/ui adaptados sobre Radix e Tailwind CSS v4. A instalação continua por `pnpm install --frozen-lockfile`, sem nova variável de ambiente. Os componentes ficam em `apps/web/components/ui`; tokens e configuração do Tailwind ficam em `apps/web/app/tailwind.css` e `apps/web/postcss.config.mjs`. Foto de profissional permanece indisponível porque a API não oferece upload; endereço é editado como campo completo. Veja a [cobertura do Figma, adaptações e validação visual](docs/web-figma.md).
+
+O PostgreSQL local do agendamento usa a porta **5434** no host (`127.0.0.1:5434`), mantendo a porta 5432 dentro do contêiner, para evitar conflito com outros projetos. `POSTGRES_PORT` e a porta em `DATABASE_URL` devem coincidir. Após alterar esses arquivos, execute `pnpm db:up` e reinicie a API.
