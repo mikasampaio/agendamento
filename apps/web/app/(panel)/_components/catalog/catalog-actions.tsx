@@ -1,15 +1,23 @@
 'use client';
 
+import {
+  ArrowRightLeft,
+  CalendarClock,
+  MoreHorizontal,
+  Pencil,
+  Power,
+  RotateCcw,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../../../components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../../../components/ui/dropdown-menu';
 import { usePanelSurface } from '../../../../lib/use-panel-surface';
-import { Icon } from '../../../_components/panel-ui';
 
 export function CatalogActions({
   name,
@@ -17,6 +25,7 @@ export function CatalogActions({
   busy,
   onEdit,
   onAvailability,
+  onTransfer,
   onToggle,
 }: {
   name: string;
@@ -24,6 +33,8 @@ export function CatalogActions({
   busy: boolean;
   onEdit: () => void;
   onAvailability?: () => void;
+  /** Mudar o profissional de unidade (só quando há mais de uma unidade acessível). */
+  onTransfer?: () => void;
   onToggle: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -46,16 +57,18 @@ export function CatalogActions({
           <Button
             ref={trigger}
             type="button"
-            className="icon-button"
+            variant="ghost"
+            className="size-10! min-h-0! rounded-full! border-0! bg-transparent! p-0! text-muted-foreground hover:bg-muted! hover:text-foreground!"
             disabled={busy}
             aria-label={`Ações de ${name}`}
           >
-            <Icon name="more" />
+            <MoreHorizontal className="size-5" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
           container={container}
           align="end"
+          className="min-w-56"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             const action = actionAfterClose.current;
@@ -74,8 +87,10 @@ export function CatalogActions({
               actionAfterClose.current = onEdit;
             }}
           >
+            <Pencil aria-hidden="true" />
             Editar
           </DropdownMenuItem>
+
           {onAvailability && (
             <DropdownMenuItem
               disabled={busy}
@@ -83,15 +98,33 @@ export function CatalogActions({
                 actionAfterClose.current = onAvailability;
               }}
             >
+              <CalendarClock aria-hidden="true" />
               Expediente e bloqueios
             </DropdownMenuItem>
           )}
+
+          {onTransfer && (
+            <DropdownMenuItem
+              disabled={busy}
+              onSelect={() => {
+                actionAfterClose.current = onTransfer;
+              }}
+            >
+              <ArrowRightLeft aria-hidden="true" />
+              Mudar de unidade
+            </DropdownMenuItem>
+          )}
+
+          <DropdownMenuSeparator />
+
           <DropdownMenuItem
             disabled={busy}
+            variant={active ? 'destructive' : 'default'}
             onSelect={() => {
               actionAfterClose.current = onToggle;
             }}
           >
+            {active ? <Power aria-hidden="true" /> : <RotateCcw aria-hidden="true" />}
             {active ? 'Desativar' : 'Reativar'}
           </DropdownMenuItem>
         </DropdownMenuContent>

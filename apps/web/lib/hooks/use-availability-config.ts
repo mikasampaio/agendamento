@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { availabilityRequest, type AvailabilityConfiguration } from '../catalog';
+import { type AvailabilityConfiguration, availabilityRequest } from '../catalog';
 import { keys } from '../query-keys';
 
 export function useAvailabilityConfig(professionalId: string) {

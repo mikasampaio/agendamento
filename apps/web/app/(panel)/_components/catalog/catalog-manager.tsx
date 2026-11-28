@@ -1,27 +1,38 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { Button } from '../../../../components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../../components/ui/tabs';
 import { isSessionError } from '../../../../lib/api';
-import { catalogRequest, type Professional, type Service } from '../../../../lib/catalog';
+import type { Professional, Service } from '../../../../lib/catalog';
 import { useCatalog } from '../../../../lib/hooks/use-catalog';
-import { keys } from '../../../../lib/query-keys';
-import { Drawer } from '../../../_components/drawer';
-import { EmptyState, ErrorBanner } from '../../../_components/feedback';
-import { Icon, PageHeader } from '../../../_components/panel-ui';
+import { type CatalogWrite, useCatalogWrite } from '../../../../lib/hooks/use-catalog-mutations';
+import { usePolicy } from '../../../../lib/hooks/use-policy';
+import { useUnitState } from '../../../../lib/unit-context';
+import { withUnit } from '../../../../lib/units';
+import { ErrorBanner } from '../../../_components/feedback';
+import { PanelDialog } from '../../../_components/panel-dialog';
+import { PageHeader } from '../../../_components/panel-ui';
 import { useSession } from '../user-context';
 import { AvailabilityEditor } from './availability-editor';
 import { CatalogTable } from './catalog-table';
 import { DeactivateDialog } from './deactivate-dialog';
-import { EstablishmentEditor } from './establishment-editor';
 import { ProfessionalEditor } from './professional-editor';
 import { ServiceEditor } from './service-editor';
+import { ServicePromotions } from './service-promotions';
+import { TransferDialog } from './transfer-dialog';
+
+const modalTab =
+  'h-12 flex-none rounded-none px-1 text-base font-medium text-muted-foreground shadow-none after:hidden hover:text-foreground data-[state=active]:text-foreground data-[state=active]:shadow-[inset_0_-2px_0_var(--color-primary)]';
 
 export function CatalogManager({ view }: { view: string }) {
   const { onSessionExpired } = useSession();
-  const queryClient = useQueryClient();
   const catalogQuery = useCatalog();
+  const policy = usePolicy();
+  const { unit, units } = useUnitState();
+  const [transferProfessional, setTransferProfessional] = useState<Professional>();
 
   const catalog = catalogQuery.data ?? null;
   const loading = catalogQuery.isPending;
@@ -34,116 +45,111 @@ export function CatalogManager({ view }: { view: string }) {
     kind: 'services' | 'professionals';
     item: Service | Professional;
   } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
   const [serviceEditor, setServiceEditor] = useState<Service | null | undefined>();
   const [professionalEditor, setProfessionalEditor] = useState<Professional | null | undefined>();
   const [availabilityProfessional, setAvailabilityProfessional] = useState<Professional>();
-  const running = useRef(false);
 
-  useEffect(() => {
-    if (view !== 'availability' || !catalog) return;
-
-    const { professionals } = catalog;
-
-    setAvailabilityProfessional(
-      (current) =>
-        professionals.find((p) => p.id === current?.id) ??
-        professionals.find((p) => p.active) ??
-        professionals[0],
-    );
-  }, [view, catalog]);
-
+  const write = useCatalogWrite();
+  const busy = write.isPending;
+  const error =
+    write.isError && !isSessionError(write.error)
+      ? write.error instanceof Error
+        ? write.error.message
+        : 'Não foi possível concluir.'
+      : '';
   useEffect(() => {
     if (catalogQuery.error && isSessionError(catalogQuery.error)) {
       onSessionExpired();
     }
   }, [catalogQuery.error, onSessionExpired]);
 
-  function fail(cause: unknown) {
-    if (isSessionError(cause)) {
-      onSessionExpired();
-      return;
-    }
+  function save(path: string, body: unknown, method: CatalogWrite['method']) {
+    if (write.isPending) return;
 
-    setError(cause instanceof Error ? cause.message : 'Não foi possível concluir.');
-  }
+    const {
+      futureReservationCount: _count,
+      id: _id,
+      promotions: _promotions,
+      // A unidade vem na resposta, mas não é editável pelo corpo (DTO estrito).
+      unitId: _unitId,
+      ...input
+    } = body as Record<string, unknown>;
 
-  async function save(path: string, body: unknown, method: string) {
-    if (running.current) return;
-
-    running.current = true;
-    setBusy(true);
-    setError('');
-    setMessage('');
-
-    try {
-      const { futureReservationCount: _count, id: _id, ...input } = body as Record<string, unknown>;
-
-      await catalogRequest(path, input, method);
-
-      setDeactivate(null);
-      setServiceEditor(undefined);
-      setProfessionalEditor(undefined);
-      setMessage('Alteração salva. Atualize o catálogo no app para consultá-la.');
-
-      await queryClient.invalidateQueries({ queryKey: keys.catalog() });
-      await queryClient.invalidateQueries({ queryKey: keys.professionals() });
-      await queryClient.invalidateQueries({ queryKey: ['agenda'] });
-    } catch (cause) {
-      fail(cause);
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
+    write.mutate(
+      { path, body: input, method },
+      {
+        onSuccess: () => {
+          toast.success('Alteração salva.', {
+            description: 'Atualize o catálogo no app para ver a mudança.',
+          });
+          setDeactivate(null);
+          setServiceEditor(undefined);
+          setProfessionalEditor(undefined);
+        },
+        onError: (cause) => {
+          if (isSessionError(cause)) onSessionExpired();
+        },
+      },
+    );
   }
 
   const servicesView = view === 'services';
-  const title =
-    view === 'settings'
-      ? 'Configurações'
-      : view === 'availability'
-        ? 'Expedientes e bloqueios'
-        : servicesView
-          ? 'Serviços'
-          : 'Profissionais';
-  const subtitle =
-    view === 'settings'
-      ? 'Dados do estabelecimento exibidos no aplicativo e usados na agenda.'
-      : view === 'availability'
-        ? 'Defina quando cada profissional atende e os períodos indisponíveis.'
-        : servicesView
-          ? 'Catálogo exibido no aplicativo para novos agendamentos.'
-          : 'Quem atende na barbearia e os serviços que cada um realiza.';
+
+  function openCreate() {
+    write.reset();
+
+    if (servicesView) setServiceEditor(null);
+    else setProfessionalEditor(null);
+  }
+  // Dados atualizados do serviço em edição (promoções mudam sem fechar o modal).
+  const currentService =
+    serviceEditor && catalog?.services.find((service) => service.id === serviceEditor.id);
+
+  const serviceForm = serviceEditor !== undefined && (
+    <ServiceEditor
+      key={serviceEditor?.id ?? 'new'}
+      service={serviceEditor}
+      busy={busy}
+      cancel={() => setServiceEditor(undefined)}
+      save={(input) =>
+        void save(
+          serviceEditor ? `services/${serviceEditor.id}` : withUnit('services', unit?.id ?? 0),
+          input,
+          serviceEditor ? 'PATCH' : 'POST',
+        )
+      }
+    />
+  );
+
+  const title = servicesView ? 'Serviços' : 'Profissionais';
+  const subtitle = servicesView
+    ? 'Catálogo exibido no aplicativo para novos agendamentos.'
+    : 'Quem atende na barbearia e os serviços que cada um realiza.';
 
   return (
-    <div className="catalog-page">
+    <div className="min-h-[calc(100dvh-48px)] bg-muted text-base leading-6">
       <PageHeader title={title} subtitle={subtitle}>
-        {(view === 'services' || view === 'professionals') && (
-          <Button
-            type="button"
-            className="primary-action"
-            disabled={loading || busy}
-            onClick={() => (servicesView ? setServiceEditor(null) : setProfessionalEditor(null))}
-          >
-            <Icon name="plus" />
-            {servicesView ? 'Novo serviço' : 'Novo profissional'}
-          </Button>
-        )}
+        <Button
+          type="button"
+          className="primary-action min-h-12! text-base!"
+          disabled={loading || busy}
+          onClick={openCreate}
+        >
+          <Plus className="size-5" aria-hidden="true" />
+          {servicesView ? 'Novo serviço' : 'Novo profissional'}
+        </Button>
       </PageHeader>
-      <div className="panel-content">
-        {loading && <p role="status">Carregando dados…</p>}
+      <div className="panel-content grid gap-4">
+        {loading && (
+          <p role="status" className="text-muted-foreground">
+            Carregando dados…
+          </p>
+        )}
         <ErrorBanner
           error={catalogQuery.isError ? (catalogQuery.error?.message ?? error) : error}
           onRetry={catalogQuery.isError ? () => void catalogQuery.refetch() : undefined}
         />
-        {message && (
-          <p className="success-notice" role="status">
-            {message}
-          </p>
-        )}
-        {!loading && catalog && (view === 'services' || view === 'professionals') && (
+        {!loading && catalog && (
           <CatalogTable
             services={catalog.services}
             professionals={catalog.professionals}
@@ -157,11 +163,18 @@ export function CatalogManager({ view }: { view: string }) {
             onToggleSort={() => setDescending(!descending)}
             busy={busy}
             onEdit={(item) => {
+              write.reset();
+
               if ('priceCents' in item) setServiceEditor(item as Service);
               else setProfessionalEditor(item as Professional);
             }}
+            onCreate={openCreate}
+            today={policy.data?.today ?? ''}
             onAvailability={setAvailabilityProfessional}
+            onTransfer={units.length > 1 ? setTransferProfessional : undefined}
             onToggle={(item) => {
+              write.reset();
+
               if (item.active)
                 setDeactivate({ kind: servicesView ? 'services' : 'professionals', item });
               else
@@ -173,81 +186,41 @@ export function CatalogManager({ view }: { view: string }) {
             }}
           />
         )}
-        {!loading && catalog && view === 'settings' && (
-          <EstablishmentEditor
-            establishment={catalog.establishment}
-            busy={busy}
-            save={(input) => void save('establishment', input, 'PATCH')}
-          />
-        )}
-        {!loading && catalog && view === 'availability' && (
-          <>
-            <label className="professional-picker">
-              Profissional
-              <select
-                disabled={availabilityLocked}
-                value={availabilityProfessional?.id ?? ''}
-                onChange={(event) =>
-                  setAvailabilityProfessional(
-                    catalog.professionals.find(
-                      (professional) => professional.id === event.target.value,
-                    ),
-                  )
-                }
-              >
-                <option value="">Selecione um profissional</option>
-                {catalog.professionals.map((professional) => (
-                  <option key={professional.id} value={professional.id}>
-                    {professional.name}
-                    {!professional.active && ' (inativo)'}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {availabilityProfessional && (
-              <AvailabilityEditor
-                key={availabilityProfessional.id}
-                professional={availabilityProfessional}
-                onLocked={setAvailabilityLocked}
-                onSessionExpired={onSessionExpired}
-                close={() => setAvailabilityProfessional(undefined)}
-              />
-            )}
-            {!availabilityProfessional && (
-              <EmptyState
-                icon={<Icon name="clock" />}
-                title="Selecione um profissional"
-                description="Consulte e configure seus expedientes e bloqueios."
-              />
-            )}
-          </>
-        )}
       </div>
       {serviceEditor !== undefined && (
-        <Drawer
+        <PanelDialog
           title={serviceEditor ? 'Editar serviço' : 'Novo serviço'}
           subtitle="Serviços ativos aparecem no aplicativo."
           locked={busy}
           onClose={() => setServiceEditor(undefined)}
         >
           <ErrorBanner error={error} />
-          <ServiceEditor
-            key={serviceEditor?.id ?? 'new'}
-            service={serviceEditor}
-            busy={busy}
-            cancel={() => setServiceEditor(undefined)}
-            save={(input) =>
-              void save(
-                serviceEditor ? `services/${serviceEditor.id}` : 'services',
-                input,
-                serviceEditor ? 'PATCH' : 'POST',
-              )
-            }
-          />
-        </Drawer>
+          {serviceEditor && currentService ? (
+            <Tabs defaultValue="details" className="gap-6">
+              <TabsList variant="line" className="h-12 w-full justify-start gap-6 border-b p-0">
+                <TabsTrigger value="details" className={modalTab}>
+                  Dados do serviço
+                </TabsTrigger>
+                <TabsTrigger value="promotions" className={modalTab}>
+                  Promoções ({currentService.promotions?.length ?? 0})
+                </TabsTrigger>
+              </TabsList>
+
+              {/* forceMount: trocar de aba não descarta rascunhos de nenhum dos dois formulários. */}
+              <TabsContent value="details" forceMount className="data-[state=inactive]:hidden">
+                {serviceForm}
+              </TabsContent>
+              <TabsContent value="promotions" forceMount className="data-[state=inactive]:hidden">
+                <ServicePromotions service={currentService} today={policy.data?.today ?? ''} />
+              </TabsContent>
+            </Tabs>
+          ) : (
+            serviceForm
+          )}
+        </PanelDialog>
       )}
       {professionalEditor !== undefined && catalog && (
-        <Drawer
+        <PanelDialog
           title={professionalEditor ? 'Editar profissional' : 'Novo profissional'}
           subtitle="Aparece no aplicativo quando ativo e com serviços."
           locked={busy}
@@ -262,13 +235,23 @@ export function CatalogManager({ view }: { view: string }) {
             cancel={() => setProfessionalEditor(undefined)}
             save={(input) =>
               void save(
-                professionalEditor ? `professionals/${professionalEditor.id}` : 'professionals',
+                professionalEditor
+                  ? `professionals/${professionalEditor.id}`
+                  : withUnit('professionals', unit?.id ?? 0),
                 input,
                 professionalEditor ? 'PATCH' : 'POST',
               )
             }
           />
-        </Drawer>
+        </PanelDialog>
+      )}
+      {transferProfessional && unit && (
+        <TransferDialog
+          professional={transferProfessional}
+          currentUnitId={unit.id}
+          units={units}
+          onClose={() => setTransferProfessional(undefined)}
+        />
       )}
       {deactivate && (
         <DeactivateDialog
@@ -286,8 +269,10 @@ export function CatalogManager({ view }: { view: string }) {
         />
       )}
       {availabilityProfessional && view === 'professionals' && (
-        <Drawer
+        <PanelDialog
+          wide
           title={`Expediente de ${availabilityProfessional.name}`}
+          subtitle="Horários semanais e bloqueios, no fuso da barbearia."
           locked={availabilityLocked}
           onClose={() => setAvailabilityProfessional(undefined)}
         >
@@ -298,7 +283,7 @@ export function CatalogManager({ view }: { view: string }) {
             onSessionExpired={onSessionExpired}
             close={() => setAvailabilityProfessional(undefined)}
           />
-        </Drawer>
+        </PanelDialog>
       )}
     </div>
   );

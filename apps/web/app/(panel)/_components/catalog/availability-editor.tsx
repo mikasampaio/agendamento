@@ -1,15 +1,15 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { Button } from '../../../../components/ui/button';
-import { Tabs, TabsList, TabsTrigger } from '../../../../components/ui/tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../../components/ui/tabs';
 import { ApiError, isSessionError } from '../../../../lib/api';
 import {
   type AvailabilityConfiguration,
   availabilityRequest,
   type Professional,
-  type TimeInterval,
 } from '../../../../lib/catalog';
 import { useAvailabilityConfig } from '../../../../lib/hooks/use-availability-config';
 import { keys } from '../../../../lib/query-keys';
@@ -17,24 +17,23 @@ import { ErrorBanner } from '../../../_components/feedback';
 import { BlocksList } from './blocks-list';
 import { WeeklySchedule } from './weekly-schedule';
 
-const days = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-let nextKey = 0;
-const uiKey = () => `availability-${nextKey++}`;
-type EditorConfiguration = {
-  weekly: { weekday: number; intervals: (TimeInterval & { key: string })[] }[];
-  blocks: (AvailabilityConfiguration['blocks'][number] & { key: string })[];
-};
-const editable = (configuration: AvailabilityConfiguration): EditorConfiguration => ({
-  weekly: configuration.weekly.map((day) => ({
-    ...day,
-    intervals: day.intervals.map((interval) => ({ ...interval, key: uiKey() })),
-  })),
-  blocks: configuration.blocks.map((block) => ({ ...block, key: uiKey() })),
-});
-const empty = (): EditorConfiguration => ({
-  weekly: days.map((_, weekday) => ({ weekday, intervals: [] })),
-  blocks: [],
-});
+type Weekly = AvailabilityConfiguration['weekly'];
+type Blocks = AvailabilityConfiguration['blocks'];
+
+function saveErrorMessage(cause: unknown) {
+  if (cause instanceof ApiError && cause.status === 409) {
+    const details = cause.details as { conflicts?: unknown[] } | undefined;
+
+    return `${cause.message} ${details?.conflicts?.length ?? 0} conflito(s) encontrado(s).`;
+  }
+
+  return cause instanceof Error ? cause.message : 'Não foi possível salvar.';
+}
+
+// Abas independentes de `.panel-main` (também usadas dentro de modal). Os `!` vencem o estilo
+// global de botões do painel (panel.css, fora de camadas) quando renderizadas na página.
+const tabTrigger =
+  'h-14! min-h-0! flex-none rounded-none! border-0! bg-transparent! px-1! text-base! font-medium text-muted-foreground! shadow-none! after:hidden hover:bg-transparent! hover:text-foreground! data-[state=active]:text-foreground! data-[state=active]:shadow-[inset_0_-2px_0_var(--color-primary)]!';
 
 export function AvailabilityEditor({
   professional,
@@ -44,139 +43,140 @@ export function AvailabilityEditor({
 }: {
   professional: Professional;
   onLocked: (locked: boolean) => void;
-  close: () => void;
+  close?: () => void;
   onSessionExpired: () => void;
 }) {
   const queryClient = useQueryClient();
   const configQuery = useAvailabilityConfig(professional.id);
 
-  const loading = configQuery.isPending;
-  const loaded = configQuery.isSuccess;
-
   const [tab, setTab] = useState<'weekly' | 'blocks'>('weekly');
-  const [saved, setSaved] = useState<EditorConfiguration | null>(null);
-  const [configuration, setConfiguration] = useState<EditorConfiguration>(empty);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
-  const dirty = saved !== null && JSON.stringify(configuration) !== JSON.stringify(saved);
+  const [weeklyDirty, setWeeklyDirty] = useState(false);
+
+  const saveMutation = useMutation({
+    mutationFn: (body: AvailabilityConfiguration) =>
+      availabilityRequest<AvailabilityConfiguration>(professional.id, body, 'PUT'),
+    onSuccess: (result, body) => {
+      queryClient.setQueryData(keys.availability(professional.id), result);
+      toast.success(
+        body.blocks.length !== (saved?.blocks.length ?? 0)
+          ? 'Bloqueios salvos.'
+          : 'Expediente salvo.',
+      );
+    },
+    onError: (cause) => {
+      if (isSessionError(cause)) onSessionExpired();
+    },
+  });
+
+  const saving = saveMutation.isPending;
+  const saved = configQuery.data;
 
   useEffect(() => {
-    onLocked(busy || dirty);
+    onLocked(saving || weeklyDirty);
+
     return () => onLocked(false);
-  }, [busy, dirty, onLocked]);
-
-  useEffect(() => {
-    if (!configQuery.data) return;
-
-    const initial = editable(configQuery.data);
-    setConfiguration(initial);
-    setSaved(initial);
-  }, [configQuery.data]);
+  }, [saving, weeklyDirty, onLocked]);
 
   useEffect(() => {
     if (configQuery.error && isSessionError(configQuery.error)) onSessionExpired();
   }, [configQuery.error, onSessionExpired]);
 
-  function updateDay(weekday: number, intervals: (TimeInterval & { key: string })[]) {
-    setConfiguration((current) => ({
-      ...current,
-      weekly: current.weekly.map((day) => (day.weekday === weekday ? { ...day, intervals } : day)),
-    }));
-  }
+  const { mutateAsync } = saveMutation;
 
-  async function save(next = configuration) {
-    if (busy || !configQuery.isSuccess) return;
+  const saveWeekly = useCallback(
+    (weekly: Weekly) => mutateAsync({ weekly, blocks: saved?.blocks ?? [] }),
+    [mutateAsync, saved],
+  );
 
-    setBusy(true);
-    setError('');
-    setMessage('');
+  const saveBlocks = useCallback(
+    (blocks: Blocks) => mutateAsync({ weekly: saved?.weekly ?? [], blocks }),
+    [mutateAsync, saved],
+  );
 
-    try {
-      const body: AvailabilityConfiguration = {
-        weekly: next.weekly.map((day) => ({
-          weekday: day.weekday,
-          intervals: day.intervals.map(({ start, end }) => ({ start, end })),
-        })),
-        blocks: next.blocks.map(({ date, start, end, reason }) => ({
-          date,
-          start,
-          end,
-          reason,
-        })),
-      };
-      const result = await availabilityRequest<AvailabilityConfiguration>(
-        professional.id,
-        body,
-        'PUT',
-      );
-
-      queryClient.setQueryData(keys.availability(professional.id), result);
-
-      const updated = editable(result);
-      setConfiguration(updated);
-      setSaved(updated);
-      setMessage('Expediente e bloqueios salvos.');
-    } catch (cause) {
-      if (isSessionError(cause)) {
-        onSessionExpired();
-      } else if (cause instanceof ApiError && cause.status === 409) {
-        const details = cause.details as { conflicts?: unknown[] } | undefined;
-        setError(`${cause.message} ${details?.conflicts?.length ?? 0} conflito(s) encontrado(s).`);
-      } else {
-        setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.');
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
+  const saveError =
+    saveMutation.isError && !isSessionError(saveMutation.error)
+      ? saveErrorMessage(saveMutation.error)
+      : '';
 
   return (
-    <section aria-label={`Disponibilidade de ${professional.name}`} className="schedule-editor">
-      <Tabs className="gap-0" value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
-        <TabsList className="schedule-tabs" variant="line">
-          <TabsTrigger type="button" value="weekly" disabled={busy}>
-            Expediente semanal
-          </TabsTrigger>
-          <TabsTrigger type="button" value="blocks" disabled={busy || dirty}>
-            Bloqueios ({configuration.blocks.length})
-          </TabsTrigger>
-        </TabsList>
-        {loading && <p role="status">Carregando disponibilidade…</p>}
-        <ErrorBanner
-          error={configQuery.isError ? (configQuery.error?.message ?? error) : error}
-          onRetry={configQuery.isError ? () => void configQuery.refetch() : undefined}
-        />
-        {message && (
-          <p className="success-notice" role="status">
-            {message}
-          </p>
+    <section
+      aria-label={`Disponibilidade de ${professional.name}`}
+      className="min-w-0 overflow-hidden rounded-xl border bg-white shadow-xs"
+    >
+      <Tabs
+        className="gap-0"
+        value={tab}
+        onValueChange={(value) => {
+          saveMutation.reset();
+          setTab(value as typeof tab);
+        }}
+      >
+        <div className="border-b px-5 md:px-6">
+          <TabsList
+            className="h-14! w-full justify-start gap-6 rounded-none bg-transparent p-0"
+            variant="line"
+          >
+            <TabsTrigger className={tabTrigger} type="button" value="weekly" disabled={saving}>
+              Expediente semanal
+            </TabsTrigger>
+            <TabsTrigger
+              className={tabTrigger}
+              type="button"
+              value="blocks"
+              disabled={saving || weeklyDirty}
+              title={
+                weeklyDirty ? 'Salve ou descarte o expediente antes de trocar de aba.' : undefined
+              }
+            >
+              Bloqueios ({saved?.blocks.length ?? 0})
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        {(configQuery.isPending || configQuery.isError || saveError || saveMutation.isSuccess) && (
+          <div className="grid gap-3 px-5 pt-5 md:px-6">
+            {configQuery.isPending && (
+              <p role="status" className="text-muted-foreground">
+                Carregando disponibilidade…
+              </p>
+            )}
+
+            <ErrorBanner
+              error={configQuery.isError ? configQuery.error.message : saveError}
+              onRetry={configQuery.isError ? () => void configQuery.refetch() : undefined}
+            />
+          </div>
         )}
-        {loaded && tab === 'weekly' && (
-          <WeeklySchedule
-            configuration={configuration}
-            onUpdateDay={updateDay}
-            dirty={dirty}
-            saved={saved}
-            busy={busy}
-            onSave={() => void save()}
-            onDiscard={() => { if (saved) setConfiguration(saved); }}
-          />
-        )}
-        {loaded && tab === 'blocks' && (
-          <BlocksList
-            professional={professional}
-            configuration={configuration}
-            busy={busy}
-            error={error}
-            onError={setError}
-            onSave={(next) => void save(next)}
-          />
-        )}
-        <Button className="sr-only" type="button" disabled={busy || dirty} onClick={close}>
+
+        <TabsContent value="weekly">
+          {saved && (
+            <WeeklySchedule
+              weekly={saved.weekly}
+              saving={saving}
+              onSave={saveWeekly}
+              onDirtyChange={setWeeklyDirty}
+            />
+          )}
+        </TabsContent>
+
+        <TabsContent value="blocks">
+          {saved && (
+            <BlocksList
+              professional={professional}
+              blocks={saved.blocks}
+              saving={saving}
+              error={saveError}
+              onSave={saveBlocks}
+            />
+          )}
+        </TabsContent>
+      </Tabs>
+
+      {close && (
+        <Button className="sr-only" type="button" disabled={saving || weeklyDirty} onClick={close}>
           Fechar configuração
         </Button>
-      </Tabs>
+      )}
     </section>
   );
 }

@@ -2,11 +2,13 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 import { z } from 'zod';
 import { PhoneInput } from '../../../../components/phone-input';
 import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
-import { api, isSessionError, type User } from '../../../../lib/api';
+import { isSessionError, type User } from '../../../../lib/api';
+import { useUpdateProfile } from '../../../../lib/hooks/use-update-profile';
 import { formatPhone, isCompletePhone, phoneDigits } from '../../../../lib/phone';
 import { cn } from '../../../../lib/utils';
 import { Avatar, Icon, PageHeader } from '../../../_components/panel-ui';
@@ -35,6 +37,7 @@ function toFormValues(user: User): ProfileValues {
 
 export function Profile() {
   const { user, onSessionExpired, onLogout, onUserSaved } = useSession();
+  const updateProfile = useUpdateProfile();
 
   const {
     control,
@@ -42,7 +45,7 @@ export function Profile() {
     handleSubmit,
     reset,
     setError,
-    formState: { errors, isDirty, isSubmitting, isSubmitSuccessful },
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<ProfileValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: toFormValues(user),
@@ -50,14 +53,14 @@ export function Profile() {
 
   async function save(values: ProfileValues) {
     try {
-      const updated = await api<User>(
-        '/auth/me',
-        { name: values.name, phone: phoneDigits(values.phone) },
-        'PATCH',
-      );
+      const updated = await updateProfile.mutateAsync({
+        name: values.name,
+        phone: phoneDigits(values.phone),
+      });
 
       onUserSaved(updated);
-      reset(toFormValues(updated), { keepIsSubmitSuccessful: true });
+      reset(toFormValues(updated));
+      toast.success('Perfil atualizado.');
     } catch (cause) {
       if (isSessionError(cause)) {
         onSessionExpired();
@@ -72,19 +75,11 @@ export function Profile() {
     }
   }
 
-  const showSuccess = isSubmitSuccessful && !isDirty;
-
   return (
     <div className="min-h-[calc(100dvh-48px)] bg-muted text-base leading-6">
       <PageHeader title="Meu perfil" subtitle="Seus dados como gestor da barbearia." />
       <div className="panel-content">
         <div className="grid gap-4">
-          {showSuccess && (
-            <p className="success-notice" role="status">
-              Perfil atualizado com sucesso.
-            </p>
-          )}
-
           {errors.root && (
             <p className="error-notice" role="alert">
               {errors.root.message}

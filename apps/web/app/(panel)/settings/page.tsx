@@ -1,7 +1,7 @@
-import { CatalogManager } from '../_components/catalog/catalog-manager';
+import { Settings } from './_components/settings';
 
 export const metadata = { title: 'Configurações | Barbearia' };
 
 export default function SettingsPage() {
-  return <CatalogManager view="settings" />;
+  return <Settings />;
 }

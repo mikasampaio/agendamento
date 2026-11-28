@@ -1,111 +1,87 @@
 'use client';
 
+import { TriangleAlert } from 'lucide-react';
+import { Pagination } from '../../../../components/pagination';
 import { Button } from '../../../../components/ui/button';
-import type { AppointmentStatus, ManagementAppointmentSummary, Page } from '../../../../lib/appointments';
+import { customerName, shortDate, WARNING_NAMES } from '../../../../lib/agenda';
+import type { ManagementAppointmentSummary, Page } from '../../../../lib/appointments';
 
-const warningNames = {
-  SERVICE_INACTIVE: 'Serviço desativado',
-  PROFESSIONAL_INACTIVE: 'Profissional desativado',
-};
-
+/**
+ * Reservas futuras com serviço ou profissional desativado. A desativação preserva a reserva;
+ * o gestor decide: cancelar com motivo, reativar o cadastro para reagendar ou encerrar após o início.
+ */
 export function AttentionList({
   attention,
-  attentionPage,
-  onAttentionPage,
-  status,
-  onStatusChange,
+  page,
+  onPage,
   locked,
-  loading,
-  hasDate,
-  onRefresh,
   onOpenDetail,
-  statusNames,
 }: {
   attention: Page<{ appointments: ManagementAppointmentSummary[] }> | null;
-  attentionPage: number;
-  onAttentionPage: (page: number) => void;
-  status: string;
-  onStatusChange: (status: string) => void;
+  page: number;
+  onPage: (page: number) => void;
   locked: boolean;
-  loading: boolean;
-  hasDate: boolean;
-  onRefresh: () => void;
   onOpenDetail: (id: string) => void;
-  statusNames: Record<AppointmentStatus, string>;
 }) {
+  if (!attention?.total) return null;
+
   return (
-    <details className="agenda-options">
-      <summary>
-        Status, atualização e avisos{attention?.total ? ` (${attention.total})` : ''}
-      </summary>
-      <label>
-        Status
-        <select
-          disabled={locked}
-          value={status}
-          onChange={(event) => onStatusChange(event.target.value)}
-        >
-          <option value="">Todos</option>
-          {Object.entries(statusNames).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <Button
-        type="button"
-        disabled={loading || !hasDate || locked}
-        onClick={onRefresh}
-      >
-        Atualizar agenda e avisos
-      </Button>
-      {attention && (
-        <section aria-labelledby="attention-title">
-          <h3 id="attention-title">
-            Reservas futuras que exigem atenção ({attention.total})
-          </h3>
-          <p>
-            Desativar serviço ou profissional preserva reservas e horários. Revise o contato e a
-            operação: é possível cancelar com motivo antes do início, reativar o cadastro para
-            reagendar ou encerrar após o início. Não há troca automática de serviço ou
-            profissional.
+    <section
+      aria-labelledby="attention-title"
+      className="overflow-hidden rounded-xl border border-[#fedf89] bg-white shadow-xs"
+    >
+      <div className="flex gap-3 bg-[#fffaeb] px-5 py-4 md:px-6">
+        <TriangleAlert className="mt-0.5 size-5 flex-none text-[#b54708]" aria-hidden="true" />
+        <div>
+          <h2 id="attention-title" className="font-semibold">
+            {attention.total} reserva(s) futura(s) exigem atenção
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            O serviço ou o profissional foi desativado, mas a reserva continua valendo. Cancele com
+            motivo, reative o cadastro para reagendar ou encerre após o início.
           </p>
-          {!attention.total && (
-            <p>Nenhuma reserva futura com serviço ou profissional desativado.</p>
-          )}
-          <ul>
-            {attention.appointments.map((item) => (
-              <li key={item.id}>
-                {item.localDate} às {item.localTime} · {item.service.name} ·{' '}
-                {item.professional.name} ·{' '}
-                {item.catalogWarnings.map((warning) => warningNames[warning]).join(', ')}
-                <Button
-                  type="button"
-                  disabled={locked}
-                  onClick={() => onOpenDetail(item.id)}
-                >
-                  Revisar reserva {item.localDate} {item.localTime}
-                </Button>
-              </li>
-            ))}
-          </ul>
-          <Button
-            type="button"
-            disabled={locked || attentionPage <= 1}
-            onClick={() => onAttentionPage(attentionPage - 1)}
+        </div>
+      </div>
+
+      <ul className="divide-y border-t border-[#fedf89]">
+        {attention.appointments.map((item) => (
+          <li
+            key={item.id}
+            className="flex flex-wrap items-center gap-x-6 gap-y-1 px-5 py-3 md:px-6"
           >
-            Avisos anteriores
-          </Button>
-          <Button
-            type="button"
-            disabled={locked || attentionPage * attention.pageSize >= attention.total}
-            onClick={() => onAttentionPage(attentionPage + 1)}
-          >
-            Próximos avisos
-          </Button>
-        </section>
-      )}
-    </details>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">
+                {shortDate(item.localDate)} às {item.localTime} · {customerName(item)}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {item.service.name} com {item.professional.name} ·{' '}
+                <span className="text-[#b54708]">
+                  {item.catalogWarnings.map((warning) => WARNING_NAMES[warning]).join(', ')}
+                </span>
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-10! rounded-full! bg-white! px-4!"
+              disabled={locked}
+              onClick={() => onOpenDetail(item.id)}
+            >
+              Revisar
+            </Button>
+          </li>
+        ))}
+      </ul>
+
+      <Pagination
+        className="border-t border-[#fedf89] px-5 py-3 md:px-6"
+        page={page}
+        pageSize={attention.pageSize}
+        total={attention.total}
+        disabled={locked}
+        label="avisos"
+        onPage={onPage}
+      />
+    </section>
   );
 }

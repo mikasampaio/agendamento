@@ -1,11 +1,23 @@
 'use client';
 
+import { ArrowDownAZ, ArrowUpAZ, ChevronDown, Scissors, Search, Users } from 'lucide-react';
 import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
 import { money, type Professional, type Service } from '../../../../lib/catalog';
-import { EmptyState } from '../../../_components/feedback';
-import { ActiveBadge, Avatar, Icon } from '../../../_components/panel-ui';
+import { activePromotion, describePeriod, promotionPrice } from '../../../../lib/promotions';
+import { cn } from '../../../../lib/utils';
+import { ActiveBadge, Avatar } from '../../../_components/panel-ui';
 import { CatalogActions } from './catalog-actions';
+import { WorkingDays } from './working-days';
+
+const situations = [
+  { value: 'all', label: 'Todas as situações' },
+  { value: 'active', label: 'Somente ativos' },
+  { value: 'inactive', label: 'Somente inativos' },
+];
+
+// `.panel-main input/select/button` (panel.css, fora de camadas) vence utilitários; `!` garante o visual.
+const control = 'min-h-12! text-base! leading-6! bg-white!';
 
 export function CatalogTable({
   services,
@@ -20,8 +32,11 @@ export function CatalogTable({
   onToggleSort,
   busy,
   onEdit,
+  onCreate,
   onAvailability,
+  onTransfer,
   onToggle,
+  today,
 }: {
   services: Service[];
   professionals: Professional[];
@@ -35,181 +50,225 @@ export function CatalogTable({
   onToggleSort: () => void;
   busy: boolean;
   onEdit: (item: Service | Professional) => void;
+  onCreate: () => void;
   onAvailability: (professional: Professional) => void;
+  onTransfer?: (professional: Professional) => void;
   onToggle: (item: Service | Professional) => void;
+  /** Data civil da unidade (API), para saber se a promoção está vigente. */
+  today: string;
 }) {
-  const items = servicesView ? services : professionals;
+  const items: (Service | Professional)[] = servicesView ? services : professionals;
+  const noun = servicesView ? 'serviço' : 'profissional';
+  const activeCount = items.filter((item) => item.active).length;
 
   const visible = items
     .filter(
       (item) =>
-        item.name.toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')) &&
+        item.name.toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR')) &&
         (situation === 'all' || item.active === (situation === 'active')),
     )
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR') * (descending ? -1 : 1));
 
+  const SortIcon = descending ? ArrowUpAZ : ArrowDownAZ;
+  const EmptyIcon = servicesView ? Scissors : Users;
+  const filtered = search.trim() !== '' || situation !== 'all';
+
   return (
-    <>
-      <div className="catalog-toolbar">
-        <label className="search-control">
-          <Icon name="search" />
-          <span className="sr-only">
-            {servicesView ? 'Buscar serviço pelo nome' : 'Buscar profissional pelo nome'}
-          </span>
+    <div className="grid gap-4">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center">
+        <div className="relative md:w-96">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
           <Input
             type="search"
-            placeholder={
-              servicesView ? 'Buscar serviço pelo nome' : 'Buscar profissional pelo nome'
-            }
+            aria-label={`Buscar ${noun} pelo nome`}
+            placeholder={`Buscar ${noun} pelo nome`}
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
+            className={cn(control, 'pl-12!')}
           />
-        </label>
-        <div className="view-switch">
-          {[
-            ['all', 'Todos', 'list'],
-            ['active', 'Ativos', 'success'],
-            ['inactive', 'Inativos', 'pause'],
-          ].map(([value, label, icon]) => (
-            <Button
-              type="button"
-              key={value}
-              aria-pressed={situation === value}
-              onClick={() => onSituationChange(value)}
-            >
-              <Icon name={icon} />
-              {label}
-            </Button>
-          ))}
         </div>
-        <small>
-          {items.length} {servicesView ? 'serviços' : 'profissionais'} ·{' '}
-          {items.filter((item) => item.active).length} ativos ·{' '}
-          {items.filter((item) => !item.active).length} inativos
-        </small>
+
+        <div className="relative md:w-60">
+          <select
+            aria-label="Filtrar por situação"
+            value={situation}
+            onChange={(event) => onSituationChange(event.target.value)}
+            className={cn(control, 'w-full cursor-pointer appearance-none rounded-full! pr-11!')}
+          >
+            {situations.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+        </div>
+
+        <p className="text-sm text-muted-foreground md:ml-auto" aria-live="polite">
+          {items.length} {servicesView ? 'serviços' : 'profissionais'} · {activeCount} ativos ·{' '}
+          {items.length - activeCount} inativos
+        </p>
       </div>
-      <div className="catalog-table-wrap">
-        <table
-          className={`panel-table catalog-table ${servicesView ? 'services-table' : 'professionals-table'}`}
-        >
-          <caption className="sr-only">{title}</caption>
-          <colgroup>
-            {servicesView ? (
-              <>
-                <col style={{ width: '45.45%' }} />
-                <col style={{ width: '12.24%' }} />
-                <col style={{ width: '12.24%' }} />
-                <col style={{ width: '17.48%' }} />
-                <col style={{ width: '12.59%' }} />
-              </>
-            ) : (
-              <>
-                <col style={{ width: '36.71%' }} />
-                <col style={{ width: '33.22%' }} />
-                <col style={{ width: '17.48%' }} />
-                <col style={{ width: '12.59%' }} />
-              </>
-            )}
-          </colgroup>
-          <thead>
-            <tr>
-              <th scope="col" aria-sort={descending ? 'descending' : 'ascending'}>
-                <Button
-                  type="button"
-                  className="sort-action"
-                  onClick={onToggleSort}
+
+      <div className="overflow-hidden rounded-xl border bg-white shadow-xs">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[820px] border-collapse text-left">
+            <caption className="sr-only">{title}</caption>
+            <thead className="bg-[#fafbfc] text-sm text-muted-foreground">
+              <tr>
+                <th
+                  scope="col"
+                  className="px-5 py-3 font-semibold md:px-6"
+                  aria-sort={descending ? 'descending' : 'ascending'}
                 >
-                  {servicesView ? 'Nome' : 'Profissional'}
-                  <Icon name="sort" />
-                </Button>
-              </th>
-              {servicesView ? (
-                <>
-                  <th scope="col">Duração</th>
-                  <th scope="col">Valor</th>
-                </>
-              ) : (
-                <th scope="col">Serviços habilitados</th>
-              )}
-              <th scope="col">Situação</th>
-              <th scope="col">
-                <span className="sr-only">Ações</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((item) => (
-              <tr key={item.id}>
-                <td data-label={servicesView ? 'Nome' : 'Profissional'}>
-                  <div className="catalog-name">
-                    {!servicesView && <Avatar name={item.name} />}
-                    <div>
-                      <strong>{item.name}</strong>
-                      <small>{'description' in item ? item.description : item.bio}</small>
-                      {(item.futureReservationCount ?? 0) > 0 && (
-                        <small>
-                          {item.futureReservationCount} reserva(s) futura(s) preservada(s)
-                        </small>
-                      )}
-                    </div>
-                  </div>
-                </td>
-                {'priceCents' in item ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={onToggleSort}
+                    className="-mx-2 min-h-9! gap-1.5 rounded-full! border-0! bg-transparent! px-2! py-1! text-sm! font-semibold! text-muted-foreground! hover:bg-muted! hover:text-foreground!"
+                  >
+                    {servicesView ? 'Nome' : 'Profissional'}
+                    <SortIcon className="size-4" aria-hidden="true" />
+                  </Button>
+                </th>
+                {servicesView ? (
                   <>
-                    <td data-label="Duração">{item.durationMinutes} min</td>
-                    <td data-label="Valor">{money(item.priceCents)}</td>
+                    <th scope="col" className="px-5 py-3 font-semibold">
+                      Duração
+                    </th>
+                    <th scope="col" className="px-5 py-3 font-semibold">
+                      Valor
+                    </th>
                   </>
                 ) : (
-                  <td data-label="Serviços habilitados">
-                    <strong>{item.serviceIds.length} serviços</strong>
-                    <small>
-                      {services
-                        .filter((service) => item.serviceIds.includes(service.id))
-                        .map((service) => service.name)
-                        .join(', ') || 'Nenhum serviço habilitado'}
-                    </small>
-                  </td>
+                  <>
+                    <th scope="col" className="px-5 py-3 font-semibold">
+                      Dias de trabalho
+                    </th>
+                    <th scope="col" className="px-5 py-3 font-semibold">
+                      Serviços habilitados
+                    </th>
+                  </>
                 )}
-                <td data-label="Situação">
-                  <ActiveBadge active={item.active} />
-                </td>
-                <td className="row-actions">
-                  <CatalogActions
-                    name={item.name}
-                    active={item.active}
-                    busy={busy}
-                    onEdit={() => onEdit(item)}
-                    onAvailability={
-                      'priceCents' in item
-                        ? undefined
-                        : () => onAvailability(item as Professional)
-                    }
-                    onToggle={() => onToggle(item)}
-                  />
-                </td>
+                <th scope="col" className="px-5 py-3 font-semibold">
+                  Situação
+                </th>
+                <th scope="col" className="w-16 px-5 py-3">
+                  <span className="sr-only">Ações</span>
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+
+            <tbody className="divide-y border-t">
+              {visible.map((item) => {
+                const enabled =
+                  'serviceIds' in item
+                    ? services.filter((service) => item.serviceIds.includes(service.id))
+                    : [];
+
+                return (
+                  <tr key={item.id} className="align-middle transition-colors hover:bg-[#fafbfc]">
+                    <td className="max-w-80 px-5 py-4 md:px-6">
+                      <div className="flex items-center gap-3">
+                        {!servicesView && <Avatar name={item.name} className="size-10! text-sm!" />}
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold">{item.name}</p>
+                          <p className="truncate text-sm text-muted-foreground">
+                            {'description' in item ? item.description : item.bio}
+                          </p>
+                          {(item.futureReservationCount ?? 0) > 0 && (
+                            <p className="text-sm text-muted-foreground">
+                              {item.futureReservationCount} reserva(s) futura(s)
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+
+                    {'priceCents' in item ? (
+                      <>
+                        <td className="px-5 py-4 tabular-nums">{item.durationMinutes} min</td>
+                        <td className="px-5 py-4 tabular-nums">
+                          <ServicePrice service={item} today={today} />
+                        </td>
+                      </>
+                    ) : (
+                      <>
+                        <td className="px-5 py-4">
+                          <WorkingDays professionalId={item.id} />
+                        </td>
+                        <td className="max-w-64 px-5 py-4">
+                          <p className="font-semibold">
+                            {enabled.length} {enabled.length === 1 ? 'serviço' : 'serviços'}
+                          </p>
+                          <p
+                            className="truncate text-sm text-muted-foreground"
+                            title={enabled.map((service) => service.name).join(', ')}
+                          >
+                            {enabled.map((service) => service.name).join(', ') ||
+                              'Nenhum serviço habilitado'}
+                          </p>
+                        </td>
+                      </>
+                    )}
+
+                    <td className="px-5 py-4">
+                      <ActiveBadge active={item.active} />
+                    </td>
+
+                    <td className="px-5 py-4 text-right">
+                      <CatalogActions
+                        name={item.name}
+                        active={item.active}
+                        busy={busy}
+                        onEdit={() => onEdit(item)}
+                        onAvailability={
+                          'priceCents' in item
+                            ? undefined
+                            : () => onAvailability(item as Professional)
+                        }
+                        onTransfer={
+                          'priceCents' in item || !onTransfer
+                            ? undefined
+                            : () => onTransfer(item as Professional)
+                        }
+                        onToggle={() => onToggle(item)}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
         {!visible.length && (
-          <EmptyState
-            icon={<Icon name={servicesView ? 'services' : 'professionals'} />}
-            title={
-              items.length
+          <div className="grid place-items-center gap-2 border-t px-6 py-12 text-center">
+            <EmptyIcon className="size-6 text-muted-foreground" aria-hidden="true" />
+            <h2 className="font-semibold">
+              {items.length
                 ? 'Nenhum resultado encontrado'
                 : servicesView
                   ? 'Nenhum serviço cadastrado'
-                  : 'Nenhum profissional cadastrado'
-            }
-            description={
-              items.length
+                  : 'Nenhum profissional cadastrado'}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {items.length
                 ? 'Tente outro nome ou altere o filtro de situação.'
-                : 'Cadastre o primeiro registro para começar.'
-            }
-          >
-            {items.length ? (
+                : 'Cadastre o primeiro registro para começar.'}
+            </p>
+
+            {items.length && filtered ? (
               <Button
                 type="button"
+                variant="outline"
+                className="mt-2 rounded-full!"
                 onClick={() => {
                   onSearchChange('');
                   onSituationChange('all');
@@ -218,17 +277,51 @@ export function CatalogTable({
                 Limpar filtros
               </Button>
             ) : (
-              <Button
-                type="button"
-                className="primary-action"
-                onClick={() => onEdit(null as unknown as Service)}
-              >
-                {servicesView ? 'Novo serviço' : 'Novo profissional'}
-              </Button>
+              !items.length && (
+                <Button
+                  type="button"
+                  className="primary-action mt-2"
+                  disabled={busy}
+                  onClick={onCreate}
+                >
+                  {servicesView ? 'Novo serviço' : 'Novo profissional'}
+                </Button>
+              )
             )}
-          </EmptyState>
+          </div>
         )}
       </div>
-    </>
+    </div>
+  );
+}
+
+function ServicePrice({ service, today }: { service: Service; today: string }) {
+  const active = today ? activePromotion(service.promotions, today) : null;
+  const next = service.promotions?.find((promotion) => promotion.startDate > today);
+
+  if (active)
+    return (
+      <div className="grid">
+        <span className="text-sm text-muted-foreground line-through">
+          {money(service.priceCents)}
+        </span>
+        <span className="font-semibold text-[#146c43]">
+          {money(promotionPrice(service.priceCents, active))}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          até {describePeriod({ ...active, startDate: active.endDate })}
+        </span>
+      </div>
+    );
+
+  return (
+    <div className="grid">
+      <span>{money(service.priceCents)}</span>
+      {next && today && (
+        <span className="text-xs text-muted-foreground">
+          Promoção a partir de {describePeriod({ ...next, endDate: next.startDate })}
+        </span>
+      )}
+    </div>
   );
 }

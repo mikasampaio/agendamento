@@ -1,9 +1,10 @@
 'use client';
 
+import { AlertDialogFooter } from '../../../../components/ui/alert-dialog';
 import { Button } from '../../../../components/ui/button';
 import type { Professional, Service } from '../../../../lib/catalog';
-import { Drawer } from '../../../_components/drawer';
 import { ErrorBanner } from '../../../_components/feedback';
+import { PanelDialog } from '../../../_components/panel-dialog';
 
 export function DeactivateDialog({
   deactivate,
@@ -19,8 +20,8 @@ export function DeactivateDialog({
   onConfirm: () => void;
 }) {
   return (
-    <Drawer
-      modal
+    <PanelDialog
+      confirm
       title={`Desativar "${deactivate.item.name}"?`}
       locked={busy}
       onClose={onClose}
@@ -30,23 +31,30 @@ export function DeactivateDialog({
         mantidos.
       </p>
       <p>
-        {deactivate.item.futureReservationCount ?? 0} reserva(s) futura(s) preservada(s). Você
-        pode reativá-lo depois em Editar.
+        {deactivate.item.futureReservationCount ?? 0} reserva(s) futura(s) preservada(s). Você pode
+        reativá-lo depois em Editar.
       </p>
       <ErrorBanner error={error} />
-      <div className="form-actions">
-        <Button type="button" disabled={busy} onClick={onClose}>
+      <AlertDialogFooter>
+        <Button
+          type="button"
+          variant="outline"
+          className="rounded-full"
+          disabled={busy}
+          onClick={onClose}
+        >
           Voltar
         </Button>
         <Button
           type="button"
-          className="primary-action"
+          variant="destructive"
+          className="rounded-full"
           disabled={busy}
           onClick={onConfirm}
         >
           {busy ? 'Desativando…' : 'Desativar'}
         </Button>
-      </div>
-    </Drawer>
+      </AlertDialogFooter>
+    </PanelDialog>
   );
 }

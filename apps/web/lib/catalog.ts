@@ -1,6 +1,44 @@
+import type { BrazilianState } from './address';
 import { ApiError, api, manager } from './api';
 
-export type Establishment = { name: string; address: string; phone: string; timezone: string };
+/** Visão de gestão. Campos estruturados ficam nulos enquanto o endereço legado não for editado. */
+export type Establishment = {
+  name: string;
+  phone: string;
+  timezone: string;
+  /** Texto formatado pela API, exibido no app. */
+  address: string;
+  postalCode: string | null;
+  street: string | null;
+  number: string | null;
+  complement: string;
+  neighborhood: string | null;
+  city: string | null;
+  state: BrazilianState | null;
+};
+
+export type EstablishmentInput = {
+  name: string;
+  phone: string;
+  postalCode: string;
+  street: string;
+  number: string;
+  complement: string;
+  neighborhood: string;
+  city: string;
+  state: BrazilianState;
+};
+/** Promoção de serviço: datas civis no fuso da unidade, ambas inclusivas. */
+export type Promotion = {
+  kind: 'PERCENT' | 'AMOUNT';
+  /** PERCENT: 1–100. AMOUNT: centavos. */
+  value: number;
+  startDate: string;
+  endDate: string;
+};
+export type ManagedPromotion = Promotion & { id: string };
+export type PromotionInput = Promotion;
+
 export type Service = {
   id: string;
   name: string;
@@ -9,6 +47,8 @@ export type Service = {
   durationMinutes: number;
   active: boolean;
   futureReservationCount?: number;
+  /** Promoções não encerradas (fim ≥ hoje). */
+  promotions?: ManagedPromotion[];
 };
 export type Professional = {
   id: string;
@@ -18,7 +58,7 @@ export type Professional = {
   futureReservationCount?: number;
   serviceIds: string[];
 };
-export type ServiceInput = Omit<Service, 'id' | 'futureReservationCount'>;
+export type ServiceInput = Omit<Service, 'id' | 'futureReservationCount' | 'promotions'>;
 export type ProfessionalInput = Omit<Professional, 'id' | 'futureReservationCount'>;
 export type TimeInterval = { start: string; end: string };
 export type AvailabilityConfiguration = {

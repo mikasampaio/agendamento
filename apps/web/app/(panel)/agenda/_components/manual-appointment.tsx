@@ -1,20 +1,37 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation } from '@tanstack/react-query';
+import { Check, Search, UserRound } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import { z } from 'zod';
+import {
+  FormField,
+  fieldControlClass,
+  SelectField,
+  TextField,
+} from '../../../../components/form/form-field';
+import { Pagination } from '../../../../components/pagination';
+import { PhoneInput } from '../../../../components/phone-input';
 import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
-import { ApiError, api } from '../../../../lib/api';
+import { shortDate } from '../../../../lib/agenda';
+import { ApiError, isSessionError } from '../../../../lib/api';
 import {
   appointmentRequest,
   type ClientOption,
   type ManagementAppointment,
-  type Page,
-  type Slots,
 } from '../../../../lib/appointments';
+import { money } from '../../../../lib/catalog';
+import { useBookingSlots } from '../../../../lib/hooks/use-booking-slots';
 import { useCatalog } from '../../../../lib/hooks/use-catalog';
-import { keys } from '../../../../lib/query-keys';
-import { ClientSearch } from './client-search';
+import { useClientSearch } from '../../../../lib/hooks/use-client-search';
+import { usePolicy } from '../../../../lib/hooks/use-policy';
+import { formatPhone, isCompletePhone, phoneDigits } from '../../../../lib/phone';
+import { cn } from '../../../../lib/utils';
+import { ErrorBanner } from '../../../_components/feedback';
+import { useSession } from '../../_components/user-context';
 
 type ManualBody = {
   serviceId: string;
@@ -28,338 +45,560 @@ type ManualBody = {
     | { kind: 'WALK_IN'; name: string; phone: string };
 };
 
-const pendingCreations = new Map<string, { body: ManualBody; key: string }>();
+type Attempt = { body: ManualBody; key: string };
+
+/**
+ * Tentativa cuja resposta não chegou (timeout/5xx). Fica em memória por gestor até ser recuperada
+ * com a MESMA chave de idempotência; nunca se cria outra chave para o mesmo pedido.
+ */
+const pendingCreations = new Map<string, Attempt>();
 
 export const hasPendingManualCreation = (managerId: string) => pendingCreations.has(managerId);
+
+const clientShape = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  phone: z.string(),
+});
+
+const manualSchema = z
+  .object({
+    kind: z.enum(['REGISTERED', 'WALK_IN']),
+    client: clientShape.nullable(),
+    walkInName: z.string(),
+    walkInPhone: z.string(),
+    serviceId: z.string().min(1, 'Selecione o serviço.'),
+    professionalId: z.string().min(1, 'Selecione o profissional.'),
+    date: z.string().min(1, 'Informe a data.'),
+    startAt: z.string().min(1, 'Escolha um horário.'),
+  })
+  .superRefine((data, context) => {
+    if (data.kind === 'REGISTERED' && !data.client)
+      context.addIssue({
+        code: 'custom',
+        path: ['client'],
+        message: 'Selecione a conta do cliente.',
+      });
+
+    if (data.kind === 'WALK_IN' && data.walkInName.trim().length < 2)
+      context.addIssue({
+        code: 'custom',
+        path: ['walkInName'],
+        message: 'Informe o nome do cliente.',
+      });
+
+    if (data.kind === 'WALK_IN' && !isCompletePhone(data.walkInPhone))
+      context.addIssue({
+        code: 'custom',
+        path: ['walkInPhone'],
+        message: 'Informe DDD e número completos.',
+      });
+  });
+
+type ManualValues = z.infer<typeof manualSchema>;
 
 export function ManualAppointment({
   managerId,
   initialSelection,
   onCreated,
   onLocked,
-  onError,
+  onCancel,
 }: {
   managerId: string;
   initialSelection?: { professionalId: string; date: string; localTime: string };
   onCreated: (appointment: ManagementAppointment) => void;
   onLocked: (locked: boolean) => void;
-  onError: (error: unknown) => void;
+  onCancel: () => void;
 }) {
-  const queryClient = useQueryClient();
-  const catalogQuery = useCatalog();
-
-  const services = (catalogQuery.data?.services ?? []).filter(({ active }) => active);
-  const professionals = (catalogQuery.data?.professionals ?? []).filter(({ active }) => active);
-  const loading = catalogQuery.isPending;
-
-  const [busy, setBusy] = useState(false);
+  const { onSessionExpired } = useSession();
+  const catalog = useCatalog();
+  const policy = usePolicy();
+  const pending = useRef<Attempt | null>(pendingCreations.get(managerId) ?? null);
   const [uncertain, setUncertain] = useState(pendingCreations.has(managerId));
-  const [kind, setKind] = useState<'REGISTERED' | 'WALK_IN'>('REGISTERED');
-  const [search, setSearch] = useState('');
-  const [clients, setClients] = useState<Page<{ clients: ClientOption[] }> | null>(null);
-  const [client, setClient] = useState<ClientOption | null>(null);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [serviceId, setServiceId] = useState('');
-  const [professionalId, setProfessionalId] = useState(initialSelection?.professionalId ?? '');
-  const [date, setDate] = useState(initialSelection?.date ?? '');
-  const [slots, setSlots] = useState<Slots | null>(null);
-  const [selected, setSelected] = useState('');
-  const [error, setError] = useState('');
-  const pending = useRef<{ body: ManualBody; key: string } | null>(
-    pendingCreations.get(managerId) ?? null,
-  );
-  const running = useRef(false);
-  const service = services.find(({ id }) => id === serviceId);
 
-  const fail = useCallback(
-    (cause: unknown) => {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível concluir.');
-      onError(cause);
+  const services = (catalog.data?.services ?? []).filter(({ active }) => active);
+  const professionals = (catalog.data?.professionals ?? []).filter(({ active }) => active);
+
+  const {
+    control,
+    register,
+    handleSubmit,
+    setValue,
+    formState: { errors, isDirty },
+  } = useForm<ManualValues>({
+    resolver: zodResolver(manualSchema),
+    defaultValues: {
+      kind: 'REGISTERED',
+      client: null,
+      walkInName: '',
+      walkInPhone: '',
+      serviceId: '',
+      professionalId: initialSelection?.professionalId ?? '',
+      date: initialSelection?.date ?? '',
+      startAt: '',
     },
-    [onError],
-  );
+  });
+
+  const [kind, client, serviceId, professionalId, date, startAt] = useWatch({
+    control,
+    name: ['kind', 'client', 'serviceId', 'professionalId', 'date', 'startAt'],
+  });
+
+  const service = services.find(({ id }) => id === serviceId);
+  const professional = professionals.find(({ id }) => id === professionalId);
+  const qualified = professionals.filter(({ serviceIds }) => serviceIds.includes(serviceId));
+  const slots = useBookingSlots(serviceId, professionalId, date);
+  const chosen = slots.data?.slots.find((slot) => slot.startAt === startAt);
+  const ready = Boolean(serviceId && professionalId && date);
+  const available = ready ? (slots.data?.slots ?? []) : [];
+  const slotGroups = (
+    [
+      ['SCHEDULE', 'Expediente'],
+      ['USUAL', 'Horário habitual (dia de folga)'],
+      ['EXTRA', 'Fora do expediente (encaixe)'],
+    ] as const
+  ).map(([kind, label]) => ({
+    label,
+    options: available
+      .filter((slot) => slot.kind === kind)
+      .map((slot) => ({ value: slot.startAt, label: slot.localTime })),
+  }));
+  const slotOptions = available;
+  const slotPlaceholder = !ready
+    ? 'Escolha serviço, profissional e data'
+    : slots.isFetching
+      ? 'Buscando horários…'
+      : slotOptions.length
+        ? 'Selecione o horário'
+        : 'Nenhum horário disponível nesta data';
+  const slotHelper =
+    chosen && chosen.kind !== 'SCHEDULE'
+      ? 'Fora do expediente: será registrado como encaixe do gestor.'
+      : initialSelection &&
+          ready &&
+          slots.data &&
+          !slots.data.slots.some((slot) => slot.localTime === initialSelection.localTime)
+        ? `${initialSelection.localTime} não comporta este serviço. Escolha outro horário.`
+        : undefined;
+  const pricing = slots.data?.pricing ?? null;
+
+  const create = useMutation({
+    mutationFn: (attempt: Attempt) =>
+      appointmentRequest<ManagementAppointment>('', attempt.body, 'POST', attempt.key),
+  });
+
+  const busy = create.isPending;
 
   useEffect(() => {
     onLocked(busy || uncertain);
   }, [busy, uncertain, onLocked]);
 
+  // Data padrão: hoje no fuso da unidade (vindo da API), salvo quando a grade já sugeriu uma data.
   useEffect(() => {
-    if (!catalogQuery.data) return;
+    if (policy.data?.today && !initialSelection?.date)
+      setValue('date', policy.data.today, { shouldDirty: false });
+  }, [policy.data?.today, initialSelection?.date, setValue]);
 
-    const activeServices = catalogQuery.data.services.filter(({ active }) => active);
-    const activeProfessionals = catalogQuery.data.professionals.filter(({ active }) => active);
+  // Horário clicado na grade: pré-seleciona quando a consulta devolver esse horário.
+  const preselected = useRef(false);
 
-    setServiceId((current) =>
-      activeServices.some((item) => item.id === current) ? current : '',
-    );
-    setProfessionalId((current) =>
-      activeProfessionals.some((item) => item.id === current) ? current : '',
-    );
-    setSlots(null);
-    setSelected('');
-  }, [catalogQuery.data]);
+  useEffect(() => {
+    if (preselected.current || !initialSelection || !slots.data) return;
 
-  async function task(action: () => Promise<void>) {
-    if (running.current) return;
+    preselected.current = true;
 
-    running.current = true;
-    setBusy(true);
-    setError('');
+    const match = slots.data.slots.find((slot) => slot.localTime === initialSelection.localTime);
+
+    if (match) setValue('startAt', match.startAt, { shouldDirty: true });
+  }, [initialSelection, slots.data, setValue]);
+
+  async function run(attempt: Attempt) {
+    pending.current = attempt;
+    pendingCreations.set(managerId, attempt);
 
     try {
-      await action();
+      const created = await create.mutateAsync(attempt);
+
+      pending.current = null;
+      pendingCreations.delete(managerId);
+      setUncertain(false);
+      onCreated(created);
     } catch (cause) {
-      fail(cause);
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
-  }
+      if (isSessionError(cause)) onSessionExpired();
 
-  async function findClients(page = 1) {
-    await task(async () => {
-      const result = await appointmentRequest<Page<{ clients: ClientOption[] }>>(
-        `/clients?${new URLSearchParams({ search, page: String(page), pageSize: '10' })}`,
-      );
-      setClients(result);
-    });
-  }
-
-  async function confirm(recover = false) {
-    const body: ManualBody | null =
-      service && professionalId && selected && (kind === 'WALK_IN' || client)
-        ? {
-            serviceId,
-            professionalId,
-            startAt: selected,
-            expectedServiceName: service.name,
-            expectedPriceCents: service.priceCents,
-            expectedDurationMinutes: service.durationMinutes,
-            customer:
-              kind === 'REGISTERED' && client
-                ? { kind: 'REGISTERED', clientId: client.id }
-                : { kind: 'WALK_IN', name: name.trim(), phone: phone.trim() },
-          }
-        : null;
-    const attempt = recover ? pending.current : body ? { body, key: crypto.randomUUID() } : null;
-
-    if (!attempt || (!recover && pending.current)) return;
-
-    await task(async () => {
-      pending.current = attempt;
-      pendingCreations.set(managerId, attempt);
-
-      try {
-        const result = await appointmentRequest<ManagementAppointment>(
-          '',
-          attempt.body,
-          'POST',
-          attempt.key,
-        );
+      // Erro determinístico (4xx): a reserva não foi criada; libera nova tentativa.
+      if (cause instanceof ApiError && cause.status >= 400 && cause.status < 500) {
         pending.current = null;
         pendingCreations.delete(managerId);
         setUncertain(false);
-        setSelected('');
-        setSlots(null);
-        onCreated(result);
-      } catch (cause) {
-        if (cause instanceof ApiError && cause.status >= 400 && cause.status < 500) {
-          pending.current = null;
-          pendingCreations.delete(managerId);
-          setUncertain(false);
-        } else setUncertain(true);
+      } else setUncertain(true);
+    }
+  }
 
-        throw cause;
-      }
+  function confirm(values: ManualValues) {
+    if (pending.current || !service) return;
+
+    return run({
+      key: crypto.randomUUID(),
+      body: {
+        serviceId: values.serviceId,
+        professionalId: values.professionalId,
+        startAt: values.startAt,
+        expectedServiceName: service.name,
+        // Preço da data escolhida (promoção incluída), calculado pela API junto dos horários.
+        expectedPriceCents: pricing?.priceCents ?? service.priceCents,
+        expectedDurationMinutes: service.durationMinutes,
+        customer:
+          values.kind === 'REGISTERED' && values.client
+            ? { kind: 'REGISTERED', clientId: values.client.id }
+            : {
+                kind: 'WALK_IN',
+                name: values.walkInName.trim(),
+                phone: phoneDigits(values.walkInPhone),
+              },
+      },
     });
   }
 
-  const resetSlots = () => {
-    setSlots(null);
-    setSelected('');
-  };
+  const error =
+    create.error && !isSessionError(create.error)
+      ? create.error instanceof Error
+        ? create.error.message
+        : 'Não foi possível criar o agendamento.'
+      : '';
 
   return (
-    <section aria-labelledby="manual-title">
-      <h3 id="manual-title" className="sr-only">
-        Novo agendamento manual
-      </h3>
-      <p>
-        Mesma janela do app: antecedência mínima de 1 hora e início até 30 dias. O horário é
-        revalidado na confirmação.
-      </p>
-      {initialSelection && (
-        <p>
-          Horário pretendido: {initialSelection.date} às {initialSelection.localTime}. Consulte a
-          disponibilidade para o serviço escolhido.
+    <form
+      noValidate
+      data-dirty={isDirty}
+      className="grid gap-6 text-base leading-6"
+      onSubmit={(event) => void handleSubmit(confirm)(event)}
+    >
+      {uncertain && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#fedf89] bg-[#fffaeb] px-4 py-3 text-sm"
+        >
+          <span>
+            A resposta não chegou. Recupere esta tentativa antes de criar outra, para não duplicar.
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            className="rounded-full"
+            disabled={busy}
+            onClick={() => pending.current && void run(pending.current)}
+          >
+            {busy ? 'Recuperando…' : 'Recuperar tentativa'}
+          </Button>
+        </div>
+      )}
+
+      <ErrorBanner error={error} />
+
+      {catalog.isPending && (
+        <p role="status" className="text-muted-foreground">
+          Carregando catálogo…
         </p>
       )}
-      {loading && <p role="status">Carregando catálogo…</p>}
-      {error && <p role="alert">{error}</p>}
-      {uncertain && (
-        <>
-          <p role="alert">
-            Resultado incerto. Mantenha esta página aberta e recupere a mesma tentativa antes de
-            criar outra.
-          </p>
-          <Button type="button" disabled={busy} onClick={() => void confirm(true)}>
-            Recuperar criação incerta
-          </Button>
-        </>
-      )}
-      <fieldset disabled={loading || busy || uncertain}>
-        <legend>Cliente e serviço</legend>
-        <Button
-          type="button"
-          onClick={() => void queryClient.invalidateQueries({ queryKey: keys.catalog() })}
-        >
-          Atualizar catálogo
-        </Button>
-        {!loading && !services.length && (
-          <p>Nenhum serviço ativo disponível. Configure o catálogo primeiro.</p>
-        )}
-        <ClientSearch
-          kind={kind}
-          onKindChange={setKind}
-          search={search}
-          onSearchChange={(value) => {
-            setSearch(value);
-            setClients(null);
-            setClient(null);
-          }}
-          clients={clients}
-          client={client}
-          onClientSelect={setClient}
-          name={name}
-          onNameChange={setName}
-          phone={phone}
-          onPhoneChange={setPhone}
-          onSearch={findClients}
-        />
-        <label>
-          Serviço
-          <select
-            value={serviceId}
-            onChange={(event) => {
-              setServiceId(event.target.value);
-              setProfessionalId(
-                professionals.some(
-                  (professional) =>
-                    professional.id === initialSelection?.professionalId &&
-                    professional.serviceIds.includes(event.target.value),
-                )
-                  ? (initialSelection?.professionalId ?? '')
-                  : '',
-              );
-              resetSlots();
-            }}
-          >
-            <option value="">Selecione</option>
-            {services.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name} · {money(item.priceCents)} · {item.durationMinutes} min
-              </option>
+
+      <fieldset className="grid min-w-0 gap-6" disabled={busy || uncertain || catalog.isPending}>
+        <Section title="Cliente">
+          <fieldset className="grid grid-cols-2 gap-2">
+            <legend className="sr-only">Tipo de cliente</legend>
+            {(
+              [
+                ['REGISTERED', 'Cliente com conta'],
+                ['WALK_IN', 'Cliente de balcão'],
+              ] as const
+            ).map(([value, label]) => (
+              <label
+                key={value}
+                className="flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-input bg-white px-4 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground has-[:checked]:border-primary has-[:checked]:bg-accent has-[:checked]:text-accent-foreground has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/15"
+              >
+                <input type="radio" value={value} className="sr-only" {...register('kind')} />
+                {label}
+              </label>
             ))}
-          </select>
-        </label>
-        <label>
-          Profissional
-          <select
-            value={professionalId}
-            onChange={(event) => {
-              setProfessionalId(event.target.value);
-              resetSlots();
-            }}
-          >
-            <option value="">Selecione</option>
-            {professionals
-              .filter(({ serviceIds }) => serviceIds.includes(serviceId))
-              .map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-          </select>
-        </label>
-        <label>
-          Data no fuso do estabelecimento
-          <Input
-            type="date"
-            value={date}
-            onChange={(event) => {
-              setDate(event.target.value);
-              resetSlots();
-            }}
-          />
-        </label>
-        <Button
-          type="button"
-          disabled={!serviceId || !professionalId || !date}
-          onClick={() =>
-            void task(async () => {
-              resetSlots();
-              const result = await api<Slots>(
-                `/availability/slots?${new URLSearchParams({ serviceId, professionalId, date })}`,
-                undefined,
-                'GET',
-              );
-              setSlots(result);
-              setSelected(
-                result.slots.find((slot) => slot.localTime === initialSelection?.localTime)
-                  ?.startAt ?? '',
-              );
-            })
-          }
-        >
-          Buscar horários disponíveis
-        </Button>
-        {initialSelection &&
-          slots &&
-          !slots.slots.some((slot) => slot.localTime === initialSelection.localTime) && (
-            <p role="status">
-              O horário pretendido não está disponível para o serviço escolhido. Selecione outro
-              horário retornado pela consulta.
+          </fieldset>
+
+          {kind === 'REGISTERED' ? (
+            <Controller
+              control={control}
+              name="client"
+              render={({ field }) => (
+                <ClientPicker
+                  value={field.value}
+                  onChange={(value) => field.onChange(value)}
+                  error={errors.client?.message}
+                />
+              )}
+            />
+          ) : (
+            <div className="grid gap-5 sm:grid-cols-2">
+              <TextField
+                label="Nome"
+                required
+                maxLength={100}
+                autoComplete="off"
+                error={errors.walkInName?.message}
+                {...register('walkInName')}
+              />
+              <Controller
+                control={control}
+                name="walkInPhone"
+                render={({ field }) => (
+                  <FormField label="Telefone" required error={errors.walkInPhone?.message}>
+                    {(controlProps) => (
+                      <PhoneInput
+                        {...controlProps}
+                        ref={field.ref}
+                        name={field.name}
+                        value={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        className={fieldControlClass}
+                      />
+                    )}
+                  </FormField>
+                )}
+              />
+              <p className="text-sm text-muted-foreground sm:col-span-2">
+                O contato fica só nesta reserva; não cria nem vincula conta.
+              </p>
+            </div>
+          )}
+        </Section>
+
+        <Section title="Serviço e horário">
+          {!catalog.isPending && !services.length && (
+            <p className="text-sm text-muted-foreground">
+              Nenhum serviço ativo. Cadastre ou reative um serviço primeiro.
             </p>
           )}
-        {slots && !slots.slots.length && <p>Nenhum horário disponível nesta data.</p>}
-        {slots && (
-          <label>
-            Horário ({slots.timezone})
-            <select value={selected} onChange={(event) => setSelected(event.target.value)}>
-              <option value="">Selecione</option>
-              {slots.slots.map((slot) => (
-                <option key={slot.startAt} value={slot.startAt}>
-                  {slot.localTime}
-                </option>
-              ))}
-            </select>
-          </label>
+
+          <SelectField
+            label="Serviço"
+            required
+            placeholder="Selecione o serviço"
+            options={services.map((item) => ({
+              value: item.id,
+              label: `${item.name} · ${money(item.priceCents)} · ${item.durationMinutes} min`,
+            }))}
+            error={errors.serviceId?.message}
+            {...register('serviceId', {
+              onChange: (event) => {
+                const nextService = event.target.value as string;
+                const keep = professionals.some(
+                  (item) => item.id === professionalId && item.serviceIds.includes(nextService),
+                );
+
+                if (!keep) setValue('professionalId', '');
+                setValue('startAt', '');
+              },
+            })}
+          />
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <SelectField
+              label="Profissional"
+              required
+              placeholder={serviceId ? 'Selecione' : 'Escolha o serviço antes'}
+              disabled={!serviceId}
+              options={qualified.map((item) => ({ value: item.id, label: item.name }))}
+              error={errors.professionalId?.message}
+              {...register('professionalId', { onChange: () => setValue('startAt', '') })}
+            />
+            <TextField
+              label="Data"
+              required
+              type="date"
+              min={policy.data?.today}
+              max={policy.data?.maximumDate}
+              error={errors.date?.message}
+              {...register('date', { onChange: () => setValue('startAt', '') })}
+            />
+          </div>
+
+          <SelectField
+            label="Horário"
+            required
+            placeholder={slotPlaceholder}
+            disabled={!ready || slots.isFetching}
+            groups={slotGroups}
+            helper={slotHelper}
+            error={errors.startAt?.message ?? (slots.isError ? slots.error.message : undefined)}
+            {...register('startAt')}
+          />
+        </Section>
+
+        {service && chosen && (
+          <div className="grid gap-1 rounded-xl border bg-[#fafbfc] p-4">
+            <p className="font-semibold">Resumo</p>
+            <p className="text-sm">
+              {kind === 'REGISTERED'
+                ? (client?.name ?? 'Cliente não selecionado')
+                : 'Cliente de balcão'}{' '}
+              · {service.name} com {professional?.name} · {shortDate(date)} às {chosen.localTime} (
+              {slots.data?.timezone}) · {service.durationMinutes} min
+            </p>
+            <p className="text-sm">
+              Valor:{' '}
+              {pricing && pricing.discountCents > 0 ? (
+                <>
+                  <span className="text-muted-foreground line-through">
+                    {money(pricing.listPriceCents)}
+                  </span>{' '}
+                  <strong className="text-[#146c43]">{money(pricing.priceCents)}</strong> (promoção
+                  nesta data)
+                </>
+              ) : (
+                <strong>{money(pricing?.priceCents ?? service.priceCents)}</strong>
+              )}
+            </p>
+          </div>
         )}
-        {service && selected && (
-          <p>
-            Revise: {kind === 'REGISTERED' ? (client?.name ?? 'Selecione uma conta') : name} ·{' '}
-            {service.name} · {professionals.find(({ id }) => id === professionalId)?.name} ·{' '}
-            {slots?.date} às {slots?.slots.find((slot) => slot.startAt === selected)?.localTime} (
-            {slots?.timezone}) · {service.durationMinutes} min · {money(service.priceCents)}.
-          </p>
-        )}
-        <Button
-          type="button"
-          disabled={
-            !selected ||
-            (kind === 'REGISTERED' ? !client : name.trim().length < 2 || phone.trim().length < 8)
-          }
-          onClick={() => void confirm()}
-        >
-          Confirmar agendamento manual
-        </Button>
+
+        <div className="flex flex-col-reverse gap-3 border-t pt-4 sm:flex-row sm:justify-end">
+          <Button type="button" variant="outline" className="rounded-full" onClick={onCancel}>
+            Cancelar
+          </Button>
+          <Button type="submit" className="rounded-full">
+            {busy ? 'Confirmando…' : 'Confirmar agendamento'}
+          </Button>
+        </div>
       </fieldset>
-      {busy && <p role="status">Processando…</p>}
+    </form>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="grid min-w-0 gap-4">
+      <h3 className="font-semibold">{title}</h3>
+      {children}
     </section>
   );
 }
 
-function money(cents: number) {
-  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
+/** Busca de contas CLIENT (gestor). Resultado vira cartão selecionável; nunca cria conta. */
+function ClientPicker({
+  value,
+  onChange,
+  error,
+}: {
+  value: ClientOption | null;
+  onChange: (client: ClientOption | null) => void;
+  error?: string;
+}) {
+  const [search, setSearch] = useState('');
+  const [term, setTerm] = useState('');
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setTerm(search);
+      setPage(1);
+    }, 300);
+
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const clients = useClientSearch(term, page);
+
+  if (value)
+    return (
+      <div className="flex items-center gap-3 rounded-xl border border-primary/40 bg-accent px-4 py-3">
+        <span className="grid size-9 flex-none place-items-center rounded-full bg-white">
+          <UserRound className="size-4 text-primary" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold">{value.name}</p>
+          <p className="truncate text-sm text-muted-foreground">
+            {value.email} · {formatPhone(value.phone)}
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          className="rounded-full bg-white"
+          onClick={() => onChange(null)}
+        >
+          Trocar
+        </Button>
+      </div>
+    );
+
+  return (
+    <div className="grid min-w-0 gap-3">
+      <FormField
+        label="Buscar cliente"
+        required
+        error={error}
+        helper="Nome, e-mail ou telefone (2+ caracteres)."
+      >
+        {(controlProps) => (
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              {...controlProps}
+              type="search"
+              maxLength={100}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className={cn(fieldControlClass, 'pl-11!')}
+            />
+          </div>
+        )}
+      </FormField>
+
+      {clients.isFetching && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Buscando…
+        </p>
+      )}
+      {clients.isError && <ErrorBanner error={clients.error.message} />}
+
+      {clients.data && term.trim().length >= 2 && (
+        <>
+          {!clients.data.clients.length ? (
+            <p className="text-sm text-muted-foreground">
+              Nenhum cliente encontrado. Sem conta? Use “Cliente de balcão”.
+            </p>
+          ) : (
+            <ul className="grid min-w-0 gap-2" aria-label="Clientes encontrados">
+              {clients.data.clients.map((candidate) => (
+                <li key={candidate.id} className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => onChange(candidate)}
+                    className="flex w-full cursor-pointer items-center gap-3 rounded-xl border bg-white px-4 py-2.5 text-left transition-colors hover:border-primary hover:bg-accent"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{candidate.name}</span>
+                      <span className="block truncate text-sm text-muted-foreground">
+                        {candidate.email} · {formatPhone(candidate.phone)}
+                      </span>
+                    </span>
+                    <Check className="size-4 text-muted-foreground" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Pagination
+            page={clients.data.page}
+            pageSize={clients.data.pageSize}
+            total={clients.data.total}
+            label="clientes"
+            onPage={setPage}
+          />
+        </>
+      )}
+    </div>
+  );
 }

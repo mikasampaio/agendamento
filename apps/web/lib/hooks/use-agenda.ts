@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { appointmentRequest, type DailyAgenda } from '../appointments';
 import { keys } from '../query-keys';
+import { useUnitId } from '../unit-context';
 
 export function useAgenda(filters: {
   date: string;
@@ -8,10 +9,13 @@ export function useAgenda(filters: {
   professionalId: string;
   status: string;
 }) {
+  const unitId = useUnitId();
+
   return useQuery({
-    queryKey: keys.agenda(filters),
+    queryKey: keys.agenda({ ...filters, unitId }),
     queryFn: () => {
       const params = new URLSearchParams({
+        unitId: String(unitId),
         date: filters.date,
         page: String(filters.page),
         pageSize: '20',

@@ -1,163 +1,139 @@
 'use client';
 
+import { CalendarX2, ChevronRight, Search, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
+import { Pagination } from '../../../../components/pagination';
 import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
-import type { AppointmentStatus, DailyAgenda } from '../../../../lib/appointments';
+import { customerName, localClock } from '../../../../lib/agenda';
+import type { DailyAgenda } from '../../../../lib/appointments';
 import { StatusBadge } from '../../../_components/panel-ui';
-
-const statusNames: Record<AppointmentStatus, string> = {
-  CONFIRMED: 'Confirmado',
-  CANCELLED: 'Cancelado',
-  COMPLETED: 'Concluído',
-  NO_SHOW: 'Não compareceu',
-};
 
 export function AgendaList({
   agenda,
-  hidden,
   locked,
   page,
   onPage,
   onOpenDetail,
-  status,
-  onStatusChange,
+  filtered,
 }: {
   agenda: DailyAgenda;
-  hidden: boolean;
   locked: boolean;
   page: number;
   onPage: (page: number) => void;
   onOpenDetail: (id: string) => void;
-  status: string;
-  onStatusChange: (status: string) => void;
+  /** Há filtro de profissional/status ativo (muda o texto do estado vazio). */
+  filtered: boolean;
 }) {
   const [search, setSearch] = useState('');
 
-  const filtered = agenda.appointments.filter((item) =>
-    (item.client?.name ?? item.walkInContact?.name ?? 'Balcão')
-      .toLocaleLowerCase('pt-BR')
-      .includes(search.toLocaleLowerCase('pt-BR')),
+  const term = search.trim().toLocaleLowerCase('pt-BR');
+  const visible = agenda.appointments.filter((item) =>
+    customerName(item).toLocaleLowerCase('pt-BR').includes(term),
   );
 
   return (
-    <>
-      <div hidden={hidden} className="agenda-list">
-        <div className="table-toolbar">
-          <label>
-            <span className="sr-only">Buscar cliente nesta página</span>
-            <Input
-              type="search"
-              placeholder="Buscar cliente nesta página"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </label>
-          <label>
-            <span className="sr-only">Status</span>
-            <select
-              value={status}
-              disabled={locked}
-              onChange={(event) => onStatusChange(event.target.value)}
-            >
-              <option value="">Todos os status</option>
-              {Object.entries(statusNames).map(([value, label]) => (
-                <option value={value} key={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <small>{agenda.total} agendamento(s)</small>
+    <div className="overflow-hidden rounded-xl border bg-white shadow-xs">
+      <div className="flex flex-col gap-3 border-b px-5 py-4 md:flex-row md:items-center md:justify-between md:px-6">
+        <div className="relative md:w-80">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            aria-label="Buscar cliente nesta página"
+            placeholder="Buscar cliente nesta página"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className="min-h-11! bg-white! pl-11! text-base!"
+          />
         </div>
-        <table className="panel-table">
+        <p className="text-sm text-muted-foreground">{agenda.total} agendamento(s) no dia</p>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[760px] border-collapse text-left">
           <caption className="sr-only">
             Agendamentos de {agenda.date}, página {agenda.page}
           </caption>
-          <thead>
+          <thead className="bg-[#fafbfc] text-sm text-muted-foreground">
             <tr>
-              <th scope="col">Horário</th>
-              <th scope="col">Cliente</th>
-              <th scope="col">Serviço</th>
-              <th scope="col">Profissional</th>
-              <th scope="col">Status</th>
-              <th scope="col">
+              {['Horário', 'Cliente', 'Serviço', 'Profissional', 'Status'].map((title) => (
+                <th key={title} scope="col" className="px-5 py-3 font-semibold first:md:pl-6">
+                  {title}
+                </th>
+              ))}
+              <th scope="col" className="w-16 px-5 py-3">
                 <span className="sr-only">Ações</span>
               </th>
             </tr>
           </thead>
-          <tbody>
-            {filtered.map((item) => (
-              <tr key={item.id}>
-                <td data-label="Horário">
-                  {item.localTime} –{' '}
-                  {new Intl.DateTimeFormat('pt-BR', {
-                    timeZone: agenda.timezone,
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  }).format(new Date(item.endAt))}
-                  <small>{item.service.durationMinutes} min</small>
+          <tbody className="divide-y">
+            {visible.map((item) => (
+              <tr key={item.id} className="transition-colors hover:bg-[#fafbfc]">
+                <td className="px-5 py-4 tabular-nums md:pl-6">
+                  <p className="font-semibold">
+                    {item.localTime}–{localClock(item.endAt, agenda.timezone)}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {item.service.durationMinutes} min
+                  </p>
                 </td>
-                <td data-label="Cliente">
-                  {item.client?.name ?? item.walkInContact?.name ?? 'Balcão'}
-                </td>
-                <td data-label="Serviço">
-                  {item.service.name}
+                <td className="px-5 py-4 font-semibold">{customerName(item)}</td>
+                <td className="px-5 py-4">
+                  <p>{item.service.name}</p>
                   {item.catalogWarnings.length > 0 && (
-                    <small>Atenção: cadastro desativado</small>
+                    <p className="flex items-center gap-1 text-sm text-[#b54708]">
+                      <TriangleAlert className="size-3.5" aria-hidden="true" />
+                      Cadastro desativado
+                    </p>
                   )}
                 </td>
-                <td data-label="Profissional">{item.professional.name}</td>
-                <td data-label="Status">
+                <td className="px-5 py-4">{item.professional.name}</td>
+                <td className="px-5 py-4">
                   <StatusBadge status={item.status} />
                 </td>
-                <td>
+                <td className="px-5 py-4 text-right">
                   <Button
                     type="button"
-                    className="text-action"
+                    variant="ghost"
+                    className="size-10! min-h-0! rounded-full! border-0! bg-transparent! p-0! text-muted-foreground! hover:bg-muted! hover:text-foreground!"
                     disabled={locked}
+                    aria-label={`Ver detalhes de ${customerName(item)} às ${item.localTime}`}
                     onClick={() => onOpenDetail(item.id)}
                   >
-                    Ver detalhes
-                    <span className="sr-only">
-                      {' '}
-                      de {item.client?.name ?? item.walkInContact?.name ?? 'balcão'} às{' '}
-                      {item.localTime}
-                    </span>
+                    <ChevronRight className="size-5" aria-hidden="true" />
                   </Button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-        {search && !filtered.length && (
-          <p className="table-empty" role="status">
-            Nenhum cliente encontrado nesta página.
+      </div>
+
+      {visible.length === 0 && (
+        <div className="grid place-items-center gap-2 border-t px-6 py-12 text-center">
+          <CalendarX2 className="size-6 text-muted-foreground" aria-hidden="true" />
+          <p className="font-semibold">
+            {search
+              ? 'Nenhum cliente encontrado nesta página'
+              : filtered
+                ? 'Nenhum agendamento para os filtros'
+                : 'Nenhum agendamento para este dia'}
           </p>
-        )}
-      </div>
-      {agenda.total > agenda.pageSize && (
-        <p role="status">
-          Página {page}: exibindo {agenda.appointments.length} de {agenda.total} agendamentos. Use
-          a paginação para consultar os demais.
-        </p>
+        </div>
       )}
-      <div className="agenda-pagination" hidden={agenda.total <= agenda.pageSize}>
-        <Button
-          type="button"
-          disabled={locked || page <= 1}
-          onClick={() => onPage(page - 1)}
-        >
-          Agendamentos anteriores
-        </Button>
-        <Button
-          type="button"
-          disabled={locked || page * agenda.pageSize >= agenda.total}
-          onClick={() => onPage(page + 1)}
-        >
-          Próximos agendamentos
-        </Button>
-      </div>
-    </>
+
+      <Pagination
+        className="border-t px-5 py-3 md:px-6"
+        page={page}
+        pageSize={agenda.pageSize}
+        total={agenda.total}
+        disabled={locked}
+        label="agendamentos"
+        onPage={onPage}
+      />
+    </div>
   );
 }

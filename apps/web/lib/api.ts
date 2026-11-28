@@ -3,7 +3,7 @@ export type User = {
   name: string;
   phone: string;
   email: string;
-  role: 'CLIENT' | 'MANAGER';
+  role: 'CLIENT' | 'MANAGER' | 'OWNER';
 };
 const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 export class ApiError extends Error {
@@ -36,6 +36,9 @@ async function send<T>(
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    // 204 não tem corpo: é sucesso completo, não resposta interrompida.
+    if (response.status === 204) return null as T;
+
     const data = await response.json().catch(() => {
       if (response.ok)
         throw new ApiError(0, 'Resposta interrompida. Recupere a tentativa antes de enviar outra.');

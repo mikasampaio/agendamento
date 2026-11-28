@@ -1,12 +1,21 @@
+/** Chaves por unidade: trocar a unidade selecionada consulta os dados dela. */
 export const keys = {
-  policy: () => ['policy'] as const,
-  agenda: (filters: { date: string; page: number; professionalId: string; status: string }) =>
-    ['agenda', filters] as const,
-  attention: (page: number) => ['attention', page] as const,
-  professionals: () => ['professionals'] as const,
-  catalog: () => ['catalog'] as const,
+  policy: (unitId: number) => ['policy', unitId] as const,
+  agenda: (filters: {
+    unitId: number;
+    date: string;
+    page: number;
+    professionalId: string;
+    status: string;
+  }) => ['agenda', filters] as const,
+  attention: (unitId: number, page: number) => ['attention', unitId, page] as const,
+  professionals: (unitId: number) => ['professionals', unitId] as const,
+  catalog: (unitId: number) => ['catalog', unitId] as const,
   availability: (professionalId: string) => ['availability', professionalId] as const,
   appointment: (id: string) => ['appointment', id] as const,
   appointmentSlots: (appointmentId: string, date: string) =>
     ['appointment', appointmentId, 'slots', date] as const,
+  units: () => ['units'] as const,
+  unitManagers: (unitId: number) => ['units', unitId, 'managers'] as const,
+  managerAccounts: () => ['manager-accounts'] as const,
 } as const;

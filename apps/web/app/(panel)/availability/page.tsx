@@ -1,7 +1,7 @@
-import { CatalogManager } from '../_components/catalog/catalog-manager';
+import { Availability } from './_components/availability';
 
 export const metadata = { title: 'Expedientes | Barbearia' };
 
 export default function AvailabilityPage() {
-  return <CatalogManager view="availability" />;
+  return <Availability />;
 }
