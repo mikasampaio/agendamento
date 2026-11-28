@@ -1,6 +1,8 @@
 ---
+
 paths:
-  - "apps/web/**"
+- "apps/web/**"
+
 ---
 
 # Painel (Next.js)

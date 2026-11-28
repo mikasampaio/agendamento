@@ -1,6 +1,8 @@
 ---
+
 paths:
-  - "apps/api/**"
+- "apps/api/**"
+
 ---
 
 # API (NestJS + Prisma)

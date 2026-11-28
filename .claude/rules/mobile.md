@@ -1,6 +1,8 @@
 ---
+
 paths:
-  - "apps/mobile/**"
+- "apps/mobile/**"
+
 ---
 
 # App do cliente (Expo)

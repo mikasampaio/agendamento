@@ -10,15 +10,15 @@ Regras por projeto ficam em `.claude/rules/` e carregam ao trabalhar nos arquivo
 
 ## Onde está cada coisa
 
-| Caminho              | Conteúdo                                                                        |
-| -------------------- | ------------------------------------------------------------------------------- |
-| `apps/api`           | NestJS 11 + Prisma 7. Autoridade de regras, preços, disponibilidade e status    |
-| `apps/web`           | Painel do gestor, Next.js 16 (App Router), shadcn/ui, TanStack Query            |
-| `apps/mobile`        | App do cliente, Expo SDK 55, expo-router, TanStack Query, SecureStore           |
-| `docs/architecture.md` | Decisões aprovadas, custos e limites conhecidos, registrados por data         |
-| `docs/session.md`    | Ciclo de sessão (rotação, revogação, replay)                                    |
-| `docs/openapi.json`  | Contrato exportado; só muda via `pnpm docs:openapi`                             |
-| `infra/`             | Compose local (PostgreSQL na porta 5434 e Mailpit)                              |
+| Caminho                | Conteúdo                                                                     |
+| ---------------------- | ---------------------------------------------------------------------------- |
+| `apps/api`             | NestJS 11 + Prisma 7. Autoridade de regras, preços, disponibilidade e status |
+| `apps/web`             | Painel do gestor, Next.js 16 (App Router), shadcn/ui, TanStack Query         |
+| `apps/mobile`          | App do cliente, Expo SDK 55, expo-router, TanStack Query, SecureStore        |
+| `docs/architecture.md` | Decisões aprovadas, custos e limites conhecidos, registrados por data        |
+| `docs/session.md`      | Ciclo de sessão (rotação, revogação, replay)                                 |
+| `docs/openapi.json`    | Contrato exportado; só muda via `pnpm docs:openapi`                          |
+| `infra/`               | Compose local (PostgreSQL na porta 5434 e Mailpit)                           |
 
 ## Comandos
 

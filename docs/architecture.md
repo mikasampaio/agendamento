@@ -325,15 +325,15 @@ Autorização do autor: evoluir de uma unidade para uma rede de barbearias da me
 
 ### Decisões aprovadas
 
-| # | Decisão | Escolha | Alternativa descartada e motivo |
-|---|---|---|---|
-| D1 | Escopo do serviço | Por unidade: nome, preço, duração e promoções próprios | Catálogo da rede com preço por unidade: exige combinar preço base e preço da unidade, sem ganho no porte atual |
-| D2 | Profissional em várias unidades | Não: cada profissional pertence a uma unidade | Atender em várias: expedientes por unidade não sobrepostos e conflito entre unidades |
-| D3 | Políticas (1h, 30 dias, 2h) | Iguais para toda a rede | Por unidade: mais configuração, testes e textos sem demanda real |
-| D4 | Papéis no painel | OWNER (rede) e MANAGER atribuído a unidades | Gestor único com acesso total: não demonstra autorização por recurso |
-| D5 | Conta do cliente | Única na rede | Por unidade: atrito sem ganho |
-| D6 | Busca de clientes pelo gestor | Rede inteira, só ID, nome, e-mail e telefone | Só clientes com histórico na unidade: impede atender cliente novo no balcão |
-| D7 | Fuso | Por unidade, validado pelo Intl (IANA) | — |
+| #   | Decisão                         | Escolha                                                | Alternativa descartada e motivo                                                                                |
+| --- | ------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| D1  | Escopo do serviço               | Por unidade: nome, preço, duração e promoções próprios | Catálogo da rede com preço por unidade: exige combinar preço base e preço da unidade, sem ganho no porte atual |
+| D2  | Profissional em várias unidades | Não: cada profissional pertence a uma unidade          | Atender em várias: expedientes por unidade não sobrepostos e conflito entre unidades                           |
+| D3  | Políticas (1h, 30 dias, 2h)     | Iguais para toda a rede                                | Por unidade: mais configuração, testes e textos sem demanda real                                               |
+| D4  | Papéis no painel                | OWNER (rede) e MANAGER atribuído a unidades            | Gestor único com acesso total: não demonstra autorização por recurso                                           |
+| D5  | Conta do cliente                | Única na rede                                          | Por unidade: atrito sem ganho                                                                                  |
+| D6  | Busca de clientes pelo gestor   | Rede inteira, só ID, nome, e-mail e telefone           | Só clientes com histórico na unidade: impede atender cliente novo no balcão                                    |
+| D7  | Fuso                            | Por unidade, validado pelo Intl (IANA)                 | —                                                                                                              |
 
 ### Regras de negócio
 
