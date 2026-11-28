@@ -4,14 +4,33 @@ import { useCallback, useEffect } from 'react';
 import { AppState } from 'react-native';
 
 export type Establishment = { name: string; address: string; phone: string; timezone: string };
+/** Promoção vigente ou agendada: datas civis no fuso da barbearia, ambas inclusivas. */
+export type Promotion = {
+  kind: 'PERCENT' | 'AMOUNT';
+  value: number;
+  startDate: string;
+  endDate: string;
+};
 export type Service = {
   id: string;
   name: string;
   description: string;
   priceCents: number;
   durationMinutes: number;
+  promotions: Promotion[];
+};
+/** Preço calculado pela API para atendimentos numa data (promoção incluída). */
+export type Pricing = {
+  listPriceCents: number;
+  discountCents: number;
+  priceCents: number;
+  promotion: Promotion | null;
 };
 export type Professional = { id: string; name: string; bio: string };
+/** `GET /catalog/professionals`: ativos com ao menos um serviço reservável. */
+export type ProfessionalSummary = Professional & { serviceIds: string[] };
+/** `GET /catalog/professionals/:id`: perfil com os serviços reserváveis. */
+export type ProfessionalProfile = Professional & { services: Service[] };
 export type Selection = { service: Service; professional: Professional };
 export type AvailabilityPolicy = {
   timezone: string;
@@ -26,6 +45,7 @@ export type Availability = {
   serviceId: string;
   professionalId: string;
   durationMinutes: number;
+  pricing: Pricing | null;
   slots: { startAt: string; endAt: string; localTime: string }[];
 };
 

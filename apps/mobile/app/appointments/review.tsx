@@ -6,10 +6,18 @@ import {
   createAppointment,
   recoverAppointment,
 } from '../../src/appointments';
-import { money, publicRequest, type Selection } from '../../src/catalog';
+import {
+  type Availability,
+  availabilityRequest,
+  type Pricing,
+  publicRequest,
+  type Selection,
+} from '../../src/catalog';
+import { Price } from '../../src/price';
 import { useSession } from '../../src/session';
 import { ApiError } from '../../src/session-client';
 import { Button, Message, Screen } from '../../src/ui';
+import { useUnits } from '../../src/units';
 
 export default function AppointmentReview() {
   const params = useLocalSearchParams<{
@@ -20,7 +28,9 @@ export default function AppointmentReview() {
     localTime: string;
   }>();
   const { client, status, message: sessionMessage } = useSession();
+  const { unit } = useUnits();
   const [selection, setSelection] = useState<Selection | null>(null);
+  const [pricing, setPricing] = useState<Pricing | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -32,19 +42,33 @@ export default function AppointmentReview() {
     setLoading(true);
     setMessage('');
     setSelection(null);
+    setPricing(null);
 
     try {
-      const result = await publicRequest<Selection>(
-        `services/${params.serviceId}/professionals/${params.professionalId}`,
-      );
-      if (version === generation.current) setSelection(result);
+      // O preço depende da data do atendimento (promoções); a API o calcula junto dos horários.
+      const query = new URLSearchParams({
+        serviceId: params.serviceId,
+        professionalId: params.professionalId,
+        date: params.localDate,
+      });
+      const [result, availability] = await Promise.all([
+        publicRequest<Selection>(
+          `services/${params.serviceId}/professionals/${params.professionalId}`,
+        ),
+        availabilityRequest<Availability>(`slots?${query}`),
+      ]);
+
+      if (version === generation.current) {
+        setSelection(result);
+        setPricing(availability.pricing);
+      }
     } catch (error) {
       if (version === generation.current)
         setMessage(error instanceof Error ? error.message : 'Não foi possível revisar.');
     } finally {
       if (version === generation.current) setLoading(false);
     }
-  }, [params.professionalId, params.serviceId]);
+  }, [params.localDate, params.professionalId, params.serviceId]);
 
   useEffect(() => {
     void loadSelection();
@@ -55,14 +79,14 @@ export default function AppointmentReview() {
   }, [loadSelection]);
 
   function request(): AppointmentRequest | null {
-    if (!selection) return null;
+    if (!selection || !pricing) return null;
 
     return {
       serviceId: selection.service.id,
       professionalId: selection.professional.id,
       startAt: params.startAt,
       expectedServiceName: selection.service.name,
-      expectedPriceCents: selection.service.priceCents,
+      expectedPriceCents: pricing.priceCents,
       expectedDurationMinutes: selection.service.durationMinutes,
     };
   }
@@ -153,10 +177,21 @@ export default function AppointmentReview() {
         <>
           <Text accessibilityRole="header">{selection.service.name}</Text>
           <Text>Profissional: {selection.professional.name}</Text>
+          {unit && (
+            <Text>
+              Unidade: {unit.name} · {unit.address}
+            </Text>
+          )}
           <Text>Data: {params.localDate}</Text>
           <Text>Horário: {params.localTime}</Text>
           <Text>Duração: {selection.service.durationMinutes} minutos</Text>
-          <Text>Valor presencial: {money(selection.service.priceCents)}</Text>
+          {pricing && (
+            <Text>
+              Valor presencial:{' '}
+              <Price listPriceCents={pricing.listPriceCents} priceCents={pricing.priceCents} />
+              {pricing.discountCents > 0 ? ' (promoção nesta data)' : ''}
+            </Text>
+          )}
           <Message text="O horário será revalidado durante a confirmação. Selecioná-lo não criou uma reserva." />
           {status === 'authenticated' ? (
             <Button

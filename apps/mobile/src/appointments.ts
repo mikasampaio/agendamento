@@ -17,8 +17,18 @@ export type Appointment = {
   timezone: string;
   localDate: string;
   localTime: string;
-  service: { id: string; name: string; priceCents: number; durationMinutes: number };
+  service: {
+    id: string;
+    name: string;
+    /** Valor confirmado (com desconto, se houver). */
+    priceCents: number;
+    discountCents: number;
+    listPriceCents: number;
+    durationMinutes: number;
+  };
   professional: { id: string; name: string };
+  /** Unidade com nome e endereço como estavam na confirmação. */
+  unit: { id: number; name: string; address: string };
 };
 type PendingAttempt = { key: string; request: AppointmentRequest };
 type AppointmentStorage = {

@@ -51,9 +51,12 @@ const appointment: Appointment = {
     id: request.serviceId,
     name: request.expectedServiceName,
     priceCents: request.expectedPriceCents,
+    discountCents: 0,
+    listPriceCents: request.expectedPriceCents,
     durationMinutes: request.expectedDurationMinutes,
   },
   professional: { id: request.professionalId, name: 'André Lima' },
+  unit: { id: 1, name: 'Barbearia Central', address: 'Rua Exemplo, 100' },
 };
 
 test('falha incerta preserva a chave e recuperação consulta o resultado sem duplicar', async () => {
