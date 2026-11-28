@@ -7,4 +7,8 @@ config.resolver.blockList = [
   ...(Array.isArray(existing) ? existing : existing ? [existing] : []),
   /[/\\]apps[/\\](api|web)[/\\].*/,
 ];
+// SVGs do Figma (formas "Flor") viram componentes via react-native-svg-transformer.
+config.transformer.babelTransformerPath = require.resolve('react-native-svg-transformer/expo');
+config.resolver.assetExts = config.resolver.assetExts.filter((ext) => ext !== 'svg');
+config.resolver.sourceExts = [...config.resolver.sourceExts, 'svg'];
 module.exports = config;
