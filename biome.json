@@ -6,6 +6,7 @@
       "**",
       "!**/node_modules",
       "!**/dist",
+      "!**/dist-test",
       "!**/.next",
       "!**/.expo",
       "!**/src/generated",
