@@ -29,11 +29,35 @@ export class DatabaseLocks {
     return clients.length > 0;
   }
 
+  async lockService(tx: Prisma.TransactionClient, serviceId: string): Promise<boolean> {
+    const services = await tx.$queryRaw<
+      { id: string }[]
+    >`SELECT id FROM "Service" WHERE id = ${serviceId}::uuid FOR UPDATE`;
+
+    return services.length > 0;
+  }
+
   async lockProfessional(tx: Prisma.TransactionClient, professionalId: string): Promise<boolean> {
     const professionals = await tx.$queryRaw<
       { id: string }[]
     >`SELECT id FROM "Professional" WHERE id = ${professionalId}::uuid FOR UPDATE`;
 
     return professionals.length > 0;
+  }
+
+  /**
+   * Unidade e todos os seus profissionais (ordem por ID), para mudanças que afetam a unidade
+   * inteira, como o fuso. Confirmações bloqueiam o profissional antes de ler o fuso.
+   */
+  async lockUnitProfessionals(tx: Prisma.TransactionClient, unitId: number): Promise<boolean> {
+    const units = await tx.$queryRaw<
+      { id: number }[]
+    >`SELECT id FROM "Establishment" WHERE id = ${unitId} FOR UPDATE`;
+
+    if (!units.length) return false;
+
+    await tx.$queryRaw`SELECT id FROM "Professional" WHERE "unitId" = ${unitId} ORDER BY id FOR UPDATE`;
+
+    return true;
   }
 }

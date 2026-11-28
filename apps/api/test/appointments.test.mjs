@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from '../dist/app.module.js';
-import { hashPassword } from '../dist/auth/security/password.js';
-import { configureApp } from '../dist/bootstrap.js';
-import { Database } from '../dist/database.js';
+import { AppModule } from '../dist-test/app.module.js';
+import { hashPassword } from '../dist-test/auth/security/password.js';
+import { configureApp } from '../dist-test/bootstrap.js';
+import { Database } from '../dist-test/database.js';
 
 function nextDate(date) {
   const value = new Date(`${date}T00:00:00Z`);
@@ -85,6 +85,7 @@ test('agendamentos HTTP: concorrência, idempotência, snapshots e autorização
           email: `appointment-manager-${namespace}@barbearia.test`,
           passwordHash,
           role: 'MANAGER',
+          managedUnits: { create: { unitId: 1 } },
           name: 'Gestor agenda',
           phone: '11999990003',
         },
@@ -94,6 +95,7 @@ test('agendamentos HTTP: concorrência, idempotência, snapshots e autorização
 
     const service = await db.service.create({
       data: {
+        unitId: 1,
         name: 'Serviço original',
         description: 'Teste de reserva',
         priceCents: 6100,
@@ -103,7 +105,9 @@ test('agendamentos HTTP: concorrência, idempotência, snapshots e autorização
     serviceId = service.id;
 
     for (const name of ['Profissional um', 'Profissional dois']) {
-      const professional = await db.professional.create({ data: { name, bio: 'Teste' } });
+      const professional = await db.professional.create({
+        data: { unitId: 1, name, bio: 'Teste' },
+      });
       professionals.push(professional.id);
       await db.professionalService.create({
         data: { professionalId: professional.id, serviceId: service.id },
@@ -130,7 +134,7 @@ test('agendamentos HTTP: concorrência, idempotência, snapshots e autorização
     ]);
     assert.equal(loginOne.status, 201);
     assert.equal(loginTwo.status, 201);
-    const policy = await request('/availability/policy');
+    const policy = await request('/availability/policy?unitId=1');
     const date = nextDate(policy.body.today);
     const slot = (hour, minute = 0) =>
       new Date(
@@ -292,7 +296,7 @@ test('agendamentos HTTP: concorrência, idempotência, snapshots e autorização
       });
       const cookie = managerLogin.cookies.map((item) => item.split(';')[0]).join('; ');
       const agenda = await request(
-        `/management/appointments?date=${date}&professionalId=${professionals[0]}`,
+        `/management/appointments?unitId=1&date=${date}&professionalId=${professionals[0]}`,
         { cookie },
       );
       assert.equal(agenda.status, 200);
@@ -323,7 +327,7 @@ test('agendamentos HTTP: concorrência, idempotência, snapshots e autorização
     const futureSlot = (hour, days = 1) =>
       new Date(Date.parse(slot(hour)) + days * 86_400_000).toISOString();
     const availabilityClock = app.get(
-      (await import('../dist/availability/availability-clock.js')).AvailabilityClock,
+      (await import('../dist-test/availability/availability-clock.js')).AvailabilityClock,
     );
     const actualNow = availabilityClock.now.bind(availabilityClock);
 
@@ -695,6 +699,7 @@ test('agendamentos HTTP: concorrência, idempotência, snapshots e autorização
     if (serviceId) await db.service.deleteMany({ where: { id: serviceId } });
     if (users.length) {
       await db.session.deleteMany({ where: { userId: { in: users } } });
+      await db.managerUnit.deleteMany({ where: { user: { id: { in: users } } } });
       await db.user.deleteMany({ where: { id: { in: users } } });
     }
     await app.close();

@@ -17,6 +17,7 @@ import {
 import { Database } from '../database';
 import { DatabaseLocks } from '../database-locks';
 import { Prisma } from '../generated/prisma/client';
+import { UnitAccess } from '../units/unit-access';
 import {
   AppointmentListQueryDto,
   AttentionQueryDto,
@@ -38,8 +39,13 @@ const reservationSelection = {
   startAt: true,
   endAt: true,
   status: true,
+  unitId: true,
+  unitName: true,
+  unitAddress: true,
+  unit: { select: { timezone: true } },
   serviceName: true,
   priceCents: true,
+  discountCents: true,
   durationMinutes: true,
   createdAt: true,
   professional: { select: { id: true, name: true, active: true } },
@@ -81,6 +87,7 @@ export class AppointmentsService {
     private readonly locks: DatabaseLocks,
     private readonly availability: AvailabilityService,
     private readonly clock: AvailabilityClock,
+    private readonly units: UnitAccess,
   ) {}
 
   manualCreate(actorId: string, key: string, data: ManualAppointmentDto) {
@@ -157,16 +164,22 @@ export class AppointmentsService {
             serviceId: data.serviceId,
             professionalId: data.professionalId,
             startAt,
+            // Gestor pode registrar encaixe/hora extra fora do expediente; o app do cliente não.
+            ignoreSchedule: Boolean(management),
           });
+
+          // Criação manual só na unidade do gestor (unidade derivada do profissional).
+          if (management) await this.units.assertManaged(management.actorId, validated.unit.id);
 
           if (
             validated.service.name !== data.expectedServiceName ||
-            validated.service.priceCents !== data.expectedPriceCents ||
+            validated.pricing.priceCents !== data.expectedPriceCents ||
             validated.service.durationMinutes !== data.expectedDurationMinutes
           )
             throw new ConflictException({
               code: 'SERVICE_CHANGED',
-              message: 'O serviço mudou durante a revisão. Revise preço e duração novamente.',
+              message:
+                'O serviço ou a promoção mudou durante a revisão. Revise preço e duração novamente.',
             });
 
           const clientConflict = clientId
@@ -194,11 +207,15 @@ export class AppointmentsService {
               walkInPhone: management?.walkIn?.phone,
               professionalId: data.professionalId,
               serviceId: data.serviceId,
+              unitId: validated.unit.id,
+              unitName: validated.unit.name,
+              unitAddress: validated.unit.address,
               startAt: validated.startAt,
               endAt: validated.endAt,
               status: 'CONFIRMED',
               serviceName: validated.service.name,
-              priceCents: validated.service.priceCents,
+              priceCents: validated.pricing.priceCents,
+              discountCents: validated.pricing.discountCents,
               durationMinutes: validated.service.durationMinutes,
             },
             select: { id: true },
@@ -219,7 +236,6 @@ export class AppointmentsService {
                   where: { id: created.id },
                   select: reservationSelection,
                 }),
-                validated.timezone,
               )
             : undefined;
 
@@ -249,7 +265,7 @@ export class AppointmentsService {
 
       const reservation = await this.reservation(reservationId);
 
-      return this.toClientResponse(reservation, await this.timezone());
+      return this.toClientResponse(reservation);
     } catch (error) {
       if (this.isOverlapConstraint(error))
         throw new ConflictException({
@@ -313,6 +329,8 @@ export class AppointmentsService {
           });
 
           if (!original) throw new NotFoundException('Agendamento não encontrado.');
+
+          if (manager) await this.units.assertManaged(actorId, original.unitId);
 
           if (original.clientId && original.clientId !== actorId) {
             await this.locks.lockUser(tx, original.clientId);
@@ -424,10 +442,9 @@ export class AppointmentsService {
             where: { id },
             select: reservationSelection,
           });
-          const establishment = await tx.establishment.findUniqueOrThrow({ where: { id: 1 } });
           const result = manager
-            ? this.toManagementResponse(updated, establishment.timezone)
-            : this.toClientResponse(updated, establishment.timezone);
+            ? this.toManagementResponse(updated)
+            : this.toClientResponse(updated);
 
           await tx.idempotencyRecord.create({
             data: { userId: actorId, operation, key, requestHash, reservationId: id, result },
@@ -448,12 +465,131 @@ export class AppointmentsService {
     }
   }
 
+  /**
+   * Gestor ajusta a duração de uma reserva confirmada (arrastar a borda na agenda). Mantém início
+   * e preço; ignora o expediente (hora extra), mas respeita bloqueios e conflitos. Mesmo padrão de
+   * locks e idempotência das demais alterações.
+   */
+  async resize(actorId: string, id: string, key: string, durationMinutes: number) {
+    const operation = 'RESIZE_APPOINTMENT';
+    const requestHash = digest(JSON.stringify({ id, durationMinutes }));
+
+    try {
+      return await this.db.$transaction(
+        async (tx) => {
+          await this.locks.lockUser(tx, actorId);
+
+          const existing = await tx.idempotencyRecord.findUnique({
+            where: { userId_operation_key: { userId: actorId, operation, key } },
+          });
+
+          if (existing) {
+            if (existing.requestHash !== requestHash)
+              throw new ConflictException({
+                code: 'IDEMPOTENCY_KEY_REUSED',
+                message: 'Esta chave já foi usada com outro conteúdo.',
+              });
+
+            return existing.result;
+          }
+
+          const original = await tx.reservation.findUnique({ where: { id } });
+
+          if (!original) throw new NotFoundException('Agendamento não encontrado.');
+
+          await this.units.assertManaged(actorId, original.unitId);
+
+          if (original.clientId && original.clientId !== actorId)
+            await this.locks.lockUser(tx, original.clientId);
+
+          await this.locks.lockProfessional(tx, original.professionalId);
+
+          const reservation = await tx.reservation.findUniqueOrThrow({ where: { id } });
+
+          if (reservation.status !== 'CONFIRMED')
+            throw new ConflictException({
+              code: 'APPOINTMENT_NOT_CONFIRMED',
+              message: 'Somente agendamentos confirmados podem ter a duração alterada.',
+            });
+
+          if (durationMinutes !== reservation.durationMinutes) {
+            const endAt = new Date(reservation.startAt.getTime() + durationMinutes * 60_000);
+
+            await this.availability.validateResize(tx, {
+              id,
+              professionalId: reservation.professionalId,
+              startAt: reservation.startAt,
+              endAt,
+            });
+
+            if (reservation.clientId) {
+              const clientConflict = await tx.reservation.findFirst({
+                where: {
+                  id: { not: id },
+                  clientId: reservation.clientId,
+                  status: { not: 'CANCELLED' },
+                  startAt: { lt: endAt },
+                  endAt: { gt: reservation.startAt },
+                },
+                select: { id: true },
+              });
+
+              if (clientConflict)
+                throw new ConflictException({
+                  code: 'CLIENT_TIME_CONFLICT',
+                  message: 'O cliente já possui outro agendamento nesse intervalo.',
+                });
+            }
+
+            await tx.reservation.update({ where: { id }, data: { durationMinutes, endAt } });
+            await tx.reservationEvent.create({
+              data: {
+                reservationId: id,
+                type: 'DURATION_CHANGED',
+                previousStatus: reservation.status,
+                newStatus: reservation.status,
+                actorUserId: actorId,
+                previousStartAt: reservation.startAt,
+                previousEndAt: reservation.endAt,
+                newStartAt: reservation.startAt,
+                newEndAt: endAt,
+              },
+            });
+          }
+
+          const updated = await tx.reservation.findUniqueOrThrow({
+            where: { id },
+            select: reservationSelection,
+          });
+          const result = this.toManagementResponse(updated);
+
+          await tx.idempotencyRecord.create({
+            data: { userId: actorId, operation, key, requestHash, reservationId: id, result },
+          });
+
+          return result;
+        },
+        { maxWait: 5_000, timeout: 10_000 },
+      );
+    } catch (error) {
+      if (this.isOverlapConstraint(error))
+        throw new ConflictException({
+          code: 'SLOT_UNAVAILABLE',
+          message: 'A nova duração encosta em outro agendamento.',
+        });
+
+      throw error;
+    }
+  }
+
   async changeSlots(actorId: string, manager: boolean, id: string, date: string) {
     const reservation = await this.db.reservation.findFirst({
       where: { id, ...(manager ? {} : { clientId: actorId }) },
     });
 
     if (!reservation) throw new NotFoundException('Agendamento não encontrado.');
+
+    if (manager) await this.units.assertManaged(actorId, reservation.unitId);
 
     this.assertChangeAllowed(reservation, manager);
 
@@ -495,7 +631,7 @@ export class AppointmentsService {
 
     if (!record) throw new NotFoundException('Nenhum resultado encontrado para esta tentativa.');
 
-    return this.toClientResponse(record.reservation, await this.timezone());
+    return this.toClientResponse(record.reservation);
   }
 
   async list(clientId: string, query: AppointmentListQueryDto) {
@@ -511,9 +647,7 @@ export class AppointmentsService {
       orderBy: { startAt: query.scope === 'upcoming' ? 'asc' : 'desc' },
     });
 
-    const timezone = await this.timezone();
-
-    return reservations.map((reservation) => this.toClientResponse(reservation, timezone));
+    return reservations.map((reservation) => this.toClientResponse(reservation));
   }
 
   async detail(clientId: string, id: string) {
@@ -524,22 +658,17 @@ export class AppointmentsService {
 
     if (!reservation) throw new NotFoundException('Agendamento não encontrado.');
 
-    return this.toClientResponse(reservation, await this.timezone());
+    return this.toClientResponse(reservation);
   }
 
-  async dailyAgenda(query: ManagementAgendaQueryDto) {
+  async dailyAgenda(managerId: string, query: ManagementAgendaQueryDto) {
     if (!parseDate(query.date)) throw new BadRequestException('Data inválida.');
 
-    const establishment = await this.db.establishment.findUnique({
-      where: { id: 1 },
-      select: { timezone: true },
-    });
-
-    if (!establishment) throw new NotFoundException('Estabelecimento ainda não configurado.');
-
-    const dayStart = localDateTimeToUtc(query.date, 0, establishment.timezone);
-    const dayEnd = localDateTimeToUtc(query.date, 1440, establishment.timezone);
+    const unit = await this.units.managedUnit(managerId, query.unitId);
+    const dayStart = localDateTimeToUtc(query.date, 0, unit.timezone);
+    const dayEnd = localDateTimeToUtc(query.date, 1440, unit.timezone);
     const where: Prisma.ReservationWhereInput = {
+      unitId: unit.id,
       startAt: { gte: dayStart, lt: dayEnd },
       ...(query.professionalId ? { professionalId: query.professionalId } : {}),
       ...(query.status ? { status: query.status } : {}),
@@ -562,13 +691,11 @@ export class AppointmentsService {
 
     return {
       date: query.date,
-      timezone: establishment.timezone,
+      timezone: unit.timezone,
       page,
       pageSize,
       total,
-      appointments: reservations.map((reservation) =>
-        this.toManagementSummary(reservation, establishment.timezone),
-      ),
+      appointments: reservations.map((reservation) => this.toManagementSummary(reservation)),
     };
   }
 
@@ -602,8 +729,10 @@ export class AppointmentsService {
     return { page: query.page, pageSize: query.pageSize, total, clients };
   }
 
-  async attention(query: AttentionQueryDto) {
+  async attention(managerId: string, query: AttentionQueryDto) {
+    const unit = await this.units.managedUnit(managerId, query.unitId);
     const where: Prisma.ReservationWhereInput = {
+      unitId: unit.id,
       status: 'CONFIRMED',
       startAt: { gt: this.clock.now() },
       OR: [{ service: { active: false } }, { professional: { active: false } }],
@@ -621,19 +750,15 @@ export class AppointmentsService {
       ],
       { isolationLevel: 'RepeatableRead' },
     );
-    const timezone = await this.timezone();
-
     return {
       page: query.page,
       pageSize: query.pageSize,
       total,
-      appointments: reservations.map((reservation) =>
-        this.toManagementSummary(reservation, timezone),
-      ),
+      appointments: reservations.map((reservation) => this.toManagementSummary(reservation)),
     };
   }
 
-  async managementDetail(id: string) {
+  async managementDetail(managerId: string, id: string) {
     const reservation = await this.db.reservation.findUnique({
       where: { id },
       select: reservationSelection,
@@ -641,10 +766,15 @@ export class AppointmentsService {
 
     if (!reservation) throw new NotFoundException('Agendamento não encontrado.');
 
-    return this.toManagementResponse(reservation, await this.timezone());
+    await this.units.assertManaged(managerId, reservation.unitId);
+
+    return this.toManagementResponse(reservation);
   }
 
-  private toClientResponse(reservation: ReservationSummary, timezone: string) {
+  /** Horários locais no fuso atual da unidade da reserva. */
+  private toClientResponse(reservation: ReservationSummary) {
+    const { timezone } = reservation.unit;
+
     return {
       id: reservation.id,
       status: reservation.status,
@@ -658,15 +788,22 @@ export class AppointmentsService {
         id: reservation.serviceId,
         name: reservation.serviceName,
         priceCents: reservation.priceCents,
+        discountCents: reservation.discountCents,
+        listPriceCents: reservation.priceCents + reservation.discountCents,
         durationMinutes: reservation.durationMinutes,
       },
       professional: { id: reservation.professional.id, name: reservation.professional.name },
+      unit: {
+        id: reservation.unitId,
+        name: reservation.unitName,
+        address: reservation.unitAddress,
+      },
     };
   }
 
-  private toManagementResponse(reservation: ReservationResult, timezone: string) {
+  private toManagementResponse(reservation: ReservationResult) {
     return {
-      ...this.toClientResponse(reservation, timezone),
+      ...this.toClientResponse(reservation),
       client: reservation.client,
       walkInContact:
         reservation.walkInName && reservation.walkInPhone
@@ -684,9 +821,9 @@ export class AppointmentsService {
     };
   }
 
-  private toManagementSummary(reservation: ReservationSummary, timezone: string) {
+  private toManagementSummary(reservation: ReservationSummary) {
     return {
-      ...this.toClientResponse(reservation, timezone),
+      ...this.toClientResponse(reservation),
       client: reservation.client,
       walkInContact: reservation.walkInName ? { name: reservation.walkInName } : null,
       ...this.managementState(reservation),
@@ -707,6 +844,7 @@ export class AppointmentsService {
           reservation.service.active &&
           reservation.professional.active,
         finish: reservation.status === 'CONFIRMED' && reservation.startAt <= this.clock.now(),
+        resize: reservation.status === 'CONFIRMED',
       },
     };
   }
@@ -721,17 +859,6 @@ export class AppointmentsService {
       message.includes('Reservation_professional_no_overlap') ||
       message.includes('Reservation_client_no_overlap')
     );
-  }
-
-  private async timezone() {
-    const establishment = await this.db.establishment.findUnique({
-      where: { id: 1 },
-      select: { timezone: true },
-    });
-
-    if (!establishment) throw new NotFoundException('Estabelecimento ainda não configurado.');
-
-    return establishment.timezone;
   }
 
   private async reservation(id: string) {

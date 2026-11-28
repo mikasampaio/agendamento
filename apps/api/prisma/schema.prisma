@@ -11,6 +11,8 @@ datasource db {
 enum Role {
   CLIENT
   MANAGER
+  /// Dono da rede: acessa todas as unidades.
+  OWNER
 }
 
 enum SessionChannel {
@@ -31,6 +33,7 @@ enum ReservationEventType {
   CANCELLED
   RESCHEDULED
   CREATED
+  DURATION_CHANGED
 }
 
 model User {
@@ -47,6 +50,7 @@ model User {
   reservations       Reservation[]
   reservationEvents  ReservationEvent[]
   idempotencyRecords IdempotencyRecord[]
+  managedUnits       ManagerUnit[]
 }
 
 model Session {
@@ -86,12 +90,36 @@ model RateBucket {
   @@index([expiresAt])
 }
 
+/// Unidade da rede. MANAGER acessa apenas as unidades atribuídas em ManagerUnit; OWNER, todas.
 model Establishment {
-  id       Int    @id @default(1)
-  name     String @db.VarChar(100)
-  address  String @db.VarChar(500)
-  phone    String @db.VarChar(25)
-  timezone String @db.VarChar(100)
+  id            Int            @id @default(autoincrement())
+  name          String         @db.VarChar(100)
+  /// Endereço formatado, derivado pela API a partir dos campos estruturados.
+  address       String         @db.VarChar(500)
+  postalCode    String?        @db.Char(8)
+  street        String?        @db.VarChar(200)
+  number        String?        @db.VarChar(20)
+  complement    String         @default("") @db.VarChar(100)
+  neighborhood  String?        @db.VarChar(100)
+  city          String?        @db.VarChar(100)
+  state         String?        @db.Char(2)
+  phone         String         @db.VarChar(25)
+  timezone      String         @db.VarChar(100)
+  active        Boolean        @default(true)
+  services      Service[]
+  professionals Professional[]
+  reservations  Reservation[]
+  managers      ManagerUnit[]
+}
+
+model ManagerUnit {
+  userId String        @db.Uuid
+  user   User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  unitId Int
+  unit   Establishment @relation(fields: [unitId], references: [id], onDelete: Restrict)
+
+  @@id([userId, unitId])
+  @@index([unitId])
 }
 
 model Service {
@@ -101,8 +129,34 @@ model Service {
   priceCents      Int
   durationMinutes Int
   active          Boolean               @default(true)
+  unitId          Int
+  unit            Establishment         @relation(fields: [unitId], references: [id], onDelete: Restrict)
   professionals   ProfessionalService[]
   reservations    Reservation[]
+  promotions      ServicePromotion[]
+
+  @@index([unitId])
+}
+
+enum PromotionKind {
+  PERCENT
+  AMOUNT
+}
+
+/// Desconto de um serviço para atendimentos com data civil (fuso da unidade) entre startDate e
+/// endDate, ambos inclusivos. Períodos do mesmo serviço não se sobrepõem (EXCLUDE no PostgreSQL).
+model ServicePromotion {
+  id        String        @id @default(uuid()) @db.Uuid
+  serviceId String        @db.Uuid
+  service   Service       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  kind      PromotionKind
+  /// PERCENT: 1–100. AMOUNT: centavos inteiros (o desconto nunca passa do preço).
+  value     Int
+  startDate DateTime      @db.Date
+  endDate   DateTime      @db.Date
+  createdAt DateTime      @default(now()) @db.Timestamptz(3)
+
+  @@index([serviceId, endDate])
 }
 
 model Professional {
@@ -110,10 +164,14 @@ model Professional {
   name         String                   @db.VarChar(100)
   bio          String                   @db.VarChar(2000)
   active       Boolean                  @default(true)
+  unitId       Int
+  unit         Establishment            @relation(fields: [unitId], references: [id], onDelete: Restrict)
   services     ProfessionalService[]
   schedule     WeeklyScheduleInterval[]
   blocks       ExceptionalBlock[]
   reservations Reservation[]
+
+  @@index([unitId])
 }
 
 model WeeklyScheduleInterval {
@@ -152,8 +210,15 @@ model Reservation {
   startAt            DateTime            @db.Timestamptz(3)
   endAt              DateTime            @db.Timestamptz(3)
   status             ReservationStatus   @default(CONFIRMED)
+  /// Unidade do profissional na confirmação, com nome e endereço como estavam naquele momento.
+  unitId             Int
+  unit               Establishment       @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  unitName           String              @db.VarChar(100)
+  unitAddress        String              @db.VarChar(500)
   serviceName        String              @db.VarChar(100)
   priceCents         Int
+  /// Desconto de promoção aplicado na confirmação (preço de tabela = priceCents + discountCents).
+  discountCents      Int                 @default(0)
   durationMinutes    Int
   createdAt          DateTime            @default(now()) @db.Timestamptz(3)
   events             ReservationEvent[]
@@ -162,6 +227,7 @@ model Reservation {
   @@index([status, startAt, id])
   @@index([professionalId, startAt, endAt])
   @@index([clientId, startAt, endAt])
+  @@index([unitId, startAt, id])
 }
 
 model ReservationEvent {

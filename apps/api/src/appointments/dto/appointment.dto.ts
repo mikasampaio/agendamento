@@ -6,6 +6,8 @@ const pagination = {
   page: z.coerce.number().int().min(1).max(100000).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 };
+/** Unidade da listagem de gestão; opcional só na transição (ver UnitAccess). */
+const unitId = z.coerce.number().int().min(1);
 const customer = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('REGISTERED'), clientId: z.uuid() }).strict(),
   z.object({ kind: z.literal('WALK_IN'), ...schemas.profile.shape }).strict(),
@@ -45,6 +47,7 @@ export class ManagementAgendaQueryDto {
       date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
       professionalId: z.uuid().optional(),
       status: status.optional(),
+      unitId,
       ...pagination,
     })
     .strict();
@@ -52,6 +55,7 @@ export class ManagementAgendaQueryDto {
   date!: string;
   professionalId?: string;
   status?: z.infer<typeof status>;
+  unitId!: number;
   page!: number;
   pageSize!: number;
 }
@@ -71,6 +75,15 @@ export class RescheduleAppointmentDto {
 
   startAt!: string;
   reason?: string;
+}
+
+/** Nova duração (minutos) de uma reserva confirmada; o início e o preço não mudam. */
+export class ResizeAppointmentDto {
+  static readonly schema = z
+    .object({ durationMinutes: z.number().int().min(15).max(1440) })
+    .strict();
+
+  durationMinutes!: number;
 }
 
 export class AppointmentSlotsQueryDto {
@@ -108,8 +121,9 @@ export class ClientSearchQueryDto {
 }
 
 export class AttentionQueryDto {
-  static readonly schema = z.object(pagination).strict();
+  static readonly schema = z.object({ unitId, ...pagination }).strict();
 
+  unitId!: number;
   page!: number;
   pageSize!: number;
 }

@@ -13,11 +13,11 @@ import {
   recoverAppointment,
 } from '../../mobile/src/appointments.ts';
 import { ApiError, SessionClient } from '../../mobile/src/session-client.ts';
-import { AppModule } from '../dist/app.module.js';
-import { hashPassword } from '../dist/auth/security/password.js';
-import { AvailabilityClock } from '../dist/availability/availability-clock.js';
-import { configureApp } from '../dist/bootstrap.js';
-import { Database } from '../dist/database.js';
+import { AppModule } from '../dist-test/app.module.js';
+import { hashPassword } from '../dist-test/auth/security/password.js';
+import { AvailabilityClock } from '../dist-test/availability/availability-clock.js';
+import { configureApp } from '../dist-test/bootstrap.js';
+import { Database } from '../dist-test/database.js';
 
 // Executes the actual mobile and panel TypeScript clients against compiled Nest + PostgreSQL.
 // It does not claim to exercise native screens, a browser, or assistive technology.
@@ -84,6 +84,7 @@ test('fluxo integrado: configuração → app → painel → reagendamento → c
         email: `manager-${namespace}@barbearia.test`,
         phone: '11999990000',
         role: 'MANAGER',
+        managedUnits: { create: { unitId: 1 } },
         passwordHash: await hashPassword(password),
       },
     });
@@ -117,7 +118,7 @@ test('fluxo integrado: configuração → app → painel → reagendamento → c
     const { appointmentRequest } = await import('../../web/lib/appointments.ts');
     // 1. Configure through the panel's actual HTTP client, not direct domain inserts.
     service = await catalogRequest(
-      'services',
+      'services?unitId=1',
       {
         name: `Serviço integrado ${namespace}`,
         description: 'Demonstração fictícia',
@@ -128,7 +129,7 @@ test('fluxo integrado: configuração → app → painel → reagendamento → c
       'POST',
     );
     professional = await catalogRequest(
-      'professionals',
+      'professionals?unitId=1',
       { name: 'Profissional integrado', bio: 'Fictício', active: true, serviceIds: [service.id] },
       'POST',
     );
@@ -205,7 +206,9 @@ test('fluxo integrado: configuração → app → painel → reagendamento → c
     assert.equal(await db.reservation.count({ where: { professionalId: professional.id } }), 1);
     assert.equal(await db.reservationEvent.count({ where: { reservationId: booked.id } }), 1);
     // 3. See the same reservation in the panel after querying the agenda.
-    const agenda = await appointmentRequest(`?date=${date}&professionalId=${professional.id}`);
+    const agenda = await appointmentRequest(
+      `?unitId=1&date=${date}&professionalId=${professional.id}`,
+    );
     assert.ok(agenda.appointments.some(({ id }) => id === booked.id));
     const summary = agenda.appointments.find(({ id }) => id === booked.id);
     assert.equal(Object.hasOwn(summary, 'events'), false);
@@ -312,6 +315,7 @@ test('fluxo integrado: configuração → app → painel → reagendamento → c
     }
     if (service) await db.service.delete({ where: { id: service.id } });
     await db.session.deleteMany({ where: { userId: { in: users } } });
+    await db.managerUnit.deleteMany({ where: { user: { id: { in: users } } } });
     await db.user.deleteMany({ where: { id: { in: users } } });
     await app.close();
   }

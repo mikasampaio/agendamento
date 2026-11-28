@@ -1547,7 +1547,7 @@
             "auth": {
               "type": "noauth"
             },
-            "url": "{{base_url}}/catalog/establishment",
+            "url": "{{base_url}}/catalog/establishment?unitId=1",
             "description": "Retorna nome, endereço, contato e fuso da única unidade sem exigir autenticação."
           },
           "event": [
@@ -1584,7 +1584,7 @@
             "auth": {
               "type": "noauth"
             },
-            "url": "{{base_url}}/management/catalog/services",
+            "url": "{{base_url}}/management/catalog/services?unitId=1",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Serviço Postman catálogo\",\n  \"description\": \"Dado fictício para demonstrar gestão\",\n  \"priceCents\": 5500,\n  \"durationMinutes\": 45,\n  \"active\": true\n}",
@@ -1667,7 +1667,7 @@
             "auth": {
               "type": "noauth"
             },
-            "url": "{{base_url}}/management/catalog/professionals",
+            "url": "{{base_url}}/management/catalog/professionals?unitId=1",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Profissional Postman catálogo\",\n  \"bio\": \"Perfil fictício de teste\",\n  \"active\": true,\n  \"serviceIds\": [\n    \"{{catalog_service_id}}\"\n  ]\n}",
@@ -1701,7 +1701,7 @@
             "auth": {
               "type": "noauth"
             },
-            "url": "{{base_url}}/catalog/services",
+            "url": "{{base_url}}/catalog/services?unitId=1",
             "description": "Confirma que o serviço criado aparece na projeção pública após a atualização."
           },
           "event": [
@@ -2022,7 +2022,7 @@
             "auth": {
               "type": "noauth"
             },
-            "url": "{{base_url}}/management/catalog/professionals",
+            "url": "{{base_url}}/management/catalog/professionals?unitId=1",
             "description": "Confirma que a gestão ainda enxerga o histórico preservado do profissional e do serviço."
           },
           "event": [

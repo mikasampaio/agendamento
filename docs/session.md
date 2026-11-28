@@ -27,11 +27,13 @@ Todos os corpos são JSON estritos; campos não previstos são rejeitados, não 
 | `POST /auth/web/logout`      | Cookie refresh e Origin exata                      | Revoga e limpa cookies                                            |
 | `GET /auth/me`               | Bearer mobile ou cookie de acesso web              | `id`, `email`, `name`, `phone`, `role`                            |
 | `PATCH /auth/me`             | Mesma sessão; `name`, `phone`; cookie exige Origin | Perfil atualizado, sem trocar e-mail/papel/proprietário           |
-| `GET /management/me`         | Sessão com papel MANAGER                           | Verificação de acesso ao painel; nenhuma função de agenda criada  |
+| `GET /management/me`         | Sessão com papel MANAGER ou OWNER                  | Verificação de acesso ao painel; nenhuma função de agenda criada  |
 | `POST /auth/forgot-password` | `email`; público                                   | Mensagem genérica igual para conta existente/inexistente          |
 | `POST /auth/reset-password`  | `token`, `password`; público                       | Altera senha e revoga todas as sessões                            |
 
 Falhas de credencial/sessão retornam 401; cliente autenticado tentando gerir recebe 403; entrada inválida ou reset expirado/reutilizado recebe 400; tentativas excessivas recebem 429. Logout não revela se um refresh desconhecido existiu. Tokens precisam seguir o formato esperado; entradas malformadas são rejeitadas antes de consultas UUID.
+
+O login do painel (`/auth/web/login`) aceita MANAGER e OWNER; o login do app (`/auth/login`) aceita somente CLIENT. Além do papel, cada rota de gestão valida por chamada o acesso à unidade do recurso (`UnitAccess`): OWNER acessa todas as unidades e MANAGER só as atribuídas em `ManagerUnit`; sem acesso, a resposta é 403.
 
 O cadastro força CLIENT no servidor e rejeita `role`, `id`, `passwordHash` e outros campos extras. Não existe promoção pública. O gestor vem exclusivamente do seed local, que não sobrescreve ou promove contas preexistentes.
 

@@ -44,7 +44,7 @@ export class UserResponse {
   @ApiProperty({ format: 'email' }) email!: string;
   @ApiProperty() name!: string;
   @ApiProperty() phone!: string;
-  @ApiProperty({ enum: ['CLIENT', 'MANAGER'] }) role!: string;
+  @ApiProperty({ enum: ['CLIENT', 'MANAGER', 'OWNER'] }) role!: string;
 }
 export class MessageResponse {
   @ApiProperty() message!: string;

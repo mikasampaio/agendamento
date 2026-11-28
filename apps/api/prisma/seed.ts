@@ -3,7 +3,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { hashPassword } from '../src/auth/security/password';
 import { validateConfiguration } from '../src/config/configuration';
 import { PrismaClient } from '../src/generated/prisma/client';
-import { seedCatalog } from './catalog-seed';
+import { grantSeedUnit, seedCatalog } from './catalog-seed';
 
 async function seed() {
   const config = validateConfiguration(process.env);
@@ -25,9 +25,27 @@ async function seed() {
     if (user.role !== 'MANAGER')
       throw new Error('O e-mail demonstrativo já pertence a cliente; não foi promovido.');
     await seedCatalog(db);
+    await grantSeedUnit(db, user.id);
+
+    // Dono da rede: acessa todas as unidades. Conta existente não é promovida.
+    const owner = await db.user.upsert({
+      where: { email: 'dono@barbearia.test' },
+      update: {},
+      create: {
+        email: 'dono@barbearia.test',
+        name: 'Dono Demonstração',
+        phone: '11999990000',
+        role: 'OWNER',
+        passwordHash: await hashPassword('Dono-local-2026!'),
+      },
+    });
+    if (owner.role !== 'OWNER')
+      throw new Error(
+        'O e-mail do dono demonstrativo já pertence a outra conta; não foi promovido.',
+      );
 
     console.log(
-      'Gestor, unidade, catálogo e expedientes fictícios disponíveis. Dados existentes preservados. Credenciais locais no README.',
+      'Dono, gestor, unidade, catálogo e expedientes fictícios disponíveis. Dados existentes preservados. Credenciais locais no README.',
     );
   } finally {
     await db.$disconnect();

@@ -5,12 +5,12 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from '../dist/app.module.js';
-import { digest } from '../dist/auth/security/crypto.js';
-import { hashPassword } from '../dist/auth/security/password.js';
-import { configureApp } from '../dist/bootstrap.js';
-import { Database } from '../dist/database.js';
-import { PostgresThrottlerStorage } from '../dist/rate-limit/postgres-throttler.storage.js';
+import { AppModule } from '../dist-test/app.module.js';
+import { digest } from '../dist-test/auth/security/crypto.js';
+import { hashPassword } from '../dist-test/auth/security/password.js';
+import { configureApp } from '../dist-test/bootstrap.js';
+import { Database } from '../dist-test/database.js';
+import { PostgresThrottlerStorage } from '../dist-test/rate-limit/postgres-throttler.storage.js';
 
 test('autenticação HTTP com PostgreSQL real', async (t) => {
   const app = await NestFactory.create(AppModule, {
@@ -164,6 +164,7 @@ test('autenticação HTTP com PostgreSQL real', async (t) => {
           name: 'Gestor teste',
           phone: '11999990001',
           role: 'MANAGER',
+          managedUnits: { create: { unitId: 1 } },
           passwordHash: await hashPassword(password),
         },
       });
@@ -525,6 +526,7 @@ test('autenticação HTTP com PostgreSQL real', async (t) => {
       assert.equal((await call('/auth/forgot-password', { email: missing })).status, 429);
     });
   } finally {
+    await db.managerUnit.deleteMany({ where: { user: { email: { in: [email, managerEmail] } } } });
     await db.user.deleteMany({ where: { email: { in: [email, managerEmail] } } });
     await app.close();
   }

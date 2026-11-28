@@ -18,21 +18,28 @@ import type { SchemaObject } from '@nestjs/swagger/dist/interfaces/open-api-spec
 import { z } from 'zod';
 import { AUTH_SCHEMES } from '../../auth/http/session-cookies';
 import { slotsResponse } from '../../availability/http/availability.openapi';
+import { ApiUnitQuery } from '../../units/unit-query';
 import {
   CancelAppointmentDto,
   CreateAppointmentDto,
   FinishAppointmentDto,
   ManualAppointmentDto,
   RescheduleAppointmentDto,
+  ResizeAppointmentDto,
 } from '../dto/appointment.dto';
 
 const serviceSnapshot = z.object({
   id: z.uuid(),
   name: z.string(),
-  priceCents: z.number().int(),
+  priceCents: z.number().int().describe('Valor confirmado (com desconto, se houver).'),
+  discountCents: z.number().int().describe('Desconto de promoção confirmado.'),
+  listPriceCents: z.number().int().describe('Preço de tabela na confirmação.'),
   durationMinutes: z.number().int(),
 });
 const professional = z.object({ id: z.uuid(), name: z.string() });
+const unit = z
+  .object({ id: z.number().int(), name: z.string(), address: z.string() })
+  .describe('Unidade da reserva, com nome e endereço como estavam na confirmação.');
 export const clientAppointmentResponse = z.object({
   id: z.uuid(),
   status: z.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
@@ -44,6 +51,7 @@ export const clientAppointmentResponse = z.object({
   localTime: z.string(),
   service: serviceSnapshot,
   professional,
+  unit,
 });
 export const managementAppointmentResponse = clientAppointmentResponse.extend({
   client: z
@@ -51,14 +59,26 @@ export const managementAppointmentResponse = clientAppointmentResponse.extend({
     .nullable(),
   walkInContact: z.object({ name: z.string(), phone: z.string() }).nullable(),
   catalogWarnings: z.array(z.enum(['SERVICE_INACTIVE', 'PROFESSIONAL_INACTIVE'])),
-  allowedActions: z.object({ cancel: z.boolean(), reschedule: z.boolean(), finish: z.boolean() }),
+  allowedActions: z.object({
+    cancel: z.boolean(),
+    reschedule: z.boolean(),
+    finish: z.boolean(),
+    resize: z.boolean(),
+  }),
   events: z.array(
     z.object({
       id: z.uuid(),
-      type: z.enum(['CREATED', 'CANCELLED', 'RESCHEDULED', 'COMPLETED', 'NO_SHOW']),
+      type: z.enum([
+        'CREATED',
+        'CANCELLED',
+        'RESCHEDULED',
+        'COMPLETED',
+        'NO_SHOW',
+        'DURATION_CHANGED',
+      ]),
       previousStatus: clientAppointmentResponse.shape.status.nullable(),
       newStatus: clientAppointmentResponse.shape.status.nullable(),
-      actorUser: z.object({ name: z.string(), role: z.enum(['CLIENT', 'MANAGER']) }),
+      actorUser: z.object({ name: z.string(), role: z.enum(['CLIENT', 'MANAGER', 'OWNER']) }),
       reason: z.string().nullable(),
       previousStartAt: z.iso.datetime().nullable(),
       previousEndAt: z.iso.datetime().nullable(),
@@ -151,13 +171,14 @@ export function ManagementAppointmentsApi() {
     ApiBearerAuth(AUTH_SCHEMES.mobile),
     ApiCookieAuth(AUTH_SCHEMES.access),
     ApiUnauthorizedResponse({ description: 'Sessão inválida ou expirada.' }),
-    ApiForbiddenResponse({ description: 'Acesso exclusivo do gestor.' }),
+    ApiForbiddenResponse({ description: 'Acesso exclusivo do gestor ou sem acesso à unidade.' }),
     ApiNotFoundResponse({ description: 'Agendamento não encontrado.' }),
   );
 }
 
 export function DailyAgendaApi() {
   return applyDecorators(
+    ApiUnitQuery(),
     ApiQuery({ name: 'professionalId', type: String, format: 'uuid', required: false }),
     ApiQuery({ name: 'date', type: String, format: 'date' }),
     ApiQuery({
@@ -271,8 +292,29 @@ export function ClientSearchApi() {
 
 export function AttentionApi() {
   return applyDecorators(
+    ApiUnitQuery(),
     ...paginationDocumentation(),
     AppointmentResponse(dailyAgendaResponse.omit({ date: true, timezone: true })),
     ApiBadRequestResponse({ description: 'Paginação inválida.' }),
+  );
+}
+
+export function ResizeAppointmentApi() {
+  return applyDecorators(
+    ApiBody({
+      schema: z.toJSONSchema(ResizeAppointmentDto.schema, {
+        target: 'openapi-3.0',
+        io: 'input',
+      }) as SchemaObject,
+    }),
+    ApiHeader({
+      name: 'Idempotency-Key',
+      required: true,
+      description: 'Reutilize a mesma chave e corpo em tentativas incertas.',
+    }),
+    AppointmentResponse(managementAppointmentResponse),
+    ApiConflictResponse({
+      description: 'Não confirmado, conflito com bloqueio/reserva ou chave reutilizada.',
+    }),
   );
 }

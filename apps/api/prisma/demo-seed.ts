@@ -3,7 +3,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { hashPassword } from '../src/auth/security/password';
 import { validateConfiguration } from '../src/config/configuration';
 import { PrismaClient } from '../src/generated/prisma/client';
-import { seedCatalog } from './catalog-seed';
+import { grantSeedUnit, SEED_UNIT_ID, seedCatalog } from './catalog-seed';
 
 async function seedDemo() {
   const config = validateConfiguration(process.env);
@@ -35,6 +35,14 @@ async function seedDemo() {
     });
     await seedCatalog(db);
 
+    const manager = await db.user.findUniqueOrThrow({
+      where: { email: 'gestor.demo@barbearia.test' },
+    });
+
+    await grantSeedUnit(db, manager.id);
+
+    const unit = await db.establishment.findUniqueOrThrow({ where: { id: SEED_UNIT_ID } });
+
     const client = await db.user.findUniqueOrThrow({
       where: { email: 'cliente.demo@barbearia.test' },
     });
@@ -47,6 +55,9 @@ async function seedDemo() {
         clientId: client.id,
         professionalId: '20000000-0000-4000-8000-000000000001',
         serviceId: '10000000-0000-4000-8000-000000000001',
+        unitId: unit.id,
+        unitName: unit.name,
+        unitAddress: unit.address,
         serviceName: 'Corte clássico',
         priceCents: 4500,
         durationMinutes: 30,

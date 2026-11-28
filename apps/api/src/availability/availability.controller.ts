@@ -9,7 +9,8 @@ import {
   UseGuards,
   UsePipes,
 } from '@nestjs/common';
-import { ManagerGuard } from '../auth/auth.controller';
+import { CurrentManagerId, ManagerGuard } from '../auth/auth.controller';
+import { UnitIdQuery } from '../units/unit-query';
 import { AvailabilityService } from './availability.service';
 import { AvailabilityConfigurationDto, AvailabilityQueryDto } from './dto/availability.dto';
 import {
@@ -17,6 +18,7 @@ import {
   AvailabilityPolicyApi,
   AvailabilitySlotsApi,
   ManagementAvailabilityApi,
+  ManagementSlotsApi,
   PublicAvailabilityApi,
   UpdateAvailabilityConfigurationApi,
 } from './http/availability.openapi';
@@ -29,8 +31,8 @@ export class AvailabilityController {
 
   @Get('policy')
   @AvailabilityPolicyApi()
-  policy() {
-    return this.availability.policy();
+  policy(@UnitIdQuery() unitId: number) {
+    return this.availability.policy(unitId);
   }
 
   @Get('slots')
@@ -48,18 +50,28 @@ export class AvailabilityController {
 export class AvailabilityManagementController {
   constructor(private readonly availability: AvailabilityService) {}
 
+  @Get('slots')
+  @ManagementSlotsApi()
+  slots(@CurrentManagerId() managerId: string, @Query() query: AvailabilityQueryDto) {
+    return this.availability.managementSlots(managerId, query);
+  }
+
   @Get('professionals/:professionalId')
   @AvailabilityConfigurationApi()
-  configuration(@Param('professionalId', new ParseUUIDPipe()) professionalId: string) {
-    return this.availability.configuration(professionalId);
+  configuration(
+    @CurrentManagerId() managerId: string,
+    @Param('professionalId', new ParseUUIDPipe()) professionalId: string,
+  ) {
+    return this.availability.configuration(managerId, professionalId);
   }
 
   @Put('professionals/:professionalId')
   @UpdateAvailabilityConfigurationApi()
   updateConfiguration(
+    @CurrentManagerId() managerId: string,
     @Param('professionalId', new ParseUUIDPipe()) professionalId: string,
     @Body() data: AvailabilityConfigurationDto,
   ) {
-    return this.availability.updateConfiguration(professionalId, data);
+    return this.availability.updateConfiguration(managerId, professionalId, data);
   }
 }

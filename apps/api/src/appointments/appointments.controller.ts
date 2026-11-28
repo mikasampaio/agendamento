@@ -13,7 +13,7 @@ import {
   UsePipes,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { ManagerGuard } from '../auth/auth.controller';
+import { CurrentManagerId, ManagerGuard } from '../auth/auth.controller';
 import { AppointmentsService } from './appointments.service';
 import {
   AppointmentListQueryDto,
@@ -26,6 +26,7 @@ import {
   ManagementAgendaQueryDto,
   ManualAppointmentDto,
   RescheduleAppointmentDto,
+  ResizeAppointmentDto,
 } from './dto/appointment.dto';
 import { AppointmentValidationPipe } from './http/appointment-validation.pipe';
 import {
@@ -43,6 +44,7 @@ import {
   ManagementAppointmentDetailApi,
   ManagementAppointmentsApi,
   ManualAppointmentApi,
+  ResizeAppointmentApi,
 } from './http/appointments.openapi';
 import { ClientGuard, CurrentClientId } from './http/current-client';
 import { IdempotencyKey, IdempotencyKeyPipe } from './http/idempotency-key.pipe';
@@ -137,8 +139,8 @@ export class AppointmentsManagementController {
   @Get()
   @Header('Cache-Control', 'no-store')
   @DailyAgendaApi()
-  agenda(@Query() query: ManagementAgendaQueryDto) {
-    return this.appointments.dailyAgenda(query);
+  agenda(@CurrentManagerId() managerId: string, @Query() query: ManagementAgendaQueryDto) {
+    return this.appointments.dailyAgenda(managerId, query);
   }
 
   @Post()
@@ -162,8 +164,21 @@ export class AppointmentsManagementController {
   @Get('attention')
   @Header('Cache-Control', 'no-store')
   @AttentionApi()
-  attention(@Query() query: AttentionQueryDto) {
-    return this.appointments.attention(query);
+  attention(@CurrentManagerId() managerId: string, @Query() query: AttentionQueryDto) {
+    return this.appointments.attention(managerId, query);
+  }
+
+  @Post(':id/duration')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ResizeAppointmentApi()
+  resize(
+    @Req() request: Request & { authenticatedManagerId: string },
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @IdempotencyKey(IdempotencyKeyPipe) key: string,
+    @Body() body: ResizeAppointmentDto,
+  ) {
+    return this.appointments.resize(request.authenticatedManagerId, id, key, body.durationMinutes);
   }
 
   @Post(':id/finish')
@@ -226,7 +241,7 @@ export class AppointmentsManagementController {
   @Get(':id')
   @Header('Cache-Control', 'no-store')
   @ManagementAppointmentDetailApi()
-  detail(@Param('id', new ParseUUIDPipe()) id: string) {
-    return this.appointments.managementDetail(id);
+  detail(@CurrentManagerId() managerId: string, @Param('id', new ParseUUIDPipe()) id: string) {
+    return this.appointments.managementDetail(managerId, id);
   }
 }

@@ -148,7 +148,9 @@ export class SessionsService {
   async manager(access: string | undefined, channel: SessionChannel) {
     const user = await this.authenticate(access, channel);
 
-    if (user.role !== 'MANAGER') throw new ForbiddenException('Acesso exclusivo do gestor.');
+    // OWNER também gerencia; o acesso a cada unidade é validado por UnitAccess.
+    if (user.role !== 'MANAGER' && user.role !== 'OWNER')
+      throw new ForbiddenException('Acesso exclusivo do gestor.');
 
     return user;
   }

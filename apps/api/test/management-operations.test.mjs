@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from '../dist/app.module.js';
-import { hashPassword } from '../dist/auth/security/password.js';
-import { AvailabilityClock } from '../dist/availability/availability-clock.js';
-import { configureApp } from '../dist/bootstrap.js';
-import { Database } from '../dist/database.js';
+import { AppModule } from '../dist-test/app.module.js';
+import { hashPassword } from '../dist-test/auth/security/password.js';
+import { AvailabilityClock } from '../dist-test/availability/availability-clock.js';
+import { configureApp } from '../dist-test/bootstrap.js';
+import { Database } from '../dist-test/database.js';
 
 // Use the compiled application and real PostgreSQL locks/constraints.
 test('operação do gestor: balcão, agenda manual, encerramento e impactos de catálogo', async () => {
@@ -72,12 +72,14 @@ test('operação do gestor: balcão, agenda manual, encerramento e impactos de c
             phone: '11999991234',
             passwordHash,
             role,
+            ...(role === 'MANAGER' ? { managedUnits: { create: { unitId: 1 } } } : {}),
           },
         }),
       );
     }
     service = await db.service.create({
       data: {
+        unitId: 1,
         name: 'Serviço operação',
         description: 'Fictício',
         priceCents: 4500,
@@ -86,7 +88,7 @@ test('operação do gestor: balcão, agenda manual, encerramento e impactos de c
     });
     for (let index = 0; index < 2; index++) {
       const professional = await db.professional.create({
-        data: { name: `Operador ${namespace}`, bio: 'Fictício' },
+        data: { unitId: 1, name: `Operador ${namespace}`, bio: 'Fictício' },
       });
       professionals.push(professional);
       await db.professionalService.create({
@@ -281,8 +283,8 @@ test('operação do gestor: balcão, agenda manual, encerramento e impactos de c
           'POST',
           { status: 'COMPLETED' },
         ],
-        [`/management/appointments?date=${date}`, 'GET', undefined],
-        ['/management/appointments/attention', 'GET', undefined],
+        [`/management/appointments?unitId=1&date=${date}`, 'GET', undefined],
+        ['/management/appointments/attention?unitId=1', 'GET', undefined],
       ]) {
         assert.equal(
           (await request(path, { method, body, access: clientAccess, key: randomUUID() })).status,
@@ -389,7 +391,7 @@ test('operação do gestor: balcão, agenda manual, encerramento e impactos de c
     });
 
     await test('filtro por estado/profissional/data e paginação têm ordem estável e limites', async () => {
-      const path = `/management/appointments?date=${date}&professionalId=${professionals[0].id}&status=COMPLETED&pageSize=1`;
+      const path = `/management/appointments?unitId=1&date=${date}&professionalId=${professionals[0].id}&status=COMPLETED&pageSize=1`;
       const page = await request(path, { cookie });
       assert.equal(page.status, 200);
       assert.ok(page.body.total >= 1);
@@ -397,17 +399,18 @@ test('operação do gestor: balcão, agenda manual, encerramento e impactos de c
       assert.equal(page.body.appointments[0].status, 'COMPLETED');
       assert.equal(page.body.appointments[0].professional.id, professionals[0].id);
       const second = await request(
-        `/management/appointments?date=${date}&professionalId=${professionals[0].id}&page=2&pageSize=1`,
+        `/management/appointments?unitId=1&date=${date}&professionalId=${professionals[0].id}&page=2&pageSize=1`,
         { cookie },
       );
       const first = await request(
-        `/management/appointments?date=${date}&professionalId=${professionals[0].id}&page=1&pageSize=1`,
+        `/management/appointments?unitId=1&date=${date}&professionalId=${professionals[0].id}&page=1&pageSize=1`,
         { cookie },
       );
       assert.notEqual(first.body.appointments[0].id, second.body.appointments[0].id);
       for (const query of ['page=0', 'pageSize=101', 'status=UNKNOWN', 'date=2026-02-30']) {
         assert.equal(
-          (await request(`/management/appointments?date=${date}&${query}`, { cookie })).status,
+          (await request(`/management/appointments?unitId=1&date=${date}&${query}`, { cookie }))
+            .status,
           400,
         );
       }
@@ -452,12 +455,14 @@ test('operação do gestor: balcão, agenda manual, encerramento e impactos de c
         'PROFESSIONAL_INACTIVE',
         'SERVICE_INACTIVE',
       ]);
-      const attention = await request('/management/appointments/attention?pageSize=1', { cookie });
+      const attention = await request('/management/appointments/attention?unitId=1&pageSize=1', {
+        cookie,
+      });
       assert.equal(attention.status, 200);
       assert.ok(attention.body.total >= 1);
       assert.equal(attention.body.appointments.length, 1);
       assert.equal(attention.body.appointments[0].status, 'CONFIRMED');
-      const catalog = await request('/management/catalog/services', { cookie });
+      const catalog = await request('/management/catalog/services?unitId=1', { cookie });
       assert.ok(catalog.body.find(({ id }) => id === service.id).futureReservationCount >= 1);
       assert.equal((await manual({ ...common(17), customer: walkIn })).status, 404);
       const pending = await db.reservation.findFirstOrThrow({
@@ -498,6 +503,7 @@ test('operação do gestor: balcão, agenda manual, encerramento e impactos de c
     await db.professional.deleteMany({ where: { id: { in: professionalIds } } });
     if (service) await db.service.delete({ where: { id: service.id } });
     await db.session.deleteMany({ where: { userId: { in: ids } } });
+    await db.managerUnit.deleteMany({ where: { user: { id: { in: ids } } } });
     await db.user.deleteMany({ where: { id: { in: ids } } });
     await app.close();
   }

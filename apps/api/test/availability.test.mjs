@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from '../dist/app.module.js';
-import { hashPassword } from '../dist/auth/security/password.js';
-import { configureApp } from '../dist/bootstrap.js';
-import { Database } from '../dist/database.js';
+import { AppModule } from '../dist-test/app.module.js';
+import { hashPassword } from '../dist-test/auth/security/password.js';
+import { configureApp } from '../dist-test/bootstrap.js';
+import { Database } from '../dist-test/database.js';
 
 function nextDate(date) {
   const value = new Date(`${date}T00:00:00Z`);
@@ -65,6 +65,7 @@ test('disponibilidade HTTP respeita configuração, reservas e conflitos futuros
         email: managerEmail,
         passwordHash: await hashPassword(password),
         role: 'MANAGER',
+        managedUnits: { create: { unitId: 1 } },
         name: 'Gestor disponibilidade',
         phone: '11999990000',
       },
@@ -72,6 +73,7 @@ test('disponibilidade HTTP respeita configuração, reservas e conflitos futuros
     managerId = manager.id;
     const service = await db.service.create({
       data: {
+        unitId: 1,
         name: 'Serviço 45 minutos',
         description: 'Teste',
         priceCents: 4500,
@@ -80,7 +82,7 @@ test('disponibilidade HTTP respeita configuração, reservas e conflitos futuros
     });
     serviceId = service.id;
     const professional = await db.professional.create({
-      data: { name: 'Profissional disponibilidade', bio: 'Teste' },
+      data: { unitId: 1, name: 'Profissional disponibilidade', bio: 'Teste' },
     });
     professionalId = professional.id;
     await db.professionalService.create({ data: { professionalId, serviceId } });
@@ -93,7 +95,7 @@ test('disponibilidade HTTP respeita configuração, reservas e conflitos futuros
     assert.equal(login.status, 201);
     const cookie = login.cookies.map((item) => item.split(';')[0]).join('; ');
     const origin = process.env.WEB_ORIGIN ?? 'http://localhost:3000';
-    const policy = await request('/availability/policy');
+    const policy = await request('/availability/policy?unitId=1');
     assert.equal(policy.status, 200);
     assert.equal(policy.body.timezone, 'America/Sao_Paulo');
     const date = nextDate(policy.body.today);
@@ -157,6 +159,9 @@ test('disponibilidade HTTP respeita configuração, reservas e conflitos futuros
       data: {
         professionalId,
         serviceId,
+        unitId: 1,
+        unitName: 'Unidade teste',
+        unitAddress: 'Endereço teste',
         startAt: first.startAt,
         endAt: first.endAt,
         serviceName: service.name,
@@ -195,6 +200,7 @@ test('disponibilidade HTTP respeita configuração, reservas e conflitos futuros
     if (serviceId) await db.service.deleteMany({ where: { id: serviceId } });
     if (managerId) {
       await db.session.deleteMany({ where: { userId: managerId } });
+      await db.managerUnit.deleteMany({ where: { user: { id: managerId } } });
       await db.user.deleteMany({ where: { id: managerId } });
     }
     await app.close();

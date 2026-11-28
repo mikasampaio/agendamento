@@ -2,6 +2,7 @@ import {
   Body,
   CanActivate,
   Controller,
+  createParamDecorator,
   ExecutionContext,
   ForbiddenException,
   Get,
@@ -204,6 +205,19 @@ export class ManagerGuard implements CanActivate {
     return true;
   }
 }
+
+/** ID do gestor autenticado pelo ManagerGuard (usado para validar o acesso à unidade). */
+export const CurrentManagerId = createParamDecorator(
+  (_data: unknown, context: ExecutionContext) => {
+    const request = context
+      .switchToHttp()
+      .getRequest<Request & { authenticatedManagerId?: string }>();
+
+    if (!request.authenticatedManagerId) throw new Error('ManagerGuard não foi executado.');
+
+    return request.authenticatedManagerId;
+  },
+);
 
 @ManagementApi()
 @Controller('management')

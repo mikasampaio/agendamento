@@ -68,18 +68,21 @@ export function isIntervalAvailable(input: {
   schedule: MinuteInterval[];
   blocks: MinuteInterval[];
   reservations: OccupiedInterval[];
+  /** Encaixe do gestor: ignora só o expediente semanal; bloqueios e conflitos continuam valendo. */
+  ignoreSchedule?: boolean;
 }) {
-  const insideSchedule = input.schedule.some(
-    (working) =>
-      input.localInterval.startMinute >= working.startMinute &&
-      input.localInterval.endMinute <= working.endMinute,
-  );
-
-  if (!insideSchedule) return false;
+  if (!input.ignoreSchedule && !insideAny(input.localInterval, input.schedule)) return false;
   if (input.blocks.some((block) => overlaps(input.localInterval, block))) return false;
 
   return !input.reservations.some(
     (reservation) => input.startAt < reservation.endAt && input.endAt > reservation.startAt,
+  );
+}
+
+function insideAny(interval: MinuteInterval, schedule: MinuteInterval[]) {
+  return schedule.some(
+    (working) =>
+      interval.startMinute >= working.startMinute && interval.endMinute <= working.endMinute,
   );
 }
 
@@ -209,4 +212,83 @@ export function calculateSlots(input: {
   }
 
   return slots;
+}
+
+export type ManagerSlotKind = 'SCHEDULE' | 'USUAL' | 'EXTRA';
+
+/**
+ * Horários para criação manual pelo gestor (encaixes/hora extra). Considera o dia inteiro em
+ * passos de 15 minutos, respeitando bloqueios, conflitos e a janela de antecedência.
+ * - SCHEDULE: dentro do expediente do dia.
+ * - USUAL: dia de folga, mas dentro do horário habitual do profissional (`usual`).
+ * - EXTRA: fora do expediente.
+ */
+export function calculateManagerSlots(input: {
+  date: string;
+  timezone: string;
+  durationMinutes: number;
+  schedule: MinuteInterval[];
+  usual: MinuteInterval | null;
+  blocks: MinuteInterval[];
+  reservations: OccupiedInterval[];
+  now: Date;
+  minimumAdvanceMinutes: number;
+  maximumAdvanceDays: number;
+}) {
+  const earliest = input.now.getTime() + input.minimumAdvanceMinutes * 60_000;
+  const latest = input.now.getTime() + input.maximumAdvanceDays * 86_400_000;
+  const dayOff = input.schedule.length === 0;
+  const slots: { startAt: string; endAt: string; localTime: string; kind: ManagerSlotKind }[] = [];
+
+  for (let startMinute = 0; startMinute + input.durationMinutes <= 1440; startMinute += 15) {
+    const localInterval = { startMinute, endMinute: startMinute + input.durationMinutes };
+    let startAt: Date;
+
+    try {
+      startAt = localDateTimeToUtc(input.date, startMinute, input.timezone);
+    } catch {
+      continue; // Horário local inexistente (mudança de horário de verão).
+    }
+
+    const endAt = new Date(startAt.getTime() + input.durationMinutes * 60_000);
+
+    if (startAt.getTime() < earliest || startAt.getTime() > latest) continue;
+    if (
+      !isIntervalAvailable({
+        localInterval,
+        startAt,
+        endAt,
+        schedule: input.schedule,
+        blocks: input.blocks,
+        reservations: input.reservations,
+        ignoreSchedule: true,
+      })
+    )
+      continue;
+
+    const kind: ManagerSlotKind = insideAny(localInterval, input.schedule)
+      ? 'SCHEDULE'
+      : dayOff && input.usual && insideAny(localInterval, [input.usual])
+        ? 'USUAL'
+        : 'EXTRA';
+
+    slots.push({
+      startAt: startAt.toISOString(),
+      endAt: endAt.toISOString(),
+      localTime: minuteToTime(startMinute),
+      kind,
+    });
+  }
+
+  return slots;
+}
+
+/** Horário habitual: do início mais cedo ao fim mais tarde do expediente semanal. */
+export function usualHours(week: MinuteInterval[]): MinuteInterval | null {
+  if (!week.length) return null;
+
+  return {
+    startMinute: Math.min(...week.map((interval) => interval.startMinute)),
+    endMinute: Math.max(...week.map((interval) => interval.endMinute)),
+  };
 }

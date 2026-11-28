@@ -15,6 +15,7 @@ import {
 import type { SchemaObject } from '@nestjs/swagger/dist/interfaces/open-api-spec.interface';
 import { z } from 'zod';
 import { AUTH_SCHEMES } from '../../auth/http/session-cookies';
+import { ApiUnitQuery } from '../../units/unit-query';
 import { AvailabilityConfigurationDto } from '../dto/availability.dto';
 
 export const configurationResponse = AvailabilityConfigurationDto.schema;
@@ -31,6 +32,22 @@ export const slotsResponse = z.object({
   serviceId: z.uuid(),
   professionalId: z.uuid(),
   durationMinutes: z.number(),
+  pricing: z
+    .object({
+      listPriceCents: z.number().int(),
+      discountCents: z.number().int(),
+      priceCents: z.number().int().describe('Valor a confirmar como expectedPriceCents.'),
+      promotion: z
+        .object({
+          kind: z.enum(['PERCENT', 'AMOUNT']),
+          value: z.number().int(),
+          startDate: z.string(),
+          endDate: z.string(),
+        })
+        .nullable(),
+    })
+    .nullable()
+    .describe('Preço para atendimentos nesta data; nulo no reagendamento, que mantém o preço.'),
   slots: z.array(
     z.object({ startAt: z.iso.datetime(), endAt: z.iso.datetime(), localTime: z.string() }),
   ),
@@ -66,7 +83,7 @@ export function PublicAvailabilityApi() {
 }
 
 export function AvailabilityPolicyApi() {
-  return applyDecorators(AvailabilityResponse(policyResponse));
+  return applyDecorators(ApiUnitQuery(), AvailabilityResponse(policyResponse));
 }
 
 export function AvailabilitySlotsApi() {
@@ -102,5 +119,29 @@ export function UpdateAvailabilityConfigurationApi() {
       description: 'A configuração conflita com reservas futuras.',
       schema: z.toJSONSchema(conflictResponse, { target: 'openapi-3.0' }) as SchemaObject,
     }),
+  );
+}
+
+export const managementSlotsResponse = slotsResponse.extend({
+  slots: z.array(
+    z.object({
+      startAt: z.iso.datetime(),
+      endAt: z.iso.datetime(),
+      localTime: z.string(),
+      kind: z
+        .enum(['SCHEDULE', 'USUAL', 'EXTRA'])
+        .describe(
+          'Expediente do dia, horário habitual em dia de folga ou encaixe fora do expediente.',
+        ),
+    }),
+  ),
+});
+
+export function ManagementSlotsApi() {
+  return applyDecorators(
+    ApiQuery({ name: 'date', type: String, format: 'date' }),
+    ApiQuery({ name: 'professionalId', type: String, format: 'uuid' }),
+    ApiQuery({ name: 'serviceId', type: String, format: 'uuid' }),
+    AvailabilityResponse(managementSlotsResponse),
   );
 }

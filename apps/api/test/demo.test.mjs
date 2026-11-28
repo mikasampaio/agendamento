@@ -5,10 +5,10 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from '../dist/app.module.js';
-import { hashPassword } from '../dist/auth/security/password.js';
-import { configureApp } from '../dist/bootstrap.js';
-import { Database } from '../dist/database.js';
+import { AppModule } from '../dist-test/app.module.js';
+import { hashPassword } from '../dist-test/auth/security/password.js';
+import { configureApp } from '../dist-test/bootstrap.js';
+import { Database } from '../dist-test/database.js';
 
 test('demo HTTP: login permitido, dados protegidos e escritas bloqueadas sem efeitos', async () => {
   const app = await NestFactory.create(AppModule, {
@@ -78,7 +78,7 @@ test('demo HTTP: login permitido, dados protegidos e escritas bloqueadas sem efe
       ['/auth/me', 'PATCH', { name: 'Não alterar' }],
       ['/appointments', 'POST', {}],
       ['/management/appointments', 'POST', {}],
-      ['/management/catalog/services', 'POST', {}],
+      ['/management/catalog/services?unitId=1', 'POST', {}],
     ]) {
       const result = await request(path, method, body, access);
       assert.equal(result.status, 403, path);

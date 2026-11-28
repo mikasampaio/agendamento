@@ -5,16 +5,17 @@
   "scripts": {
     "dev": "prisma generate && nest start --watch",
     "build": "prisma generate && nest build",
+    "build:isolated": "prisma generate && nest build --path tsconfig.test-build.json",
     "start": "node dist/main.js",
     "typecheck": "prisma generate && tsc -p tsconfig.check.json --noEmit",
     "test": "node --import tsx --test src/*.test.ts",
-    "test:integration": "pnpm build && node --import tsx --test --test-concurrency=1 test/*.test.ts test/*.test.mjs",
+    "test:integration": "pnpm build:isolated && node --import tsx --test --test-concurrency=1 test/*.test.ts test/*.test.mjs",
     "db:validate": "prisma validate",
     "db:migrate": "prisma migrate deploy",
     "db:status": "prisma migrate status",
     "db:generate": "prisma generate",
     "db:seed": "prisma generate && node --import tsx prisma/seed.ts",
-    "docs:openapi": "pnpm build && node scripts/export-openapi.mjs && biome format ../../docs/openapi.json --write",
+    "docs:openapi": "pnpm build:isolated && node scripts/export-openapi.mjs && biome format ../../docs/openapi.json --write",
     "demo:seed": "prisma generate && node --import tsx prisma/demo-seed.ts"
   },
   "dependencies": {

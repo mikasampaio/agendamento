@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from '../dist/app.module.js';
-import { hashPassword } from '../dist/auth/security/password.js';
-import { configureApp } from '../dist/bootstrap.js';
-import { Database } from '../dist/database.js';
+import { AppModule } from '../dist-test/app.module.js';
+import { hashPassword } from '../dist-test/auth/security/password.js';
+import { configureApp } from '../dist-test/bootstrap.js';
+import { Database } from '../dist-test/database.js';
 
 const serviceInput = {
   name: 'Serviço teste',
@@ -15,6 +15,17 @@ const serviceInput = {
   priceCents: 4567,
   durationMinutes: 35,
   active: true,
+};
+const establishmentInput = {
+  name: 'Teste',
+  phone: '11999990000',
+  postalCode: '01001000',
+  street: 'Rua teste',
+  number: '10',
+  complement: '',
+  neighborhood: 'Centro',
+  city: 'São Paulo',
+  state: 'SP',
 };
 const professionalInput = {
   name: 'Profissional teste',
@@ -87,6 +98,9 @@ test('catálogo HTTP: permissão, projeções públicas e desativação sem excl
         },
       ],
     });
+    await db.managerUnit.create({
+      data: { user: { connect: { email: managerEmail } }, unit: { connect: { id: 1 } } },
+    });
 
     const web = await request('/auth/web/login', {
       method: 'POST',
@@ -100,8 +114,13 @@ test('catálogo HTTP: permissão, projeções públicas e desativação sem excl
       method: 'POST',
       body: { email: clientEmail, password },
     });
+    // Listagens, criação e dados da unidade exigem `unitId`; rotas por ID derivam a unidade.
+    const unitScoped = (path) =>
+      /^(services|professionals|establishment(\/timezone)?)$/.test(path)
+        ? `${path}?unitId=1`
+        : path;
     const admin = (path, body, method = 'POST') =>
-      request(`/management/catalog/${path}`, { body, method, cookie, origin });
+      request(`/management/catalog/${unitScoped(path)}`, { body, method, cookie, origin });
 
     await t.test('todas as operações de gestão rejeitam cliente e sessão ausente', async () => {
       const id = randomUUID();
@@ -113,11 +132,8 @@ test('catálogo HTTP: permissão, projeções públicas e desativação sem excl
         ['professionals', 'POST', professionalInput],
         [`professionals/${id}`, 'PATCH', professionalInput],
         ['establishment', 'GET'],
-        [
-          'establishment',
-          'PATCH',
-          { name: 'Teste', address: 'Rua teste', phone: '11999990000', timezone: 'UTC' },
-        ],
+        ['establishment', 'PATCH', establishmentInput],
+        ['establishment/timezone', 'PATCH', { timezone: 'UTC' }],
       ];
 
       for (const [path, method, body] of operations) {
@@ -138,7 +154,7 @@ test('catálogo HTTP: permissão, projeções públicas e desativação sem excl
     await t.test('escritas por cookie exigem Origin correto e DTOs estritos', async () => {
       assert.equal(
         (
-          await request('/management/catalog/services', {
+          await request('/management/catalog/services?unitId=1', {
             method: 'POST',
             body: serviceInput,
             cookie,
@@ -148,7 +164,7 @@ test('catálogo HTTP: permissão, projeções públicas e desativação sem excl
       );
       assert.equal(
         (
-          await request('/management/catalog/services', {
+          await request('/management/catalog/services?unitId=1', {
             method: 'POST',
             body: serviceInput,
             cookie,
@@ -173,20 +189,28 @@ test('catálogo HTTP: permissão, projeções públicas e desativação sem excl
         400,
       );
       assert.equal(
-        (
-          await admin(
-            'establishment',
-            {
-              name: 'Teste',
-              address: 'Rua teste',
-              phone: '11999990000',
-              timezone: 'Fuso/Invalido',
-            },
-            'PATCH',
-          )
-        ).status,
+        (await admin('establishment/timezone', { timezone: 'Fuso/Invalido' }, 'PATCH')).status,
         400,
       );
+      for (const invalid of [
+        { postalCode: '01001-000' },
+        { postalCode: '0100100' },
+        { state: 'XX' },
+        { number: '' },
+        { address: 'Texto livre' },
+        { timezone: 'UTC' },
+      ]) {
+        assert.equal(
+          (await admin('establishment', { ...establishmentInput, ...invalid }, 'PATCH')).status,
+          400,
+          JSON.stringify(invalid),
+        );
+      }
+
+      for (const invalid of [{}, { timezone: 'UTC', name: 'Extra' }]) {
+        assert.equal((await admin('establishment/timezone', invalid, 'PATCH')).status, 400);
+      }
+
       assert.equal((await request('/catalog/services/not-a-uuid')).status, 400);
     });
 
@@ -222,7 +246,7 @@ test('catálogo HTTP: permissão, projeções públicas e desativação sem excl
         assert.equal(detail.body.durationMinutes, 40);
         assert.deepEqual(
           Object.keys(detail.body).sort(),
-          ['id', 'name', 'description', 'priceCents', 'durationMinutes'].sort(),
+          ['id', 'name', 'description', 'priceCents', 'durationMinutes', 'promotions'].sort(),
         );
 
         const list = await request(`/catalog/services/${service.id}/professionals`);
@@ -237,6 +261,25 @@ test('catálogo HTTP: permissão, projeções públicas e desativação sem excl
           200,
         );
 
+        const professionals = await request('/catalog/professionals?unitId=1');
+        const listed = professionals.body.find((item) => item.id === professional.id);
+        assert.deepEqual(Object.keys(listed).sort(), ['id', 'name', 'bio', 'serviceIds'].sort());
+        assert.deepEqual(listed.serviceIds, [service.id]);
+
+        const profile = await request(`/catalog/professionals/${professional.id}`);
+        assert.equal(profile.status, 200);
+        assert.deepEqual(
+          Object.keys(profile.body).sort(),
+          ['id', 'name', 'bio', 'services'].sort(),
+        );
+        assert.deepEqual(
+          profile.body.services.map((item) => item.id),
+          [service.id],
+        );
+        assert.equal(profile.body.services[0].priceCents, 5000);
+        assert.ok(Array.isArray(profile.body.services[0].promotions));
+        assert.equal((await request('/catalog/professionals/not-a-uuid')).status, 400);
+
         const unrelated = await admin('services', { ...serviceInput, name: 'Outro serviço' });
         serviceIds.push(unrelated.body.id);
         assert.equal(
@@ -250,8 +293,8 @@ test('catálogo HTTP: permissão, projeções públicas e desativação sem excl
     await t.test(
       'inatividade de serviço ou profissional impede nova seleção e preserva vínculos',
       async () => {
-        const { id: serviceId, ...serviceData } = service;
-        const { id: professionalId, ...professionalData } = professional;
+        const { id: serviceId, unitId: _serviceUnit, ...serviceData } = service;
+        const { id: professionalId, unitId: _professionalUnit, ...professionalData } = professional;
         const selectionPath = `/catalog/services/${serviceId}/professionals/${professionalId}`;
 
         assert.equal(
@@ -261,8 +304,16 @@ test('catálogo HTTP: permissão, projeções públicas e desativação sem excl
         assert.equal((await request(`/catalog/services/${serviceId}`)).status, 404);
         assert.equal((await request(`/catalog/services/${serviceId}/professionals`)).status, 404);
         assert.equal((await request(selectionPath)).status, 404);
+        // O único serviço ficou inativo: o profissional deixa de ser reservável.
+        assert.equal((await request(`/catalog/professionals/${professionalId}`)).status, 404);
         assert.equal(
-          (await request('/catalog/services')).body.some((item) => item.id === serviceId),
+          (await request('/catalog/professionals?unitId=1')).body.some(
+            (item) => item.id === professionalId,
+          ),
+          false,
+        );
+        assert.equal(
+          (await request('/catalog/services?unitId=1')).body.some((item) => item.id === serviceId),
           false,
         );
         assert.equal(
@@ -281,6 +332,7 @@ test('catálogo HTTP: permissão, projeções públicas e desativação sem excl
           'PATCH',
         );
         assert.equal((await request(selectionPath)).status, 404);
+        assert.equal((await request(`/catalog/professionals/${professionalId}`)).status, 404);
         assert.equal(
           (await request(`/catalog/services/${serviceId}/professionals`)).body.some(
             (item) => item.id === professionalId,
@@ -294,13 +346,14 @@ test('catálogo HTTP: permissão, projeções públicas e desativação sem excl
           'PATCH',
         );
         assert.equal((await request(selectionPath)).status, 200);
+        assert.equal((await request(`/catalog/professionals/${professionalId}`)).status, 200);
       },
     );
 
     await t.test(
       'retirar habilitação preserva registro e atualizações inválidas não deixam alterações parciais',
       async () => {
-        const { id, ...data } = professional;
+        const { id, unitId: _unitId, ...data } = professional;
 
         assert.equal(
           (await admin(`professionals/${id}`, { ...data, serviceIds: [] }, 'PATCH')).status,
@@ -344,7 +397,7 @@ test('catálogo HTTP: permissão, projeções públicas e desativação sem excl
     await t.test(
       'edições concorrentes de habilitações não mesclam seleções de duas requisições',
       async () => {
-        const { id, ...data } = professional;
+        const { id, unitId: _unitId, ...data } = professional;
         const choices = [[serviceIds[0]], [serviceIds[1]]];
         const results = await Promise.all(
           choices.map((serviceIds) =>
@@ -361,25 +414,66 @@ test('catálogo HTTP: permissão, projeções públicas e desativação sem excl
       },
     );
 
-    await t.test('unidade única: edição aparece publicamente sem campos internos', async () => {
-      const original = await db.establishment.findUniqueOrThrow({ where: { id: 1 } });
-      const { id: _id, ...data } = original;
+    await t.test(
+      'unidade: endereço estruturado gera texto público sem campos internos',
+      async () => {
+        const original = await db.establishment.findUniqueOrThrow({ where: { id: 1 } });
+        const { id: _id, ...data } = original;
 
-      try {
-        const updated = { ...data, name: 'Estabelecimento de teste', timezone: 'America/Manaus' };
-        assert.equal((await admin('establishment', updated, 'PATCH')).status, 200);
-        assert.deepEqual((await request('/catalog/establishment')).body, updated);
-        assert.equal(await db.establishment.count(), 1);
-        await assert.rejects(() => db.establishment.create({ data: { ...data, id: 2 } }));
-      } finally {
-        await db.establishment.update({ where: { id: 1 }, data });
-      }
-    });
+        try {
+          const input = {
+            ...establishmentInput,
+            name: 'Estabelecimento de teste',
+            street: '  Rua das Flores ',
+            complement: 'Sala 2',
+          };
+          const address = 'Rua das Flores, 10, Sala 2 — Centro, São Paulo/SP — CEP 01001-000';
+
+          const saved = await admin('establishment', input, 'PATCH');
+
+          assert.equal(saved.status, 200);
+          assert.deepEqual(saved.body, {
+            ...input,
+            id: 1,
+            active: original.active,
+            street: 'Rua das Flores',
+            address,
+            timezone: original.timezone,
+          });
+
+          const zoned = await admin(
+            'establishment/timezone',
+            { timezone: 'America/Manaus' },
+            'PATCH',
+          );
+
+          assert.equal(zoned.status, 200);
+          assert.deepEqual(zoned.body, { ...saved.body, timezone: 'America/Manaus' });
+          assert.deepEqual((await admin('establishment', undefined, 'GET')).body, zoned.body);
+          assert.deepEqual((await request('/catalog/establishment?unitId=1')).body, {
+            name: input.name,
+            address,
+            phone: input.phone,
+            timezone: 'America/Manaus',
+          });
+
+          await assert.rejects(
+            () => db.establishment.update({ where: { id: 1 }, data: { postalCode: null } }),
+            'constraint exige campos estruturados completos ou todos nulos',
+          );
+        } finally {
+          await db.establishment.update({ where: { id: 1 }, data });
+        }
+      },
+    );
   } finally {
     // Only fixtures created by this test are physically removed. Product endpoints never delete.
     await db.professionalService.deleteMany({ where: { professionalId: { in: professionalIds } } });
     await db.professional.deleteMany({ where: { id: { in: professionalIds } } });
     await db.service.deleteMany({ where: { id: { in: serviceIds } } });
+    await db.managerUnit.deleteMany({
+      where: { user: { email: { in: [managerEmail, clientEmail] } } },
+    });
     await db.user.deleteMany({ where: { email: { in: [managerEmail, clientEmail] } } });
     await app.close();
   }

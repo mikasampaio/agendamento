@@ -1,14 +1,32 @@
 import type { PrismaClient } from '../src/generated/prisma/client';
 
+/** Unidade criada pelo seed local (a primeira da rede). */
+export const SEED_UNIT_ID = 1;
+
+/** Dá ao gestor do seed acesso à unidade do seed, sem alterar atribuições existentes. */
+export async function grantSeedUnit(db: PrismaClient, userId: string) {
+  await db.managerUnit.upsert({
+    where: { userId_unitId: { userId, unitId: SEED_UNIT_ID } },
+    update: {},
+    create: { userId, unitId: SEED_UNIT_ID },
+  });
+}
+
 export async function seedCatalog(db: PrismaClient) {
   await db.$transaction(async (tx) => {
     await tx.establishment.upsert({
-      where: { id: 1 },
+      where: { id: SEED_UNIT_ID },
       update: {},
       create: {
-        id: 1,
+        id: SEED_UNIT_ID,
         name: 'Barbearia Aurora',
-        address: 'Rua das Palmeiras, 120 — Centro, São Paulo/SP (endereço fictício)',
+        address: 'Rua das Palmeiras, 120 — Centro, São Paulo/SP — CEP 01001-000',
+        postalCode: '01001000',
+        street: 'Rua das Palmeiras',
+        number: '120',
+        neighborhood: 'Centro',
+        city: 'São Paulo',
+        state: 'SP',
         phone: '11999990000',
         timezone: 'America/Sao_Paulo',
       },
@@ -39,7 +57,11 @@ export async function seedCatalog(db: PrismaClient) {
     ];
 
     for (const service of services) {
-      await tx.service.upsert({ where: { id: service.id }, update: {}, create: service });
+      await tx.service.upsert({
+        where: { id: service.id },
+        update: {},
+        create: { ...service, unitId: SEED_UNIT_ID },
+      });
     }
 
     const professionals = [
@@ -69,7 +91,7 @@ export async function seedCatalog(db: PrismaClient) {
 
       if (exists) continue;
 
-      await tx.professional.create({ data: professional });
+      await tx.professional.create({ data: { ...professional, unitId: SEED_UNIT_ID } });
 
       for (const index of qualifications) {
         await tx.professionalService.create({

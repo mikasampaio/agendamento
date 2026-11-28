@@ -48,7 +48,10 @@ export class AuthService {
 
     const valid = await verifyPassword(password, user?.passwordHash ?? (await this.dummyHash));
 
-    if (!valid || !user || user.role !== (channel === 'WEB' ? 'MANAGER' : 'CLIENT'))
+    // Painel (WEB) é de gestores e do dono; o app (MOBILE), só de clientes.
+    const allowed = channel === 'WEB' ? user?.role !== 'CLIENT' : user?.role === 'CLIENT';
+
+    if (!valid || !user || !allowed)
       throw new UnauthorizedException('E-mail ou senha inválidos para este ambiente.');
 
     const upgradedHash = needsPasswordRehash(user.passwordHash)
