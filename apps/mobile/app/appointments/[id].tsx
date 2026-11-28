@@ -8,12 +8,17 @@ import {
   recoverAppointmentChange,
 } from '../../src/appointments';
 import { type Availability, money } from '../../src/catalog';
+import { Price } from '../../src/price';
 import { useSession } from '../../src/session';
 import { ApiError } from '../../src/session-client';
 import { Button, Field, Message, Screen } from '../../src/ui';
 
 export default function AppointmentDetails() {
-  const { id, created } = useLocalSearchParams<{ id: string; created?: string }>();
+  const { id, created, action } = useLocalSearchParams<{
+    id: string;
+    created?: string;
+    action?: 'cancel' | 'reschedule';
+  }>();
   const { client, status, user, message: sessionMessage } = useSession();
   const running = useRef(false);
   const generation = useRef(0);
@@ -35,13 +40,13 @@ export default function AppointmentDetails() {
     const next = `${user?.id ?? ''}:${id}`;
     if (scope.current !== next) {
       scope.current = next;
-      setMode(null);
+      setMode(action === 'cancel' || action === 'reschedule' ? action : null);
       setReason('');
       setDate('');
       setSlots(null);
       setSelected(null);
     }
-  }, [id, user?.id, status]);
+  }, [id, user?.id, status, action]);
 
   const load = useCallback(async () => {
     const version = ++generation.current;
@@ -145,11 +150,21 @@ export default function AppointmentDetails() {
           <Text>Status: {appointment.status}</Text>
           <Text>Profissional: {appointment.professional.name}</Text>
           <Text>
+            Unidade: {appointment.unit.name} · {appointment.unit.address}
+          </Text>
+          <Text>
             Data: {appointment.localDate} às {appointment.localTime}
           </Text>
           <Text>Fuso: {appointment.timezone}</Text>
           <Text>Duração: {appointment.service.durationMinutes} minutos</Text>
-          <Text>Valor presencial: {money(appointment.service.priceCents)}</Text>
+          <Text>
+            Valor presencial:{' '}
+            <Price
+              listPriceCents={appointment.service.listPriceCents}
+              priceCents={appointment.service.priceCents}
+            />
+            {appointment.service.discountCents > 0 ? ' (promoção confirmada)' : ''}
+          </Text>
           {appointment.status === 'CONFIRMED' && (
             <>
               <Text>
