@@ -49,20 +49,6 @@
   background-color: var(--panel-blue);
   color: white;
 }
-[data-slot="sidebar-menu-button"][data-active="true"] .panel-icon {
-  filter: brightness(0) invert(1);
-}
-
-/* Collapsed sidebar — hide brand text, keep only the symbol */
-[data-slot="sidebar"][data-state="collapsed"] .panel-brand strong {
-  display: none;
-}
-[data-slot="sidebar"][data-state="collapsed"] .panel-brand {
-  height: 56px;
-  padding: 0;
-  justify-content: center;
-}
-
 .panel-main {
   font-family: Manrope, sans-serif;
   font-size: 14px;
@@ -418,4 +404,19 @@
 }
 [data-slot="dropdown-menu-item"] {
   min-height: 44px;
+}
+
+/* Estados da sidebar sobre .panel-icon e .panel-brand: ficam depois das regras base. */
+[data-slot="sidebar-menu-button"][data-active="true"] .panel-icon {
+  filter: brightness(0) invert(1);
+}
+
+/* Collapsed sidebar — hide brand text, keep only the symbol */
+[data-slot="sidebar"][data-state="collapsed"] .panel-brand strong {
+  display: none;
+}
+[data-slot="sidebar"][data-state="collapsed"] .panel-brand {
+  height: 56px;
+  padding: 0;
+  justify-content: center;
 }
