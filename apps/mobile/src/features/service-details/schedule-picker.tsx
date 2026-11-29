@@ -1,0 +1,85 @@
+import type { UseQueryResult } from '@tanstack/react-query';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RetryNotice } from '../../components/retry-notice';
+import { Chip, DateChip, Message } from '../../components/ui';
+import { shortDate } from '../../lib/dates';
+import type { Availability } from '../../services/catalog';
+import { color, layout, spacing, typography } from '../../theme';
+
+type Day = { date: string; weekday: string; day: string };
+
+/** Seção "Data e horário": dias roláveis e os horários livres do dia escolhido. */
+export function SchedulePicker({
+  days,
+  date,
+  startAt,
+  slots,
+  onChooseDate,
+  onChooseTime,
+  onRetry,
+}: {
+  days: Day[];
+  date?: string;
+  startAt: string | null;
+  slots: UseQueryResult<Availability>;
+  onChooseDate: (date: string) => void;
+  onChooseTime: (startAt: string) => void;
+  onRetry: () => void;
+}) {
+  return (
+    <View style={styles.section}>
+      <Text accessibilityRole="header" style={[typography.h3, styles.primary]}>
+        Data e horário
+      </Text>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.bleed}
+        contentContainerStyle={styles.dates}
+      >
+        {days.map((day) => (
+          <DateChip
+            key={day.date}
+            weekday={day.weekday}
+            day={day.day}
+            selected={day.date === date}
+            accessibilityLabel={shortDate(day.date)}
+            onPress={() => onChooseDate(day.date)}
+          />
+        ))}
+      </ScrollView>
+
+      {slots.isPending && <ActivityIndicator accessibilityLabel="Carregando horários" />}
+
+      {slots.isError && (
+        <RetryNotice message={slots.error.message} disabled={slots.isFetching} onRetry={onRetry} />
+      )}
+
+      {slots.data &&
+        (slots.data.slots.length ? (
+          <View style={styles.times}>
+            {slots.data.slots.map((item) => (
+              <Chip
+                key={item.startAt}
+                variant="time"
+                label={item.localTime}
+                selected={item.startAt === startAt}
+                onPress={() => onChooseTime(item.startAt)}
+              />
+            ))}
+          </View>
+        ) : (
+          <Message text="Sem horários livres nesse dia. Escolha outra data." />
+        ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: { gap: spacing.md },
+  primary: { color: color.text.primary },
+  bleed: { marginHorizontal: -layout.screenMargin },
+  dates: { gap: spacing.lg, paddingHorizontal: layout.screenMargin },
+  times: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm + spacing['2xs'] },
+});

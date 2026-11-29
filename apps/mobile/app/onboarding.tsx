@@ -12,9 +12,9 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { markOnboardingSeen } from '../src/onboarding';
+import { Button } from '../src/components/ui';
+import { markOnboardingSeen } from '../src/lib/onboarding';
 import { color, layout, radius, spacing, typography } from '../src/theme';
-import { Button } from '../src/ui';
 
 // Sem `expo-env.d.ts` versionado, o `require` evita declarar módulos de imagem.
 const photo = require('../assets/images/onboarding.png') as number;
@@ -60,7 +60,7 @@ export default function Onboarding() {
 
   return (
     <View style={[styles.screen, { paddingBottom: insets.bottom + spacing['2xl'] }]}>
-      <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
+      <Stack.Screen options={{ gestureEnabled: false }} />
       <StatusBar style="light" />
 
       <View style={styles.photo}>

@@ -9,7 +9,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { AppState } from 'react-native';
-import { SessionClient } from './session-client';
+import { SessionClient } from './services/session-client';
 
 const Context = createContext<SessionClient | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {

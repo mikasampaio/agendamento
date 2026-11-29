@@ -1,6 +1,6 @@
 import { type StyleProp, Text, type TextStyle } from 'react-native';
-import { money } from './catalog';
-import { color, fontFamily } from './theme';
+import { money } from '../services/catalog';
+import { color, fontFamily } from '../theme';
 
 /** Preço com promoção: original riscado + valor com desconto. Leitores de tela ouvem "De … por …". */
 export function Price({

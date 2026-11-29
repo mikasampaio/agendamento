@@ -1,17 +1,28 @@
-import { Link, Redirect, router, Stack } from 'expo-router';
-import { MapPin } from 'lucide-react-native';
+import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  FlatList,
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import FotoFlor from '../assets/shapes/foto-flor.svg';
-import { ProfessionalCard, ServiceTile } from '../src/cards';
+import { ProfessionalCard, ServiceTile } from '../../src/components/cards';
+import {
+  BOTTOM_NAV_SPACE,
+  Button,
+  Grid,
+  Message,
+  SearchInput,
+  Section,
+} from '../../src/components/ui';
+import { Greeting, Hero, UnitBar } from '../../src/features/home';
+import { useCatalogQuery } from '../../src/hooks';
+import { useOnboardingSeen } from '../../src/lib/onboarding';
+import { fromPrice, priceOn } from '../../src/lib/promotions';
+import { matchesSearch } from '../../src/lib/text';
 import {
   type AvailabilityPolicy,
   availabilityRequest,
@@ -19,20 +30,10 @@ import {
   type ProfessionalSummary,
   publicRequest,
   type Service,
-  useCatalogQuery,
-} from '../src/catalog';
-import { useOnboardingSeen } from '../src/onboarding';
-import { fromPrice, priceOn } from '../src/promotions';
-import { useSession } from '../src/session';
-import { firstName, matchesSearch } from '../src/text';
-import { color, layout, radius, spacing, typography } from '../src/theme';
-import { BOTTOM_NAV_SPACE, BottomNav, Button, Grid, Message, SearchInput } from '../src/ui';
-import { type Unit, UnitGate, unitPath, useUnits } from '../src/units';
-
-/** Medidas fixas do Figma: card do carrossel (o 3º corta na borda) e flor do hero. */
-const CAROUSEL_CARD_WIDTH = 167;
-const HERO_FLOWER_SIZE = 104;
-const UNIT_ICON_SIZE = 16;
+} from '../../src/services/catalog';
+import { useSession } from '../../src/session';
+import { color, layout, spacing } from '../../src/theme';
+import { type Unit, UnitGate, unitPath, useUnits } from '../../src/units';
 
 export default function Home() {
   const { status } = useSession();
@@ -70,7 +71,6 @@ function HomeContent({ unit }: { unit: Unit }) {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ headerShown: false }} />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -87,30 +87,9 @@ function HomeContent({ unit }: { unit: Unit }) {
           />
         }
       >
-        <View style={styles.greeting}>
-          <Text accessibilityRole="header" style={[typography.displaySm, styles.primary]}>
-            {user ? `Olá, ${firstName(user.name)} 👋` : 'Olá 👋'}
-          </Text>
-          <Text style={[typography.bodySm, styles.secondary]}>
-            Bora garantir seu próximo corte?
-          </Text>
-        </View>
+        <Greeting name={user?.name} />
 
-        <View style={styles.unit}>
-          <MapPin size={UNIT_ICON_SIZE} color={color.text.brand} />
-          <Text style={[typography.labelMd, styles.primary, styles.unitName]} numberOfLines={1}>
-            {unit.name}
-          </Text>
-          {units.length > 1 && (
-            <Link
-              href="/units"
-              accessibilityLabel={`Unidade ${unit.name}. Trocar unidade`}
-              style={[typography.labelMd, styles.brand]}
-            >
-              Trocar
-            </Link>
-          )}
-        </View>
+        <UnitBar name={unit.name} canSwitch={units.length > 1} />
 
         {demo.data?.readOnly && (
           <Message text="Demonstração pública somente leitura. Use a conta de cliente do README. Alterações e cadastro estão disponíveis na execução local." />
@@ -134,20 +113,7 @@ function HomeContent({ unit }: { unit: Unit }) {
           onChangeText={setSearch}
         />
 
-        <View style={styles.hero}>
-          <View style={styles.heroText}>
-            <Text style={[typography.displayHero, styles.accent]}>
-              Cortes clássicos,{'\n'}visual moderno
-            </Text>
-            <Button
-              title="Agendar agora"
-              size="md"
-              onPress={() => router.push('/professionals')}
-              style={styles.heroButton}
-            />
-          </View>
-          <FotoFlor width={HERO_FLOWER_SIZE} height={HERO_FLOWER_SIZE} />
-        </View>
+        <Hero />
 
         {query.isPending && <ActivityIndicator accessibilityLabel="Carregando catálogo" />}
 
@@ -166,10 +132,7 @@ function HomeContent({ unit }: { unit: Unit }) {
 
         {query.data && services && professionals && (
           <>
-            <View style={styles.section}>
-              <Text accessibilityRole="header" style={[typography.displayXs, styles.primary]}>
-                Serviços
-              </Text>
+            <Section title="Serviços">
               {services.length ? (
                 <Grid
                   items={services}
@@ -193,25 +156,15 @@ function HomeContent({ unit }: { unit: Unit }) {
                   }
                 />
               )}
-            </View>
+            </Section>
 
-            <View style={styles.section}>
-              <View style={styles.sectionHeader}>
-                <Text accessibilityRole="header" style={[typography.displayXs, styles.primary]}>
-                  Profissionais
-                </Text>
-                <Link href="/professionals" style={[typography.labelMd, styles.brand]}>
-                  Ver todos
-                </Link>
-              </View>
+            <Section title="Profissionais" action={{ href: '/professionals', label: 'Ver todos' }}>
               {professionals.length ? (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  style={styles.carousel}
-                  contentContainerStyle={styles.carouselContent}
-                >
-                  {professionals.map((professional) => {
+                <FlatList
+                  contentContainerStyle={{ gap: spacing.md }}
+                  data={professionals}
+                  keyExtractor={(professional) => professional.id}
+                  renderItem={({ item: professional }) => {
                     const open = () =>
                       router.push({
                         pathname: '/professionals/[id]',
@@ -220,7 +173,6 @@ function HomeContent({ unit }: { unit: Unit }) {
 
                     return (
                       <ProfessionalCard
-                        key={professional.id}
                         name={professional.name}
                         bio={professional.bio}
                         fromPriceCents={fromPrice(
@@ -230,11 +182,10 @@ function HomeContent({ unit }: { unit: Unit }) {
                         )}
                         onPress={open}
                         onBook={open}
-                        style={styles.carouselCard}
                       />
                     );
-                  })}
-                </ScrollView>
+                  }}
+                />
               ) : (
                 <Message
                   text={
@@ -244,11 +195,10 @@ function HomeContent({ unit }: { unit: Unit }) {
                   }
                 />
               )}
-            </View>
+            </Section>
           </>
         )}
       </ScrollView>
-      <BottomNav active="home" />
     </View>
   );
 }
@@ -257,30 +207,5 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.default },
   loading: { flex: 1, backgroundColor: color.bg.default },
   content: { gap: spacing.lg + spacing.xs, paddingHorizontal: layout.screenMargin },
-  primary: { color: color.text.primary },
-  secondary: { color: color.text.secondary },
-  brand: { color: color.text.brand },
-  accent: { color: color.text.accent },
-  greeting: { gap: spacing['2xs'] },
-  unit: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  unitName: { flex: 1 },
   notice: { gap: spacing.sm },
-  hero: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.lg + spacing.xs,
-    paddingLeft: spacing.lg + spacing.xs,
-    paddingRight: spacing.lg,
-    overflow: 'hidden',
-    borderRadius: radius.xl,
-    backgroundColor: color.bg.inverse,
-  },
-  heroText: { flex: 1, gap: spacing.md + spacing['2xs'] },
-  heroButton: { alignSelf: 'flex-start' },
-  section: { gap: spacing.md },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  carousel: { marginHorizontal: -layout.screenMargin },
-  carouselContent: { gap: spacing.lg, paddingHorizontal: layout.screenMargin },
-  carouselCard: { width: CAROUSEL_CARD_WIDTH },
 });

@@ -1,4 +1,4 @@
-import type { Promotion } from './catalog';
+import type { Promotion } from '../services/catalog';
 
 /**
  * Apenas exibição. O valor cobrado é calculado pela API na confirmação, com a mesma regra:

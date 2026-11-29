@@ -1,17 +1,17 @@
 import { Link, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text } from 'react-native';
+import { Price } from '../../src/components/price';
+import { Button, Field, Message, Screen } from '../../src/components/ui';
 import {
   type Appointment,
   appointmentDetail,
   changeAppointment,
   recoverAppointmentChange,
-} from '../../src/appointments';
-import { type Availability, money } from '../../src/catalog';
-import { Price } from '../../src/price';
+} from '../../src/services/appointments';
+import { type Availability, money } from '../../src/services/catalog';
+import { ApiError } from '../../src/services/session-client';
 import { useSession } from '../../src/session';
-import { ApiError } from '../../src/session-client';
-import { Button, Field, Message, Screen } from '../../src/ui';
 
 export default function AppointmentDetails() {
   const { id, created, action } = useLocalSearchParams<{

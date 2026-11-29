@@ -1,8 +1,6 @@
-import { Redirect, router, Stack } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSession } from '../src/session';
-import { color, spacing, typography } from '../src/theme';
 import {
   AuthLayout,
   Button,
@@ -11,8 +9,10 @@ import {
   Loading,
   Message,
   PasswordField,
-  useTask,
-} from '../src/ui';
+} from '../src/components/ui';
+import { useTask } from '../src/hooks';
+import { useSession } from '../src/session';
+import { color, spacing, typography } from '../src/theme';
 
 /** Login (13:25). Volta para a tela que pediu o login (ex.: confirmar reserva) ou para o início. */
 export default function Login() {
@@ -27,8 +27,6 @@ export default function Login() {
 
   return (
     <AuthLayout prompt="Ainda não tem conta?" action="Criar conta" href="/register">
-      <Stack.Screen options={{ headerShown: false }} />
-
       <Text accessibilityRole="header" style={[typography.displayLogo, styles.logo]}>
         BARBR
       </Text>

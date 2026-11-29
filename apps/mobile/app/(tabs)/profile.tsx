@@ -1,7 +1,9 @@
 import { Link, Redirect } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { useSession } from '../src/session';
-import { Button, Field, Loading, Message, Screen, useTask } from '../src/ui';
+import { View } from 'react-native';
+import { BOTTOM_NAV_SPACE, Button, Field, Loading, Message, Screen } from '../../src/components/ui';
+import { useTask } from '../../src/hooks';
+import { useSession } from '../../src/session';
 export default function Profile() {
   const { user, status, client, message } = useSession();
   const task = useTask();
@@ -63,6 +65,9 @@ export default function Profile() {
         disabled={task.busy}
         onPress={() => void task.run(() => client.logout())}
       />
+
+      {/* Reserva o espaço da pílula flutuante das abas sobre o conteúdo. */}
+      <View style={{ height: BOTTOM_NAV_SPACE }} />
     </Screen>
   );
 }

@@ -1,4 +1,4 @@
-import { router, Stack, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -9,6 +9,8 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppointmentCard, NextAppointmentCard } from '../../src/components/cards';
+import { BOTTOM_NAV_SPACE, Button, Message, Segmented } from '../../src/components/ui';
 import {
   type Appointment,
   hasPendingAppointment,
@@ -16,11 +18,9 @@ import {
   listAppointments,
   recoverAppointment,
   recoverAppointmentChange,
-} from '../../src/appointments';
-import { AppointmentCard, NextAppointmentCard } from '../../src/cards';
+} from '../../src/services/appointments';
 import { useSession } from '../../src/session';
 import { color, layout, spacing, typography } from '../../src/theme';
-import { BOTTOM_NAV_SPACE, BottomNav, Button, Message, Segmented } from '../../src/ui';
 
 type Scope = 'upcoming' | 'history';
 
@@ -130,7 +130,6 @@ export default function Appointments() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ headerShown: false }} />
       <ScrollView
         contentContainerStyle={[
           styles.content,
@@ -273,7 +272,6 @@ export default function Appointments() {
 
         <Message text={message} />
       </ScrollView>
-      <BottomNav active="appointments" />
     </View>
   );
 }

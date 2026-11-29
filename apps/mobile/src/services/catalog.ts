@@ -1,8 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect } from 'react';
-import { AppState } from 'react-native';
-
 export type Establishment = { name: string; address: string; phone: string; timezone: string };
 /** Promoção vigente ou agendada: datas civis no fuso da barbearia, ambas inclusivas. */
 export type Promotion = {
@@ -93,29 +88,58 @@ export function availabilityRequest<T>(path: string, signal?: AbortSignal): Prom
   return publicGet<T>('availability', path, signal);
 }
 
-export function useCatalogQuery<T>(path: string, load: (signal: AbortSignal) => Promise<T>) {
-  const query = useQuery({
-    queryKey: ['public-catalog', path],
-    queryFn: ({ signal }) => load(signal),
-    staleTime: 0,
-  });
-  const { refetch } = query;
+/** Dados da tela de serviço: o serviço, quem o atende e a política de agenda da unidade. */
+export async function getServiceDetails(unitId: number, serviceId: string, signal?: AbortSignal) {
+  const [service, professionals, policy] = await Promise.all([
+    publicRequest<Service>(`services/${serviceId}`, signal),
+    publicRequest<Professional[]>(`services/${serviceId}/professionals`, signal),
+    availabilityRequest<AvailabilityPolicy>(`policy?unitId=${unitId}`, signal),
+  ]);
 
-  useFocusEffect(
-    useCallback(() => {
-      void refetch();
-    }, [refetch]),
-  );
+  return { service, professionals, policy };
+}
 
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refetch();
-    });
+/** Horários livres de um profissional para o serviço numa data civil da unidade. */
+export function getSlots(
+  params: { serviceId: string; professionalId: string; date: string },
+  signal?: AbortSignal,
+) {
+  return availabilityRequest<Availability>(`slots?${new URLSearchParams(params)}`, signal);
+}
 
-    return () => subscription.remove();
-  }, [refetch]);
+/** Lista de profissionais da unidade com os serviços (para preço a partir de) e a política. */
+export async function getProfessionals(unitId: number, signal?: AbortSignal) {
+  const [professionals, services, policy] = await Promise.all([
+    publicRequest<ProfessionalSummary[]>(`professionals?unitId=${unitId}`, signal),
+    publicRequest<Service[]>(`services?unitId=${unitId}`, signal),
+    availabilityRequest<AvailabilityPolicy>(`policy?unitId=${unitId}`, signal),
+  ]);
 
-  return query;
+  return { professionals, services, policy };
+}
+
+/** Expediente semanal público do profissional (fuso da unidade); dias sem intervalos = fechado. */
+export type ProfessionalSchedule = {
+  openNow: boolean;
+  weekly: { weekday: number; intervals: { start: string; end: string }[] }[];
+};
+
+/** Dados da tela de perfil: profissional, política de agenda e expediente semanal da unidade. */
+export async function getProfessionalDetails(
+  unitId: number,
+  professionalId: string,
+  signal?: AbortSignal,
+) {
+  const [professional, policy, schedule] = await Promise.all([
+    publicRequest<ProfessionalProfile>(`professionals/${professionalId}`, signal),
+    availabilityRequest<AvailabilityPolicy>(`policy?unitId=${unitId}`, signal),
+    availabilityRequest<ProfessionalSchedule>(
+      `professionals/${professionalId}/schedule`,
+      signal,
+    ),
+  ]);
+
+  return { professional, policy, schedule };
 }
 
 export const money = (cents: number) =>

@@ -1,8 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { type AppointmentRequest, createAppointment, recoverAppointment } from './appointments';
-import { useSession } from './session';
-import { ApiError } from './session-client';
+import {
+  type AppointmentRequest,
+  createAppointment,
+  recoverAppointment,
+} from '../services/appointments';
+import { ApiError } from '../services/session-client';
+import { useSession } from '../session';
 
 /**
  * Confirmação da reserva com a mesma chave de idempotência em caso de dúvida. Sem resposta (rede ou

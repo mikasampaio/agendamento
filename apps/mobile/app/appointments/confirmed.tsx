@@ -4,12 +4,12 @@ import { Calendar, MapPin } from 'lucide-react-native';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Confirmado from '../../assets/shapes/confirmado.svg';
-import { appointmentDetail } from '../../src/appointments';
-import { endTime, longDate } from '../../src/dates';
+import { Button, Message } from '../../src/components/ui';
+import { endTime, longDate } from '../../src/lib/dates';
+import { firstName } from '../../src/lib/text';
+import { appointmentDetail } from '../../src/services/appointments';
 import { useSession } from '../../src/session';
-import { firstName } from '../../src/text';
 import { color, layout, radius, spacing, typography } from '../../src/theme';
-import { Button, Message } from '../../src/ui';
 
 /** Medidas fixas do Figma (39:524): selo e distância do topo. */
 const SEAL_SIZE = 140;
@@ -30,7 +30,7 @@ export default function AppointmentConfirmed() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
+      <Stack.Screen options={{ gestureEnabled: false }} />
       <ScrollView
         contentContainerStyle={[
           styles.content,

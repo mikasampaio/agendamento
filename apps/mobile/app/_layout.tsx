@@ -9,7 +9,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider } from '../src/session';
-import { color, typography } from '../src/theme';
+import { color } from '../src/theme';
 import { UnitProvider } from '../src/units';
 
 export default function RootLayout() {
@@ -29,13 +29,10 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <SessionProvider>
         <UnitProvider>
+          {/* Toda tela traz seu próprio cabeçalho; o header nativo fica oculto por padrão aqui. */}
           <Stack
             screenOptions={{
-              headerTitle: 'Barbearia',
-              headerStyle: { backgroundColor: color.bg.default },
-              headerTintColor: color.text.primary,
-              headerTitleStyle: { fontFamily: typography.h4.fontFamily },
-              headerShadowVisible: false,
+              headerShown: false,
               contentStyle: { backgroundColor: color.bg.default },
             }}
           />

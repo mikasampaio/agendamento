@@ -1,10 +1,10 @@
-import { Stack } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AuthLayout, Button, Field, goBack, Message, PasswordField } from '../src/components/ui';
+import { useTask } from '../src/hooks';
 import { useSession } from '../src/session';
 import { color, spacing, typography } from '../src/theme';
-import { AuthLayout, Button, Field, goBack, Message, PasswordField, useTask } from '../src/ui';
 
 const BACK_ICON_SIZE = 24;
 // Regra da API (`auth.schemas.ts`); o Figma cita 8, mas a API exige 12.
@@ -21,8 +21,6 @@ export default function Register() {
 
   return (
     <AuthLayout prompt="Já tem conta?" action="Entrar" href="/login">
-      <Stack.Screen options={{ headerShown: false }} />
-
       <View style={styles.header}>
         <Pressable
           accessibilityRole="button"

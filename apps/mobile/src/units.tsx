@@ -3,9 +3,9 @@ import { Redirect } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { publicRequest } from './catalog';
+import { Button, Message } from './components/ui';
+import { publicRequest } from './services/catalog';
 import { spacing } from './theme';
-import { Button, Message } from './ui';
 
 /** `GET /catalog/units`: unidades ativas da rede. */
 export type Unit = { id: number; name: string; address: string; phone: string; timezone: string };

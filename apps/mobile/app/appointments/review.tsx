@@ -1,22 +1,22 @@
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text } from 'react-native';
+import { Price } from '../../src/components/price';
+import { Button, Message, Screen } from '../../src/components/ui';
 import {
   type AppointmentRequest,
   createAppointment,
   recoverAppointment,
-} from '../../src/appointments';
+} from '../../src/services/appointments';
 import {
   type Availability,
   availabilityRequest,
   type Pricing,
   publicRequest,
   type Selection,
-} from '../../src/catalog';
-import { Price } from '../../src/price';
+} from '../../src/services/catalog';
+import { ApiError } from '../../src/services/session-client';
 import { useSession } from '../../src/session';
-import { ApiError } from '../../src/session-client';
-import { Button, Message, Screen } from '../../src/ui';
 import { useUnits } from '../../src/units';
 
 export default function AppointmentReview() {

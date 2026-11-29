@@ -1,4 +1,3 @@
-import { Stack } from 'expo-router';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -8,9 +7,9 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { UnitRow } from '../src/cards';
+import { UnitRow } from '../src/components/cards';
+import { Button, goBack, IconButton, Message } from '../src/components/ui';
 import { color, layout, spacing, typography } from '../src/theme';
-import { Button, goBack, IconButton, Message } from '../src/ui';
 import { useUnits } from '../src/units';
 
 /** Escolha da unidade da rede: catálogo, profissionais e horários passam a ser dela. */
@@ -25,7 +24,6 @@ export default function Units() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ headerShown: false }} />
       <ScrollView
         contentContainerStyle={[
           styles.content,
