@@ -28,9 +28,11 @@ export function SchedulePicker({
 }) {
   return (
     <View style={styles.section}>
-      <Text accessibilityRole="header" style={[typography.h3, styles.primary]}>
-        Data e horário
-      </Text>
+      <View style={styles.heading}>
+        <Text accessibilityRole="header" style={[typography.h3, styles.primary]}>
+          Data e horário
+        </Text>
+      </View>
 
       <ScrollView
         horizontal
@@ -58,7 +60,12 @@ export function SchedulePicker({
 
       {slots.data &&
         (slots.data.slots.length ? (
-          <View style={styles.times}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.bleed}
+            contentContainerStyle={styles.times}
+          >
             {slots.data.slots.map((item) => (
               <Chip
                 key={item.startAt}
@@ -68,7 +75,7 @@ export function SchedulePicker({
                 onPress={() => onChooseTime(item.startAt)}
               />
             ))}
-          </View>
+          </ScrollView>
         ) : (
           <Message text="Sem horários livres nesse dia. Escolha outra data." />
         ))}
@@ -78,8 +85,9 @@ export function SchedulePicker({
 
 const styles = StyleSheet.create({
   section: { gap: spacing.md },
+  heading: { gap: spacing['2xs'] },
   primary: { color: color.text.primary },
   bleed: { marginHorizontal: -layout.screenMargin },
   dates: { gap: spacing.lg, paddingHorizontal: layout.screenMargin },
-  times: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm + spacing['2xs'] },
+  times: { gap: spacing.sm + spacing['2xs'], paddingHorizontal: layout.screenMargin },
 });

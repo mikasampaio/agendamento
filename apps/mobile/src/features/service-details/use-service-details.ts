@@ -25,10 +25,10 @@ export function useServiceDetails(unit: Unit) {
   );
 
   const professionals = query.data?.professionals ?? [];
-  // A escolha só vale enquanto o profissional continuar atendendo; com um só, já vem escolhido.
+  // A escolha só vale enquanto o profissional continuar atendendo; sem escolha, o primeiro já vem
+  // selecionado para a data e os horários aparecerem direto (o cliente troca pelos chips).
   const professional =
-    professionals.find((item) => item.id === professionalChoice) ??
-    (professionals.length === 1 ? professionals[0] : undefined);
+    professionals.find((item) => item.id === professionalChoice) ?? professionals[0];
   const date = dateChoice ?? query.data?.policy.today;
 
   const slots = useQuery({

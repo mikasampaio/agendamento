@@ -69,8 +69,8 @@ export const styles = StyleSheet.create({
     borderWidth: borderWidth.hairline,
     borderColor: color.border.default,
   },
-  // Laranja mais escuro no selecionado: texto branco legível (contraste AA), não "tudo laranja".
-  chipSelected: { backgroundColor: color.action.primaryPressed },
+  // Cor primária no selecionado (pedido do autor); texto branco.
+  chipSelected: { backgroundColor: color.action.primary },
   // overflow só aqui: no Android, overflow:'hidden' + borderRadius some com o texto branco do
   // chip selecionado (camada de hardware); o recorte só é necessário para o riscado do desabilitado.
   chipDisabled: { backgroundColor: color.bg.muted, overflow: 'hidden' },
