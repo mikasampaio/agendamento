@@ -12,8 +12,11 @@ export type Service = {
   description: string;
   priceCents: number;
   durationMinutes: number;
+  categoryId: string | null;
   promotions: Promotion[];
 };
+/** `GET /catalog/categories`: categorias ativas com ao menos um serviço ativo na unidade. */
+export type Category = { id: string; name: string };
 /** Preço calculado pela API para atendimentos numa data (promoção incluída). */
 export type Pricing = {
   listPriceCents: number;
@@ -53,10 +56,9 @@ async function publicGet<T>(prefix: string, path: string, signal?: AbortSignal):
   if (signal?.aborted) abort();
 
   try {
-    const response = await fetch(`${base}/${prefix}/${path}`, {
-      signal: controller.signal,
-      cache: 'no-store',
-    });
+    // Sem `cache: 'no-store'`: o whatwg-fetch do RN acrescenta `?_=<ts>` nesse modo, e a validação
+    // estrita de `slots` recusa a chave extra. A atualização de disponibilidade vem do TanStack Query.
+    const response = await fetch(`${base}/${prefix}/${path}`, { signal: controller.signal });
     const body = await response.json().catch(() => {
       if (response.ok) throw new Error('Resposta incompleta. Tente atualizar novamente.');
 
@@ -104,7 +106,11 @@ export function getSlots(
   params: { serviceId: string; professionalId: string; date: string },
   signal?: AbortSignal,
 ) {
-  return availabilityRequest<Availability>(`slots?${new URLSearchParams(params)}`, signal);
+  const query = Object.entries(params)
+    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+    .join('&');
+
+  return availabilityRequest<Availability>(`slots?${query}`, signal);
 }
 
 /** Lista de profissionais da unidade com os serviços (para preço a partir de) e a política. */
@@ -133,10 +139,7 @@ export async function getProfessionalDetails(
   const [professional, policy, schedule] = await Promise.all([
     publicRequest<ProfessionalProfile>(`professionals/${professionalId}`, signal),
     availabilityRequest<AvailabilityPolicy>(`policy?unitId=${unitId}`, signal),
-    availabilityRequest<ProfessionalSchedule>(
-      `professionals/${professionalId}/schedule`,
-      signal,
-    ),
+    availabilityRequest<ProfessionalSchedule>(`professionals/${professionalId}/schedule`, signal),
   ]);
 
   return { professional, policy, schedule };

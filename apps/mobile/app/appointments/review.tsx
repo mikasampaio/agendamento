@@ -8,13 +8,7 @@ import {
   createAppointment,
   recoverAppointment,
 } from '../../src/services/appointments';
-import {
-  type Availability,
-  availabilityRequest,
-  type Pricing,
-  publicRequest,
-  type Selection,
-} from '../../src/services/catalog';
+import { getSlots, type Pricing, publicRequest, type Selection } from '../../src/services/catalog';
 import { ApiError } from '../../src/services/session-client';
 import { useSession } from '../../src/session';
 import { useUnits } from '../../src/units';
@@ -46,16 +40,15 @@ export default function AppointmentReview() {
 
     try {
       // O preço depende da data do atendimento (promoções); a API o calcula junto dos horários.
-      const query = new URLSearchParams({
-        serviceId: params.serviceId,
-        professionalId: params.professionalId,
-        date: params.localDate,
-      });
       const [result, availability] = await Promise.all([
         publicRequest<Selection>(
           `services/${params.serviceId}/professionals/${params.professionalId}`,
         ),
-        availabilityRequest<Availability>(`slots?${query}`),
+        getSlots({
+          serviceId: params.serviceId,
+          professionalId: params.professionalId,
+          date: params.localDate,
+        }),
       ]);
 
       if (version === generation.current) {
