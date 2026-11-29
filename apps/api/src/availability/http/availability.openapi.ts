@@ -19,6 +19,15 @@ import { ApiUnitQuery } from '../../units/unit-query';
 import { AvailabilityConfigurationDto } from '../dto/availability.dto';
 
 export const configurationResponse = AvailabilityConfigurationDto.schema;
+export const scheduleResponse = z.object({
+  openNow: z.boolean(),
+  weekly: z.array(
+    z.object({
+      weekday: z.number().int().min(0).max(6),
+      intervals: z.array(z.object({ start: z.string(), end: z.string() })),
+    }),
+  ),
+});
 export const policyResponse = z.object({
   timezone: z.string(),
   minimumAdvanceMinutes: z.number(),
@@ -84,6 +93,10 @@ export function PublicAvailabilityApi() {
 
 export function AvailabilityPolicyApi() {
   return applyDecorators(ApiUnitQuery(), AvailabilityResponse(policyResponse));
+}
+
+export function AvailabilityScheduleApi() {
+  return applyDecorators(AvailabilityResponse(scheduleResponse));
 }
 
 export function AvailabilitySlotsApi() {

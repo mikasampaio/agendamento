@@ -384,6 +384,57 @@ export class AvailabilityService {
     return qualification;
   }
 
+  /** Expediente semanal público do profissional (sem bloqueios) e se está atendendo agora. */
+  async schedule(professionalId: string) {
+    const professional = await this.db.professional.findFirst({
+      where: { id: professionalId, active: true, unit: { active: true } },
+      select: { id: true, unit: { select: { timezone: true } } },
+    });
+
+    if (!professional) throw new NotFoundException('Profissional não encontrado.');
+
+    const now = this.clock.now();
+    const timezone = professional.unit.timezone;
+    const today = localDate(now, timezone);
+    const weekday = parseDate(today)?.getUTCDay();
+    const minuteNow = localMinute(now, timezone);
+
+    const [weeklyIntervals, blocks] = await Promise.all([
+      this.db.weeklyScheduleInterval.findMany({
+        where: { professionalId },
+        orderBy: [{ weekday: 'asc' }, { startMinute: 'asc' }],
+      }),
+      this.db.exceptionalBlock.findMany({
+        where: { professionalId, date: new Date(`${today}T00:00:00Z`) },
+        select: { startMinute: true, endMinute: true },
+      }),
+    ]);
+
+    // Atendendo agora: dentro de um intervalo de hoje e fora de bloqueios (início incluso, fim exclusivo).
+    const working = weeklyIntervals.some(
+      (interval) =>
+        interval.weekday === weekday &&
+        interval.startMinute <= minuteNow &&
+        minuteNow < interval.endMinute,
+    );
+    const blocked = blocks.some(
+      (block) => block.startMinute <= minuteNow && minuteNow < block.endMinute,
+    );
+
+    return {
+      openNow: working && !blocked,
+      weekly: Array.from({ length: 7 }, (_, day) => ({
+        weekday: day,
+        intervals: weeklyIntervals
+          .filter((interval) => interval.weekday === day)
+          .map((interval) => ({
+            start: minuteToTime(interval.startMinute),
+            end: minuteToTime(interval.endMinute),
+          })),
+      })),
+    };
+  }
+
   async configuration(managerId: string, professionalId: string) {
     await this.professional(managerId, professionalId);
 

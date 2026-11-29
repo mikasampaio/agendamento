@@ -16,6 +16,7 @@ import { AvailabilityConfigurationDto, AvailabilityQueryDto } from './dto/availa
 import {
   AvailabilityConfigurationApi,
   AvailabilityPolicyApi,
+  AvailabilityScheduleApi,
   AvailabilitySlotsApi,
   ManagementAvailabilityApi,
   ManagementSlotsApi,
@@ -40,6 +41,12 @@ export class AvailabilityController {
   @UsePipes(AvailabilityValidationPipe)
   slots(@Query() query: AvailabilityQueryDto) {
     return this.availability.slots(query);
+  }
+
+  @Get('professionals/:professionalId/schedule')
+  @AvailabilityScheduleApi()
+  schedule(@Param('professionalId', new ParseUUIDPipe()) professionalId: string) {
+    return this.availability.schedule(professionalId);
   }
 }
 

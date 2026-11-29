@@ -137,6 +137,22 @@ test('disponibilidade HTTP respeita configuração, reservas e conflitos futuros
     });
     assert.equal(saved.status, 200);
 
+    const schedule = await request(`/availability/professionals/${professionalId}/schedule`);
+    assert.equal(schedule.status, 200);
+    assert.equal(typeof schedule.body.openNow, 'boolean');
+    assert.equal(schedule.body.weekly.length, 7);
+    assert.deepEqual(schedule.body.weekly[1].intervals, [
+      { start: '09:00', end: '12:00' },
+      { start: '13:00', end: '18:00' },
+    ]);
+    // Expediente público não expõe bloqueios (com reason) da gestão.
+    assert.equal('blocks' in schedule.body, false);
+
+    const missingSchedule = await request(
+      `/availability/professionals/${randomUUID()}/schedule`,
+    );
+    assert.equal(missingSchedule.status, 404);
+
     const params = new URLSearchParams({ serviceId, professionalId, date });
     const initial = await request(`/availability/slots?${params}`);
     assert.equal(initial.status, 200);
