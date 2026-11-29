@@ -3,6 +3,15 @@
 Arquivos para importar pelo botão **Import** do Postman:
 
 - `Barbearia.postman_collection.json`: collection v2.1 com 43 requisições executáveis, testes de resposta e 9 exemplos de erros alternativos.
+- `Barbearia-openapi.postman_collection.json`: collection gerada de `docs/openapi.json` (63 requisições) para exploração — sem testes nem cenários automatizados. Agrupada por público: **Público** (diagnóstico, cadastro/login, catálogo, disponibilidade), **Cliente** (conta e agendamentos, Bearer `{{access_token}}`) e **Gestor** (sessão, catálogo, disponibilidade, unidades e agenda, por cookie). Nomes em PT, descrições por rota, header `Origin` nas escritas da gestão, `Idempotency-Key` onde exigido e corpos de exemplo do schema. Regerar após mudar o contrato:
+
+  ```bash
+  pnpm docs:openapi
+  node postman/build-collection.mjs
+  ```
+
+  Para autenticar: rode **Login do cliente (app)** e copie o `accessToken` da resposta para a variável `access_token`; para a gestão, rode **Login do gestor (painel)** e mantenha o Cookie Jar ligado.
+
 - `Barbearia.local.postman_environment.json`: ambiente local, com credenciais exclusivamente fictícias e campos de tokens vazios.
 
 ## Preparação

@@ -1,0 +1,2381 @@
+{
+  "info": {
+    "name": "Barbearia — API (OpenAPI)",
+    "description": "Gerada de `docs/openapi.json` por `postman/build-collection.mjs`. Agrupada por público: **Público**, **Cliente** e **Gestor**.\n\n- **base_url**: `http://localhost:3001` (ambiente *Barbearia — Local*).\n- **Cliente**: após *Login do cliente (app)*, copie o `accessToken` da resposta para a variável `access_token`.\n- **Gestor**: *Login do gestor (painel)* grava cookies; mantenha o Cookie Jar ligado. Escritas enviam `Origin: {{web_origin}}`.\n- **Idempotency-Key**: usa `{{$guid}}` (único a cada envio).\n\nCorpos são exemplos derivados do schema — ajuste os valores antes de enviar.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Público",
+      "description": "Rotas abertas: diagnóstico, cadastro/login, catálogo e disponibilidade. Não exigem autenticação.",
+      "auth": {
+        "type": "noauth"
+      },
+      "item": [
+        {
+          "name": "Health",
+          "item": [
+            {
+              "name": "Status da API",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/health",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "health"
+                  ]
+                },
+                "description": "🌐 Rota pública."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Demo",
+          "item": [
+            {
+              "name": "Status do modo demonstração",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/demo/status",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "demo",
+                    "status"
+                  ]
+                },
+                "description": "🌐 Rota pública.\n\nPúblico. Em DEMO_MODE, escritas retornam 403 DEMO_READ_ONLY, exceto login, refresh e logout. Autorização das consultas continua obrigatória."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Autenticação",
+          "item": [
+            {
+              "name": "Cadastrar cliente",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/register",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "🌐 Rota pública.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"cliente@exemplo.test\",\n  \"password\": \"\",\n  \"name\": \"\",\n  \"phone\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Login do cliente (app)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "🌐 Rota pública.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"cliente@exemplo.test\",\n  \"password\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Renovar sessão (app)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/refresh",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "description": "🌐 Rota pública.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Logout (app)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/logout",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "🌐 Rota pública.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Solicitar recuperação de senha",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/forgot-password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "forgot-password"
+                  ]
+                },
+                "description": "🌐 Rota pública.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"cliente@exemplo.test\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Redefinir senha com token",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/reset-password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "reset-password"
+                  ]
+                },
+                "description": "🌐 Rota pública.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"\",\n  \"password\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Catálogo público",
+          "item": [
+            {
+              "name": "Listar unidades",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/catalog/units",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "catalog",
+                    "units"
+                  ]
+                },
+                "description": "🌐 Rota pública."
+              },
+              "response": []
+            },
+            {
+              "name": "Dados da unidade",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/catalog/establishment",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "catalog",
+                    "establishment"
+                  ],
+                  "query": [
+                    {
+                      "key": "unitId",
+                      "value": "",
+                      "description": "obrigatório · Unidade.",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "🌐 Rota pública."
+              },
+              "response": []
+            },
+            {
+              "name": "Listar serviços",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/catalog/services",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "catalog",
+                    "services"
+                  ],
+                  "query": [
+                    {
+                      "key": "unitId",
+                      "value": "",
+                      "description": "obrigatório · Unidade.",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "🌐 Rota pública."
+              },
+              "response": []
+            },
+            {
+              "name": "Detalhar serviço",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/catalog/services/:id",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "catalog",
+                    "services",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🌐 Rota pública."
+              },
+              "response": []
+            },
+            {
+              "name": "Profissionais do serviço",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/catalog/services/:id/professionals",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "catalog",
+                    "services",
+                    ":id",
+                    "professionals"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🌐 Rota pública."
+              },
+              "response": []
+            },
+            {
+              "name": "Listar profissionais",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/catalog/professionals",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "catalog",
+                    "professionals"
+                  ],
+                  "query": [
+                    {
+                      "key": "unitId",
+                      "value": "",
+                      "description": "obrigatório · Unidade.",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "🌐 Rota pública."
+              },
+              "response": []
+            },
+            {
+              "name": "Detalhar profissional",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/catalog/professionals/:id",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "catalog",
+                    "professionals",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🌐 Rota pública."
+              },
+              "response": []
+            },
+            {
+              "name": "Habilitação serviço × profissional",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/catalog/services/:id/professionals/:professionalId",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "catalog",
+                    "services",
+                    ":id",
+                    "professionals",
+                    ":professionalId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    },
+                    {
+                      "key": "professionalId",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🌐 Rota pública."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Disponibilidade pública",
+          "item": [
+            {
+              "name": "Política de agendamento",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/availability/policy",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "availability",
+                    "policy"
+                  ],
+                  "query": [
+                    {
+                      "key": "unitId",
+                      "value": "",
+                      "description": "obrigatório · Unidade.",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "🌐 Rota pública."
+              },
+              "response": []
+            },
+            {
+              "name": "Horários livres",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/availability/slots",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "availability",
+                    "slots"
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "",
+                      "description": "obrigatório",
+                      "disabled": false
+                    },
+                    {
+                      "key": "professionalId",
+                      "value": "",
+                      "description": "obrigatório",
+                      "disabled": false
+                    },
+                    {
+                      "key": "serviceId",
+                      "value": "",
+                      "description": "obrigatório",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "🌐 Rota pública."
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cliente",
+      "description": "App do cliente. Autentica com **Login do cliente (app)** e usa o Bearer `{{access_token}}` (herdado da pasta).",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{access_token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Conta",
+          "item": [
+            {
+              "name": "Meu perfil",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/auth/me",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "🔑 Requer Bearer do cliente (`{{access_token}}`).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{access_token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Atualizar meu perfil",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/me",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "🔑 Requer Bearer do cliente (`{{access_token}}`).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{access_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"\",\n  \"phone\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Agendamentos do cliente",
+          "item": [
+            {
+              "name": "Criar agendamento",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}",
+                    "description": "Chave de idempotência, única por operação (reenvio com a mesma chave devolve o mesmo resultado)."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/appointments",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "appointments"
+                  ]
+                },
+                "description": "🔑 Requer Bearer do cliente (`{{access_token}}`).\nHeader `Idempotency-Key` obrigatório.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{access_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"serviceId\": \"\",\n  \"professionalId\": \"\",\n  \"startAt\": \"2026-11-28T17:21:49.875Z\",\n  \"expectedServiceName\": \"\",\n  \"expectedPriceCents\": 0,\n  \"expectedDurationMinutes\": 0\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Listar meus agendamentos",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/appointments",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "appointments"
+                  ],
+                  "query": [
+                    {
+                      "key": "scope",
+                      "value": "",
+                      "description": "opcional",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "🔑 Requer Bearer do cliente (`{{access_token}}`).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{access_token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Recuperar tentativa por Idempotency-Key",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/appointments/attempts/:idempotencyKey",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "appointments",
+                    "attempts",
+                    ":idempotencyKey"
+                  ],
+                  "variable": [
+                    {
+                      "key": "idempotencyKey",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🔑 Requer Bearer do cliente (`{{access_token}}`).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{access_token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Cancelar meu agendamento",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}",
+                    "description": "Chave de idempotência, única por operação (reenvio com a mesma chave devolve o mesmo resultado)."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/appointments/:id/cancel",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "appointments",
+                    ":id",
+                    "cancel"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🔑 Requer Bearer do cliente (`{{access_token}}`).\nHeader `Idempotency-Key` obrigatório.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{access_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Reagendar meu agendamento",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}",
+                    "description": "Chave de idempotência, única por operação (reenvio com a mesma chave devolve o mesmo resultado)."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/appointments/:id/reschedule",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "appointments",
+                    ":id",
+                    "reschedule"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🔑 Requer Bearer do cliente (`{{access_token}}`).\nHeader `Idempotency-Key` obrigatório.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{access_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"\",\n  \"startAt\": \"2026-11-28T17:21:49.876Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Horários para reagendar",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/appointments/:id/slots",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "appointments",
+                    ":id",
+                    "slots"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    }
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "",
+                      "description": "obrigatório",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "🔑 Requer Bearer do cliente (`{{access_token}}`).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{access_token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Detalhar meu agendamento",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/appointments/:id",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "appointments",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🔑 Requer Bearer do cliente (`{{access_token}}`).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{access_token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Gestor",
+      "description": "Painel do gestor. Autentica com **Login do gestor (painel)** (cookies). Mantenha o Cookie Jar ligado; escritas enviam `Origin`.",
+      "auth": {
+        "type": "noauth"
+      },
+      "item": [
+        {
+          "name": "Sessão do gestor",
+          "item": [
+            {
+              "name": "Login do gestor (painel)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/web/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "web",
+                    "login"
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"cliente@exemplo.test\",\n  \"password\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Renovar sessão (painel)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/web/refresh",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "web",
+                    "refresh"
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie)."
+              },
+              "response": []
+            },
+            {
+              "name": "Logout (painel)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/web/logout",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "web",
+                    "logout"
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie)."
+              },
+              "response": []
+            },
+            {
+              "name": "Gestor autenticado",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/management/me",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "me"
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Gestão do catálogo",
+          "item": [
+            {
+              "name": "Unidade (gestão)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/management/catalog/establishment",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "catalog",
+                    "establishment"
+                  ],
+                  "query": [
+                    {
+                      "key": "unitId",
+                      "value": "",
+                      "description": "obrigatório · Unidade.",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado."
+              },
+              "response": []
+            },
+            {
+              "name": "Atualizar unidade",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/management/catalog/establishment",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "catalog",
+                    "establishment"
+                  ],
+                  "query": [
+                    {
+                      "key": "unitId",
+                      "value": "",
+                      "description": "obrigatório · Unidade.",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"\",\n  \"phone\": \"\",\n  \"postalCode\": \"\",\n  \"street\": \"\",\n  \"number\": \"\",\n  \"complement\": \"\",\n  \"neighborhood\": \"\",\n  \"city\": \"\",\n  \"state\": \"AC\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Atualizar fuso da unidade",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/management/catalog/establishment/timezone",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "catalog",
+                    "establishment",
+                    "timezone"
+                  ],
+                  "query": [
+                    {
+                      "key": "unitId",
+                      "value": "",
+                      "description": "obrigatório · Unidade.",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"timezone\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Listar serviços (gestão)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/management/catalog/services",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "catalog",
+                    "services"
+                  ],
+                  "query": [
+                    {
+                      "key": "unitId",
+                      "value": "",
+                      "description": "obrigatório · Unidade.",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado."
+              },
+              "response": []
+            },
+            {
+              "name": "Criar serviço",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/management/catalog/services",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "catalog",
+                    "services"
+                  ],
+                  "query": [
+                    {
+                      "key": "unitId",
+                      "value": "",
+                      "description": "obrigatório · Unidade.",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"\",\n  \"description\": \"\",\n  \"priceCents\": 0,\n  \"durationMinutes\": 0,\n  \"active\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Atualizar serviço",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/management/catalog/services/:id",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "catalog",
+                    "services",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"\",\n  \"description\": \"\",\n  \"priceCents\": 0,\n  \"durationMinutes\": 0,\n  \"active\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Criar promoção do serviço",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/management/catalog/services/:id/promotions",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "catalog",
+                    "services",
+                    ":id",
+                    "promotions"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"kind\": \"PERCENT\",\n  \"value\": 0,\n  \"startDate\": \"\",\n  \"endDate\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Remover promoção do serviço",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/management/catalog/services/:id/promotions/:promotionId",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "catalog",
+                    "services",
+                    ":id",
+                    "promotions",
+                    ":promotionId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    },
+                    {
+                      "key": "promotionId",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie)."
+              },
+              "response": []
+            },
+            {
+              "name": "Listar profissionais (gestão)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/management/catalog/professionals",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "catalog",
+                    "professionals"
+                  ],
+                  "query": [
+                    {
+                      "key": "unitId",
+                      "value": "",
+                      "description": "obrigatório · Unidade.",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado."
+              },
+              "response": []
+            },
+            {
+              "name": "Criar profissional",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/management/catalog/professionals",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "catalog",
+                    "professionals"
+                  ],
+                  "query": [
+                    {
+                      "key": "unitId",
+                      "value": "",
+                      "description": "obrigatório · Unidade.",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"\",\n  \"bio\": \"\",\n  \"active\": false,\n  \"serviceIds\": [\n    \"\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Atualizar profissional",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/management/catalog/professionals/:id",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "catalog",
+                    "professionals",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"\",\n  \"bio\": \"\",\n  \"active\": false,\n  \"serviceIds\": [\n    \"\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Mover profissional de unidade",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/management/catalog/professionals/:id/unit",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "catalog",
+                    "professionals",
+                    ":id",
+                    "unit"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"unitId\": 0\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Gestão da disponibilidade",
+          "item": [
+            {
+              "name": "Horários livres (gestão)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/management/availability/slots",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "availability",
+                    "slots"
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "",
+                      "description": "obrigatório",
+                      "disabled": false
+                    },
+                    {
+                      "key": "professionalId",
+                      "value": "",
+                      "description": "obrigatório",
+                      "disabled": false
+                    },
+                    {
+                      "key": "serviceId",
+                      "value": "",
+                      "description": "obrigatório",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado."
+              },
+              "response": []
+            },
+            {
+              "name": "Expediente do profissional",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/management/availability/professionals/:professionalId",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "availability",
+                    "professionals",
+                    ":professionalId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "professionalId",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado."
+              },
+              "response": []
+            },
+            {
+              "name": "Definir expediente do profissional",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/management/availability/professionals/:professionalId",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "availability",
+                    "professionals",
+                    ":professionalId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "professionalId",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"weekly\": [\n    {\n      \"weekday\": 0,\n      \"intervals\": [\n        {\n          \"start\": \"\",\n          \"end\": \"\"\n        }\n      ]\n    }\n  ],\n  \"blocks\": [\n    {\n      \"date\": \"\",\n      \"start\": \"\",\n      \"end\": \"\",\n      \"reason\": \"\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Unidades da rede",
+          "item": [
+            {
+              "name": "Listar unidades (rede)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/management/units",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "units"
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado."
+              },
+              "response": []
+            },
+            {
+              "name": "Criar unidade",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/management/units",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "units"
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"\",\n  \"phone\": \"\",\n  \"postalCode\": \"\",\n  \"street\": \"\",\n  \"number\": \"\",\n  \"complement\": \"\",\n  \"neighborhood\": \"\",\n  \"city\": \"\",\n  \"state\": \"AC\",\n  \"timezone\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Ativar/desativar unidade",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/management/units/:id/active",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "units",
+                    ":id",
+                    "active"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"active\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Gestores da unidade",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/management/units/:id/managers",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "units",
+                    ":id",
+                    "managers"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado."
+              },
+              "response": []
+            },
+            {
+              "name": "Atribuir gestor à unidade",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/management/units/:id/managers/:userId",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "units",
+                    ":id",
+                    "managers",
+                    ":userId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    },
+                    {
+                      "key": "userId",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie)."
+              },
+              "response": []
+            },
+            {
+              "name": "Remover gestor da unidade",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/management/units/:id/managers/:userId",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "units",
+                    ":id",
+                    "managers",
+                    ":userId"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    },
+                    {
+                      "key": "userId",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie)."
+              },
+              "response": []
+            },
+            {
+              "name": "Listar gestores",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/management/managers",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "managers"
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Agenda do gestor",
+          "item": [
+            {
+              "name": "Agenda (lista)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/management/appointments",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "appointments"
+                  ],
+                  "query": [
+                    {
+                      "key": "unitId",
+                      "value": "",
+                      "description": "obrigatório · Unidade.",
+                      "disabled": false
+                    },
+                    {
+                      "key": "professionalId",
+                      "value": "",
+                      "description": "opcional",
+                      "disabled": true
+                    },
+                    {
+                      "key": "date",
+                      "value": "",
+                      "description": "obrigatório",
+                      "disabled": false
+                    },
+                    {
+                      "key": "status",
+                      "value": "",
+                      "description": "opcional",
+                      "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "",
+                      "description": "opcional",
+                      "disabled": true
+                    },
+                    {
+                      "key": "pageSize",
+                      "value": "",
+                      "description": "opcional",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado."
+              },
+              "response": []
+            },
+            {
+              "name": "Criar agendamento manual",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}",
+                    "description": "Chave de idempotência, única por operação (reenvio com a mesma chave devolve o mesmo resultado)."
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/management/appointments",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "appointments"
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie).\nHeader `Idempotency-Key` obrigatório.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"serviceId\": \"\",\n  \"professionalId\": \"\",\n  \"startAt\": \"2026-11-28T17:21:49.876Z\",\n  \"expectedServiceName\": \"\",\n  \"expectedPriceCents\": 0,\n  \"expectedDurationMinutes\": 0,\n  \"customer\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Buscar clientes",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/management/appointments/clients",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "appointments",
+                    "clients"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "",
+                      "description": "obrigatório",
+                      "disabled": false
+                    },
+                    {
+                      "key": "page",
+                      "value": "",
+                      "description": "opcional",
+                      "disabled": true
+                    },
+                    {
+                      "key": "pageSize",
+                      "value": "",
+                      "description": "opcional",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado."
+              },
+              "response": []
+            },
+            {
+              "name": "Pontos de atenção",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/management/appointments/attention",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "appointments",
+                    "attention"
+                  ],
+                  "query": [
+                    {
+                      "key": "unitId",
+                      "value": "",
+                      "description": "obrigatório · Unidade.",
+                      "disabled": false
+                    },
+                    {
+                      "key": "page",
+                      "value": "",
+                      "description": "opcional",
+                      "disabled": true
+                    },
+                    {
+                      "key": "pageSize",
+                      "value": "",
+                      "description": "opcional",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado."
+              },
+              "response": []
+            },
+            {
+              "name": "Ajustar duração",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}",
+                    "description": "Chave de idempotência, única por operação (reenvio com a mesma chave devolve o mesmo resultado)."
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/management/appointments/:id/duration",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "appointments",
+                    ":id",
+                    "duration"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie).\nHeader `Idempotency-Key` obrigatório.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"durationMinutes\": 0\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Encerrar (concluído/não compareceu)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}",
+                    "description": "Chave de idempotência, única por operação (reenvio com a mesma chave devolve o mesmo resultado)."
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/management/appointments/:id/finish",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "appointments",
+                    ":id",
+                    "finish"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie).\nHeader `Idempotency-Key` obrigatório.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"COMPLETED\",\n  \"reason\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Cancelar (gestão)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}",
+                    "description": "Chave de idempotência, única por operação (reenvio com a mesma chave devolve o mesmo resultado)."
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/management/appointments/:id/cancel",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "appointments",
+                    ":id",
+                    "cancel"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie).\nHeader `Idempotency-Key` obrigatório.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Reagendar (gestão)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}",
+                    "description": "Chave de idempotência, única por operação (reenvio com a mesma chave devolve o mesmo resultado)."
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{web_origin}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/management/appointments/:id/reschedule",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "appointments",
+                    ":id",
+                    "reschedule"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie).\nHeader `Idempotency-Key` obrigatório.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"\",\n  \"startAt\": \"2026-11-28T17:21:49.876Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Horários para reagendar (gestão)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/management/appointments/:id/slots",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "appointments",
+                    ":id",
+                    "slots"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    }
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "",
+                      "description": "obrigatório",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado."
+              },
+              "response": []
+            },
+            {
+              "name": "Detalhar agendamento (gestão)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/management/appointments/:id",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "management",
+                    "appointments",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado."
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3001",
+      "type": "string"
+    },
+    {
+      "key": "web_origin",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "access_token",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}
