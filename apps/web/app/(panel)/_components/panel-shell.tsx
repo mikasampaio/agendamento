@@ -6,6 +6,7 @@ import {
   LoaderCircle,
   LogOut,
   ServerOff,
+  Tags,
   UserRound,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -217,7 +218,11 @@ export function PanelShell({ children }: { children: ReactNode }) {
 
   const owner = user?.role === 'OWNER';
   const items = owner
-    ? [...navigation, { path: '/units', label: 'Unidades', icon: 'units' }]
+    ? [
+        ...navigation,
+        { path: '/categories', label: 'Categorias', icon: 'categories' },
+        { path: '/units', label: 'Unidades', icon: 'units' },
+      ]
     : navigation;
 
   return (
@@ -249,6 +254,8 @@ export function PanelShell({ children }: { children: ReactNode }) {
                         >
                           {icon === 'units' ? (
                             <Building2 aria-hidden="true" />
+                          ) : icon === 'categories' ? (
+                            <Tags aria-hidden="true" />
                           ) : (
                             <Icon name={icon === 'agenda' ? 'agenda-neutral' : icon} />
                           )}
@@ -342,7 +349,10 @@ export function PanelShell({ children }: { children: ReactNode }) {
                       onUserSaved: setUser,
                     }}
                   >
-                    <UnitGate owner={owner} allowWithoutUnit={pathname === '/units'}>
+                    <UnitGate
+                      owner={owner}
+                      allowWithoutUnit={pathname === '/units' || pathname === '/categories'}
+                    >
                       {children}
                     </UnitGate>
                   </UserContext>

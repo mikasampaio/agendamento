@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  type Category,
   catalogRequest,
   type Establishment,
   type EstablishmentInput,
@@ -12,7 +13,12 @@ import { keys } from '../query-keys';
 import { useUnitId } from '../unit-context';
 import { withUnit } from '../units';
 
-type Catalog = { establishment: Establishment; services: Service[]; professionals: Professional[] };
+type Catalog = {
+  establishment: Establishment;
+  services: Service[];
+  professionals: Professional[];
+  categories: Category[];
+};
 
 export type CatalogWrite = {
   path: string;
@@ -35,6 +41,24 @@ export function useCatalogWrite() {
         queryClient.invalidateQueries({ queryKey: ['catalog'] }),
         queryClient.invalidateQueries({ queryKey: ['professionals'] }),
         queryClient.invalidateQueries({ queryKey: ['agenda'] }),
+      ]),
+  });
+}
+
+/**
+ * Cria/renomeia/ativa categorias da rede (escrita exclusiva do dono na API). Categoria é da rede,
+ * então invalida o catálogo de todas as unidades.
+ */
+export function useCategoryWrite() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ path, body, method }: { path: string; body: unknown; method: 'POST' | 'PATCH' }) =>
+      catalogRequest<Category>(path, body, method),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['catalog'] }),
+        queryClient.invalidateQueries({ queryKey: keys.categories() }),
       ]),
   });
 }

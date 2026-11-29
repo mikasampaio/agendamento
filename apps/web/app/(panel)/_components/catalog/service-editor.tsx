@@ -8,12 +8,13 @@ import { CurrencyInput } from '../../../../components/currency-input';
 import {
   FormField,
   fieldControlClass,
+  SelectField,
   TextareaField,
   TextField,
 } from '../../../../components/form/form-field';
 import { Button } from '../../../../components/ui/button';
 import { Switch } from '../../../../components/ui/switch';
-import type { Service, ServiceInput } from '../../../../lib/catalog';
+import type { Category, Service, ServiceInput } from '../../../../lib/catalog';
 import { MAX_PRICE_CENTS } from '../../../../lib/currency';
 
 const serviceSchema = z.object({
@@ -30,17 +31,20 @@ const serviceSchema = z.object({
     .max(1440, 'A duração máxima é 1440 minutos (24 h).'),
   priceCents: z.number().int().min(0).max(MAX_PRICE_CENTS, 'Valor acima do permitido.'),
   active: z.boolean(),
+  categoryId: z.string().nullable(),
 });
 
 type ServiceValues = z.infer<typeof serviceSchema>;
 
 export function ServiceEditor({
   service,
+  categories,
   busy,
   save,
   cancel,
 }: {
   service: Service | null;
+  categories: Category[];
   busy: boolean;
   save: (input: ServiceInput) => void;
   cancel: () => void;
@@ -58,10 +62,22 @@ export function ServiceEditor({
       durationMinutes: service?.durationMinutes ?? 30,
       priceCents: service?.priceCents ?? 0,
       active: service?.active ?? true,
+      categoryId: service?.categoryId ?? null,
     },
   });
 
   const futureReservations = service?.futureReservationCount ?? 0;
+
+  // Opções ativas; mantém a categoria atual mesmo se tiver sido desativada, para não descartá-la ao salvar.
+  const categoryOptions = [
+    { value: '', label: 'Sem categoria' },
+    ...categories
+      .filter((category) => category.active || category.id === service?.categoryId)
+      .map((category) => ({
+        value: category.id,
+        label: category.active ? category.name : `${category.name} (inativa)`,
+      })),
+  ];
 
   return (
     <form
@@ -98,6 +114,23 @@ export function ServiceEditor({
           placeholder="Ex.: Corte com máquina e tesoura, finalizado com secador."
           error={errors.description?.message}
           {...register('description')}
+        />
+
+        <Controller
+          control={control}
+          name="categoryId"
+          render={({ field }) => (
+            <SelectField
+              label="Categoria"
+              helper="Usada como filtro no aplicativo. Categorias são da rede, geridas pelo dono."
+              ref={field.ref}
+              name={field.name}
+              value={field.value ?? ''}
+              onChange={(event) => field.onChange(event.target.value || null)}
+              onBlur={field.onBlur}
+              options={categoryOptions}
+            />
+          )}
         />
 
         <div className="grid gap-6 sm:grid-cols-2">

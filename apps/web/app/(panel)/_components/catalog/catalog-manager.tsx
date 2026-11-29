@@ -109,6 +109,7 @@ export function CatalogManager({ view }: { view: string }) {
     <ServiceEditor
       key={serviceEditor?.id ?? 'new'}
       service={serviceEditor}
+      categories={catalog?.categories ?? []}
       busy={busy}
       cancel={() => setServiceEditor(undefined)}
       save={(input) =>

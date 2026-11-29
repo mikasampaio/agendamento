@@ -11,6 +11,7 @@ export const keys = {
   attention: (unitId: number, page: number) => ['attention', unitId, page] as const,
   professionals: (unitId: number) => ['professionals', unitId] as const,
   catalog: (unitId: number) => ['catalog', unitId] as const,
+  categories: () => ['categories'] as const,
   availability: (professionalId: string) => ['availability', professionalId] as const,
   appointment: (id: string) => ['appointment', id] as const,
   appointmentSlots: (appointmentId: string, date: string) =>

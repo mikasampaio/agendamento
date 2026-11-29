@@ -46,10 +46,16 @@ export type Service = {
   priceCents: number;
   durationMinutes: number;
   active: boolean;
+  /** Categoria da rede; nula quando o serviço não tem categoria. */
+  categoryId: string | null;
   futureReservationCount?: number;
   /** Promoções não encerradas (fim ≥ hoje). */
   promotions?: ManagedPromotion[];
 };
+
+/** Categoria de serviço da rede (mesma marca em todas as unidades). */
+export type Category = { id: string; name: string; active: boolean };
+export type CategoryInput = { name: string; active: boolean };
 export type Professional = {
   id: string;
   name: string;
