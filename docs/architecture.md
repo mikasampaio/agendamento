@@ -416,3 +416,83 @@ A mudança atravessa banco, todas as rotas, autorização e os dois clientes. O 
 - **Depois de entrar ou criar a conta:** o app volta para a tela que pediu o login (por exemplo, confirmar a reserva) ou, sem histórico, para o início.
 - **Senha:** a ajuda diz "Mínimo de 12 caracteres", a regra da API; o Figma cita 8.
 - **Fora do domínio:** "Lembrar de mim" mudaria a política de sessão de `docs/session.md` (o refresh já fica no SecureStore), e o aceite de termos depende de termos de uso que não existem. Os dois checkboxes não foram implementados.
+
+### Categorias de serviço (autorizado em 28/11/2026)
+
+Proposta do autor para agrupar serviços, servindo de filtro na Home do app e de base para relatório futuro. Aprovado o desenho mínimo abaixo; implementação por fases (API → painel → app).
+
+- **Taxonomia da rede, não da unidade:** `ServiceCategory` (`id`, `name`, `active`) não tem `unitId`; a mesma categoria ("Corte", "Barba", "Combo") vale para toda a marca. Coerente com rede da mesma unidade de marca e evita duplicar a lista por unidade. Custo: editar uma categoria afeta todas as unidades, por isso o CRUD de categorias é exclusivo do OWNER (`assertOwner`), como os outros recursos de rede.
+- **Uma categoria por serviço (1→N):** `Service.categoryId` é opcional (`UUID?`, `ON DELETE RESTRICT`). Serviço sem categoria continua válido — a migração não altera os existentes. Many-to-many foi descartado: não é pedido e o filtro/relatório funcionam igual com 1→N. Atribuir a categoria a um serviço é edição comum do serviço, feita pelo MANAGER da unidade (não é operação de rede).
+- **Público:** `GET /catalog/categories?unitId=` devolve só as categorias ativas que têm ao menos um serviço ativo naquela unidade (sem chips vazios). `GET /catalog/services?unitId=&categoryId=` filtra por categoria; sem `categoryId`, devolve tudo como antes. A projeção pública de serviço ganhou `categoryId` (pode ser nulo).
+- **Desativar, não excluir:** categoria inativa some dos chips públicos, mas preserva as atribuições dos serviços, como serviço/profissional.
+- **Relatório (futuro, não implementado):** a reserva não mudou; como guarda `serviceId` e o serviço guarda `categoryId`, o relatório por categoria é um `GROUP BY` quando for autorizado. Nada foi construído para isso agora.
+
+## Componentes por tela no app (28/11/2026)
+
+Pedido do autor para organizar os componentes do app, que estavam declarados dentro dos arquivos de tela. Decisão aprovada: componentes específicos de uma tela ficam em `apps/mobile/src/features/<tela>/`, **um componente por arquivo** (kebab-case), reexportados por um `index.ts` (barrel). Compartilhados continuam em `src/ui.tsx` (base) e `src/cards.tsx` (cards); as rotas em `app/` só compõem.
+
+- **Primeira tela migrada (Home):** `Greeting`, `UnitBar` e `Hero` saíram de `app/index.tsx` para `src/features/home/`. `app/index.tsx` passou a só orquestrar dados e compor.
+- **`Section` é compartilhado, não da Home:** cabeçalho de seção (título + "ver todos" opcional + conteúdo) vale para qualquer tela, então foi para `src/ui.tsx`, não para `features/home`.
+- **Convenção, não big bang:** as demais telas migram quando forem tocadas; não há valor em reescrever telas estáveis só pelo padrão. Custo: por um tempo convivem telas no formato antigo e novo.
+
+## Navegação por abas com o `Tabs` do Expo Router (28/11/2026)
+
+Pedido do autor para trocar o componente `BottomNav`, renderizado manualmente em cada tela, pela estrutura de abas recomendada pelo Expo Router ([docs](https://docs.expo.dev/router/advanced/tabs/)), mantendo a estilização. Decisão aprovada: **abas padrão** com grupo `app/(tabs)/`.
+
+- **Grupo `(tabs)`:** `index` (Início), `appointments` (Reservas) e `profile` (Perfil) viraram telas de aba; `app/(tabs)/_layout.tsx` usa `<Tabs>` com `tabBar` customizado. Profissionais, serviços e detalhes continuam empilhados pelo Stack raiz, **por cima** das abas, sem a pílula (drill-down clássico). O Stack raiz esconde o header do grupo (`Stack.Screen name="(tabs)" headerShown:false`).
+- **Estilização idêntica:** a pílula flutuante (nó 11:224) continua igual, agora como `FloatingTabBar` (antigo `BottomNav`) passada em `tabBar`. A aba ativa vem de `usePathname()` em vez de uma prop `active`. Evita-se importar tipos de `@react-navigation/*` direto (dependência fantasma sob pnpm); o `usePathname` do próprio expo-router basta.
+- **"Agendar" segue desabilitada:** é só um botão sem rota na barra, até o fluxo ser definido (`shortcut`).
+- **Mudanças de comportamento (aceitas):** a pílula **deixou de aparecer** em Profissionais (agora é push sem barra) e **passou a aparecer** em Perfil (antes não tinha). Perfil reserva `BOTTOM_NAV_SPACE` no fim para a pílula não cobrir o botão "Sair".
+- **Rotas de `appointments`:** a lista virou `(tabs)/appointments.tsx` (`/appointments`); `[id]`, `review` e `confirmed` seguem em `app/appointments/` (`/appointments/...`), empilhadas sem a pílula. Grupos de rota não mudam a URL, então todos os links a `/`, `/appointments` e `/profile` continuam válidos.
+
+## Camadas do app cliente: features, hooks, services, components (28/11/2026)
+
+Pedido do autor para organizar o app e refatorar a tela de serviço (`app/services/[id].tsx`). Decisão aprovada, aplicada de forma **incremental** (cada tela migra quando for tocada; o `ui.tsx` monolito e as demais telas seguem como estão até lá).
+
+- **Pastas por responsabilidade em `apps/mobile/src/`:**
+  - `features/<tela>/` — componentes e hook específicos de uma tela (um por arquivo, kebab-case, barrel `index.ts`).
+  - `services/` — consumo de API: cliente HTTP (`publicRequest`/`availabilityRequest`), tipos de resposta e funções de busca por domínio (`getServiceDetails`, `getSlots`). `catalog.ts` saiu de `src/` para cá.
+  - `hooks/` — hooks gerais reutilizáveis: `useCatalogQuery` (saiu de `catalog.ts`), `useBooking` (era `booking.ts`), `useTask` (estava **dentro** do `ui.tsx`).
+  - `components/` — componentes gerais não-feature. Nome escolhido por espelhar o painel web (`apps/web/components/` com `components/ui/`); primitivos migram para `components/ui/` conforme o `ui.tsx` for desmembrado. Já moram aqui `price.tsx` e o novo `retry-notice.tsx` (bloco de erro + "Tentar novamente", antes duplicado em cada tela).
+- **Telas migradas:** ServiceDetails (`features/service-details/`: hook `useServiceDetails` + `ServiceOverview`, `ProfessionalPicker`, `SchedulePicker`, `BookingBar`, `ContactButton`); lista de profissionais (`features/professionals/`: `useProfessionals` + `ProfessionalsGrid`); perfil do profissional (`features/professional-details/`: `useProfessionalDetails` + `ProfessionalGallery`, `ProfessionalOverview`, `ProfessionalServices`, `ProfessionalBookingBar`). As buscas saíram para `services/catalog.ts` (`getProfessionals`, `getProfessionalProfile`) e o bloco de erro das três telas passou a usar `RetryNotice`. As rotas em `app/` só compõem.
+
+### Redesign do perfil do profissional a partir do Figma (28/11/2026)
+
+O autor pediu o perfil "parecido" com o nó `61:598` ("Futuro · Barbearia · Detalhe"), que é a tela **de estabelecimento** (futura) e traz dados que a API não tem. Decisão aprovada: **adaptar o layout ao perfil do profissional usando só dado real**, sem inventar requisito.
+
+- **Trazido (dado real):** foto-hero (300), galeria de thumbs, nome, endereço da unidade (`UnitGate`), faixa de preço e de duração derivadas dos serviços (`priceSpan`/`durationSpan`), abas Serviços/Sobre (componente `Tabs`, nó 61:640), lista com `ServiceRow` (= "Card Serviço" 9:30) e a barra inferior de CTA.
+- **Fora (sem dados, não mockado):** nota/avaliações, horário e selo "Aberto agora", distância, contador "+N" da galeria, abas "Profissionais"/"Avaliações". A galeria é só placeholder (mesmo tratamento de foto vazia do app), marcada com `shortcut`.
+- **Ícones:** `lucide-react-native` (convenção do app), não os SVGs do Figma; nenhum asset temporário ficou no código.
+
+### Expediente do profissional no perfil público (28/11/2026)
+
+O autor pediu para exibir o expediente do profissional. Antes só existia na gestão (`GET management/availability/professionals/:id`, com bloqueios e `reason`). Decisão aprovada: **novo endpoint público** `GET availability/professionals/:professionalId/schedule`.
+
+- **Projeção mínima:** devolve `weekly` (7 dias, `intervals` em `HH:MM` no fuso da unidade) e `openNow`; **não** expõe `blocks` nem `reason` (operacionais/privados). Só para profissional e unidade ativos (404 caso contrário), como as demais projeções públicas.
+- **`openNow` (atendendo agora):** computado no servidor com o relógio e o fuso da unidade (`localDate`/`localMinute`) — dentro de um intervalo de hoje e fora de bloqueios (início incluso, fim exclusivo). Fica na API porque regra de horário/fuso não roda no aparelho. Vira o badge "Aberto agora"/"Fechado agora" ao lado do nome no perfil.
+- **Convenção:** `weekday` é `getUTCDay()` (0 = Dom), igual ao cálculo de slots. Decorator documental `AvailabilityScheduleApi` + `scheduleResponse`; `docs/openapi.json` regenerado.
+- **Mobile:** `getProfessionalProfile` virou `getProfessionalDetails` (busca perfil + política + expediente em paralelo); o perfil tem aba própria "Horários" (abas: Serviços · Sobre · Horários) com o cabeçalho "Horário de funcionamento" e a lista por dia (`ProfessionalSchedule`): dia por extenso à esquerda (`LONG_WEEKDAYS`), horas à direita com um intervalo por linha (manhã/tarde separadas na pausa), "Fechado" nos dias sem expediente. Horas em 24h, como o resto do app (não AM/PM da referência).
+- **Teste:** `test/availability.test.mjs` cobre o endpoint público (weekly com 7 dias, intervalos, ausência de `blocks`, 404 para id inexistente).
+- **Handlers de ação com prefixo `on`:** props e callbacks de ação usam `onChoose`, `onChooseDate`, `onChooseTime`, `onConfirm`, `onRecover`, `onRetry`, etc. (`onPress` dos primitivos do RN permanece).
+- **Header centralizado no layout:** nenhuma tela usava o header nativo — todas faziam `headerShown:false`. Agora o `app/_layout.tsx` define `screenOptions={{ headerShown:false }}` e as telas não repetem `<Stack.Screen>`. Só `onboarding` e `appointments/confirmed` mantêm um `<Stack.Screen options={{ gestureEnabled:false }} />` por causa dessa opção.
+
+### Chip selecionado sem nome e contraste do resumo (29/11/2026)
+
+Correção na tela de serviço (nó `38:463`), verificada em dispositivo Android real:
+
+- **Nome do profissional sumindo no chip selecionado (bug):** `styles.chip` tinha `overflow: 'hidden'`; no Android, `overflow:'hidden'` + `borderRadius` grande cria uma camada de hardware que **apaga o texto branco** do chip selecionado (o `Button`, sem overflow, e o `DateChip`, idem, renderizam o branco normalmente). O recorte só era necessário para o riscado do estado desabilitado, então movi `overflow:'hidden'` para `chipDisabled`. Confirmado no aparelho: antes 94 px claros no pill (ruído), depois ~1800 px (o nome branco).
+- **Contraste do selecionado:** fundo selecionado escurecido para laranja700 (`action.primaryPressed`, texto branco ~5.2:1, AA) em vez do laranja500 do Figma. Vale para todos os chips via `chipSelected`.
+- **Resumo da barra:** o placeholder "Escolha data e horário" usava `text.muted` (neutral400, ~2.3:1); passou para `text.secondary` (neutral600, AA). Só o placeholder; o estado preenchido continua `text.primary`.
+- Removido um `console.log` esquecido no `Chip`.
+- **Pendência observada (fora do escopo deste ajuste):** aviso de dev "VirtualizedLists should never be nested in plain ScrollViews" na tela de serviço — alguma lista virtualizada (provável `SlotList`/dias) está dentro do `ScrollView` da tela.
+
+### Desmembramento de `ui.tsx`/`cards.tsx` e barra de reserva condicional (29/11/2026)
+
+Continuação da migração incremental das camadas (28/11): o autor pediu para separar os arquivos "soltos" com muitos componentes e ajustar a tela de serviço.
+
+- **`ui.tsx` → `components/ui/`:** um arquivo por primitivo (`button.tsx`, `field.tsx`, `chip.tsx`, `tabs.tsx`…), barrel `index.ts` e `go-back.ts` para o helper compartilhado. A `StyleSheet` compartilhada ficou em `components/ui/styles.ts` (não um componente): mantê-la junta evita erro silencioso de chave de estilo ausente, que o RN ignora e o typecheck não pega. Importadores passaram a usar `.../components/ui`.
+- **`cards.tsx` → `components/cards/`:** um arquivo por card (`service-tile`, `service-row`, `unit-row`, `professional-card`, `appointment-card`, `next-appointment-card`), barrel `index.ts` e `shared.tsx` com `Photo`, `RoundIcon`, `initials`, constantes e a `StyleSheet`. Cards são gerais (usados em várias telas), por isso em `components/`, não numa feature.
+- **Camada de API para `services/`:** `appointments.ts` e `session-client.ts` (com seus testes) saíram de `src/` para `src/services/`, como `catalog.ts` antes. O glob de teste virou `src/**/*.test.ts` para alcançar as subpastas (antes `src/*.test.ts` deixaria de rodar os testes movidos).
+- **Utilitários em `lib/`:** `dates.ts`, `text.ts`, `promotions.ts` e `onboarding.ts` (com seus testes) saíram da raiz de `src/` para `src/lib/` — 5ª pasta, para utilitários puros (formatação de data/texto, cálculo de promoção, flag de onboarding) que não são feature, componente, hook de UI nem consumo de API. Os providers `session.tsx` e `units.tsx` seguem na raiz (contexto app-wide, não utilitário).
+- **Barra de reserva só com horário escolhido:** em `app/services/[id].tsx` a `BookingBar` passou a renderizar apenas quando há `slot` selecionado (que já exige profissional + data + hora), em vez de aparecer assim que o serviço carrega.
+- **"Erro nas horas" não reproduzido:** os três endpoints públicos de disponibilidade (`policy`, `slots`, `professionals/:id/schedule`) respondem 200 sem autenticação para todas as combinações de serviço/profissional/data do seed. Hoje (domingo) o profissional está fechado e `slots` vem vazio ("Sem horários livres"), que não é erro. Nenhuma mudança na API.
