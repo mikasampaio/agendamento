@@ -21,6 +21,8 @@ export class ServiceDto {
       priceCents: z.number().int().min(0).max(2147483647),
       durationMinutes: z.number().int().min(1).max(1440),
       active: z.boolean(),
+      // Categoria da rede; nulo ou ausente = sem categoria (mantém compatível corpos anteriores).
+      categoryId: z.uuid().nullish(),
     })
     .strict();
 
@@ -28,6 +30,15 @@ export class ServiceDto {
   description!: string;
   priceCents!: number;
   durationMinutes!: number;
+  active!: boolean;
+  categoryId?: string | null;
+}
+
+/** Categoria da rede (taxonomia da marca); desativar preserva as atribuições dos serviços. */
+export class CategoryDto {
+  static readonly schema = z.object({ name, active: z.boolean() }).strict();
+
+  name!: string;
   active!: boolean;
 }
 

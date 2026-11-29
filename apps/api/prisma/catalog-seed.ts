@@ -32,6 +32,20 @@ export async function seedCatalog(db: PrismaClient) {
       },
     });
 
+    const categories = [
+      { id: '30000000-0000-4000-8000-000000000001', name: 'Corte' },
+      { id: '30000000-0000-4000-8000-000000000002', name: 'Barba' },
+      { id: '30000000-0000-4000-8000-000000000003', name: 'Combo' },
+    ];
+
+    for (const category of categories) {
+      await tx.serviceCategory.upsert({
+        where: { id: category.id },
+        update: {},
+        create: category,
+      });
+    }
+
     const services = [
       {
         id: '10000000-0000-4000-8000-000000000001',
@@ -39,6 +53,7 @@ export async function seedCatalog(db: PrismaClient) {
         description: 'Corte com tesoura e máquina, finalizado conforme seu estilo.',
         priceCents: 4500,
         durationMinutes: 30,
+        categoryId: categories[0].id,
       },
       {
         id: '10000000-0000-4000-8000-000000000002',
@@ -46,6 +61,7 @@ export async function seedCatalog(db: PrismaClient) {
         description: 'Desenho da barba com toalha quente e acabamento.',
         priceCents: 3500,
         durationMinutes: 20,
+        categoryId: categories[1].id,
       },
       {
         id: '10000000-0000-4000-8000-000000000003',
@@ -53,6 +69,7 @@ export async function seedCatalog(db: PrismaClient) {
         description: 'Corte completo e cuidado da barba em um atendimento.',
         priceCents: 7500,
         durationMinutes: 50,
+        categoryId: categories[2].id,
       },
     ];
 

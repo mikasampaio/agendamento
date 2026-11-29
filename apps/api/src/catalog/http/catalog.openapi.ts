@@ -10,6 +10,7 @@ import {
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -18,6 +19,7 @@ import { z } from 'zod';
 import { AUTH_SCHEMES } from '../../auth/http/session-cookies';
 import { ApiUnitQuery } from '../../units/unit-query';
 import {
+  CategoryDto,
   EstablishmentDto,
   ProfessionalDto,
   PromotionDto,
@@ -40,6 +42,11 @@ export const publicServiceResponse = serviceResponse.omit({ active: true, unitId
   promotions: z
     .array(promotionResponse)
     .describe('Promoções ainda não encerradas, aplicadas pela data do atendimento.'),
+});
+export const categoryResponse = CategoryDto.schema.extend({ id: z.uuid() });
+export const publicCategoryResponse = z.object({
+  id: z.uuid(),
+  name: z.string().describe('Categoria ativa com ao menos um serviço ativo na unidade.'),
 });
 export const publicProfessionalResponse = professionalResponse.omit({
   active: true,
@@ -102,8 +109,16 @@ export function PublicEstablishmentApi() {
   return applyDecorators(ApiUnitQuery(), CatalogResponse(publicEstablishmentResponse));
 }
 
+export function PublicCategoriesApi() {
+  return applyDecorators(ApiUnitQuery(), CatalogResponse(z.array(publicCategoryResponse)));
+}
+
 export function PublicServicesApi() {
-  return applyDecorators(ApiUnitQuery(), CatalogResponse(z.array(publicServiceResponse)));
+  return applyDecorators(
+    ApiUnitQuery(),
+    ApiQuery({ name: 'categoryId', required: false, type: String, description: 'Filtra por categoria.' }),
+    CatalogResponse(z.array(publicServiceResponse)),
+  );
 }
 
 export function PublicServiceApi() {
@@ -160,6 +175,26 @@ export function UpdateTimezoneApi() {
     ApiConflictResponse({
       description: 'TIMEZONE_CONFLICT: o novo fuso deixa reservas futuras fora do expediente.',
     }),
+  );
+}
+
+export function ManagementCategoriesApi() {
+  return applyDecorators(CatalogResponse(z.array(categoryResponse)));
+}
+
+export function CreateCategoryApi() {
+  return applyDecorators(
+    CatalogBody(CategoryDto),
+    CatalogResponse(categoryResponse, true),
+    ApiForbiddenResponse({ description: 'Gestão de categorias é exclusiva do dono da rede.' }),
+  );
+}
+
+export function UpdateCategoryApi() {
+  return applyDecorators(
+    CatalogBody(CategoryDto),
+    CatalogResponse(categoryResponse),
+    ApiForbiddenResponse({ description: 'Gestão de categorias é exclusiva do dono da rede.' }),
   );
 }
 

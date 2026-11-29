@@ -246,7 +246,7 @@ test('catálogo HTTP: permissão, projeções públicas e desativação sem excl
         assert.equal(detail.body.durationMinutes, 40);
         assert.deepEqual(
           Object.keys(detail.body).sort(),
-          ['id', 'name', 'description', 'priceCents', 'durationMinutes', 'promotions'].sort(),
+          ['id', 'name', 'description', 'priceCents', 'durationMinutes', 'categoryId', 'promotions'].sort(),
         );
 
         const list = await request(`/catalog/services/${service.id}/professionals`);
@@ -413,6 +413,30 @@ test('catálogo HTTP: permissão, projeções públicas e desativação sem excl
         assert.ok(choices.some((ids) => ids[0] === enabled[0].serviceId));
       },
     );
+
+    await t.test('categorias: criação é do dono, validação e filtro público', async () => {
+      // Gestor (MANAGER) não cria categoria: taxonomia da rede é exclusiva do dono.
+      assert.equal((await admin('categories', { name: 'Corte', active: true })).status, 403);
+
+      // Categoria inexistente não pode ser atribuída a um serviço.
+      assert.equal(
+        (await admin('services', { ...serviceInput, categoryId: randomUUID() })).status,
+        400,
+      );
+
+      const categories = await request('/catalog/categories?unitId=1');
+      assert.equal(categories.status, 200);
+      assert.ok(Array.isArray(categories.body));
+
+      if (categories.body.length) {
+        const [category] = categories.body;
+        assert.deepEqual(Object.keys(category).sort(), ['id', 'name'].sort());
+
+        const filtered = await request(`/catalog/services?unitId=1&categoryId=${category.id}`);
+        assert.equal(filtered.status, 200);
+        assert.ok(filtered.body.every((service) => service.categoryId === category.id));
+      }
+    });
 
     await t.test(
       'unidade: endereço estruturado gera texto público sem campos internos',

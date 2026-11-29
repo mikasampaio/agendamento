@@ -122,6 +122,15 @@ model ManagerUnit {
   @@index([unitId])
 }
 
+/// Agrupamento de serviços da rede (mesma marca em todas as unidades). Usado como filtro no app e
+/// base de relatório futuro. Desativar preserva as atribuições dos serviços.
+model ServiceCategory {
+  id       String    @id @default(uuid()) @db.Uuid
+  name     String    @db.VarChar(100)
+  active   Boolean   @default(true)
+  services Service[]
+}
+
 model Service {
   id              String                @id @default(uuid()) @db.Uuid
   name            String                @db.VarChar(100)
@@ -131,11 +140,14 @@ model Service {
   active          Boolean               @default(true)
   unitId          Int
   unit            Establishment         @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  categoryId      String?               @db.Uuid
+  category        ServiceCategory?      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   professionals   ProfessionalService[]
   reservations    Reservation[]
   promotions      ServicePromotion[]
 
   @@index([unitId])
+  @@index([categoryId])
 }
 
 enum PromotionKind {

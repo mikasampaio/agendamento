@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
   UsePipes,
 } from '@nestjs/common';
@@ -15,6 +16,7 @@ import { CurrentManagerId, ManagerGuard } from '../auth/auth.controller';
 import { UnitIdQuery } from '../units/unit-query';
 import { CatalogService } from './catalog.service';
 import {
+  CategoryDto,
   EstablishmentDto,
   ProfessionalDto,
   PromotionDto,
@@ -23,15 +25,18 @@ import {
   TransferProfessionalDto,
 } from './dto/catalog.dto';
 import {
+  CreateCategoryApi,
   CreateProfessionalApi,
   CreatePromotionApi,
   CreateServiceApi,
   DeletePromotionApi,
   ManagementCatalogApi,
+  ManagementCategoriesApi,
   ManagementEstablishmentApi,
   ManagementProfessionalsApi,
   ManagementServicesApi,
   PublicCatalogApi,
+  PublicCategoriesApi,
   PublicEstablishmentApi,
   PublicProfessionalApi,
   PublicProfessionalsApi,
@@ -41,6 +46,7 @@ import {
   PublicServicesApi,
   PublicUnitsApi,
   TransferProfessionalApi,
+  UpdateCategoryApi,
   UpdateEstablishmentApi,
   UpdateProfessionalApi,
   UpdateServiceApi,
@@ -65,10 +71,19 @@ export class CatalogController {
     return this.catalog.publicEstablishment(unitId);
   }
 
+  @Get('categories')
+  @PublicCategoriesApi()
+  categories(@UnitIdQuery() unitId: number) {
+    return this.catalog.publicCategories(unitId);
+  }
+
   @Get('services')
   @PublicServicesApi()
-  services(@UnitIdQuery() unitId: number) {
-    return this.catalog.services(unitId);
+  services(
+    @UnitIdQuery() unitId: number,
+    @Query('categoryId', new ParseUUIDPipe({ optional: true })) categoryId?: string,
+  ) {
+    return this.catalog.services(unitId, categoryId);
   }
 
   @Get('services/:id')
@@ -136,6 +151,28 @@ export class CatalogManagementController {
     @UnitIdQuery() unitId: number,
   ) {
     return this.catalog.updateTimezone(managerId, unitId, data);
+  }
+
+  @Get('categories')
+  @ManagementCategoriesApi()
+  categories() {
+    return this.catalog.managedCategories();
+  }
+
+  @Post('categories')
+  @CreateCategoryApi()
+  createCategory(@CurrentManagerId() managerId: string, @Body() data: CategoryDto) {
+    return this.catalog.createCategory(managerId, data);
+  }
+
+  @Patch('categories/:id')
+  @UpdateCategoryApi()
+  updateCategory(
+    @CurrentManagerId() managerId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() data: CategoryDto,
+  ) {
+    return this.catalog.updateCategory(managerId, id, data);
   }
 
   @Get('services')

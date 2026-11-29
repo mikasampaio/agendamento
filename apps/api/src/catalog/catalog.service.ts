@@ -12,6 +12,7 @@ import { DatabaseLocks } from '../database-locks';
 import { Professional } from '../generated/prisma/client';
 import { UnitAccess } from '../units/unit-access';
 import {
+  CategoryDto,
   EstablishmentDto,
   formatAddress,
   ProfessionalDto,
@@ -26,6 +27,7 @@ const publicService = {
   description: true,
   priceCents: true,
   durationMinutes: true,
+  categoryId: true,
 } as const;
 
 const publicProfessional = { id: true, name: true, bio: true } as const;
@@ -133,15 +135,26 @@ export class CatalogService {
     return this.establishment(managerId, unit.id);
   }
 
-  async services(unitId: number) {
+  async services(unitId: number, categoryId?: string) {
     const unit = await this.units.publicUnit(unitId);
     const services = await this.db.service.findMany({
-      where: { active: true, unitId: unit.id },
+      where: { active: true, unitId: unit.id, ...(categoryId ? { categoryId } : {}) },
       select: publicService,
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
     });
 
     return this.withPromotions(services, unit.timezone);
+  }
+
+  /** Categorias ativas com ao menos um serviço ativo na unidade (sem chips vazios na Home). */
+  async publicCategories(unitId: number) {
+    const unit = await this.units.publicUnit(unitId);
+
+    return this.db.serviceCategory.findMany({
+      where: { active: true, services: { some: { active: true, unitId: unit.id } } },
+      select: { id: true, name: true },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    });
   }
 
   async service(id: string) {
@@ -380,13 +393,50 @@ export class CatalogService {
   async createService(managerId: string, unitId: number, data: ServiceDto) {
     const unit = await this.units.managedUnit(managerId, unitId);
 
+    await this.assertAssignableCategory(data.categoryId);
+
     return this.db.service.create({ data: { ...data, unitId: unit.id } });
   }
 
   async updateService(managerId: string, id: string, data: ServiceDto) {
     await this.managedService(managerId, id);
 
+    await this.assertAssignableCategory(data.categoryId);
+
     return this.db.service.update({ where: { id }, data });
+  }
+
+  /** Categoria só pode ser atribuída a um serviço se existir e estiver ativa. */
+  private async assertAssignableCategory(categoryId: string | null | undefined) {
+    if (!categoryId) return;
+
+    const category = await this.db.serviceCategory.findFirst({
+      where: { id: categoryId, active: true },
+      select: { id: true },
+    });
+
+    if (!category) throw new BadRequestException('Categoria inválida ou desativada.');
+  }
+
+  /** Categorias da rede, para o gestor atribuir e para o dono gerir. */
+  managedCategories() {
+    return this.db.serviceCategory.findMany({ orderBy: [{ name: 'asc' }, { id: 'asc' }] });
+  }
+
+  async createCategory(managerId: string, data: CategoryDto) {
+    await this.units.assertOwner(managerId);
+
+    return this.db.serviceCategory.create({ data });
+  }
+
+  async updateCategory(managerId: string, id: string, data: CategoryDto) {
+    await this.units.assertOwner(managerId);
+
+    const category = await this.db.serviceCategory.findUnique({ where: { id }, select: { id: true } });
+
+    if (!category) throw new NotFoundException('Categoria não encontrada.');
+
+    return this.db.serviceCategory.update({ where: { id }, data });
   }
 
   async managedProfessionals(managerId: string, unitId: number) {
