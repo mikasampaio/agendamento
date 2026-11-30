@@ -48,8 +48,9 @@ export class AuthService {
 
     const valid = await verifyPassword(password, user?.passwordHash ?? (await this.dummyHash));
 
-    // Painel (WEB) é de gestores e do dono; o app (MOBILE), só de clientes.
-    const allowed = channel === 'WEB' ? user?.role !== 'CLIENT' : user?.role === 'CLIENT';
+    // Painel (WEB) é de gestores e do dono; o app (MOBILE), só de clientes. Inativo não entra.
+    const allowed =
+      !!user?.active && (channel === 'WEB' ? user.role !== 'CLIENT' : user.role === 'CLIENT');
 
     if (!valid || !user || !allowed)
       throw new UnauthorizedException('E-mail ou senha inválidos para este ambiente.');

@@ -21,11 +21,11 @@ import { UnitAccess } from '../units/unit-access';
 import {
   AppointmentListQueryDto,
   AttentionQueryDto,
-  ClientSearchQueryDto,
   CreateAppointmentDto,
   FinishAppointmentDto,
   ManagementAgendaQueryDto,
   ManualAppointmentDto,
+  OverviewQueryDto,
 } from './dto/appointment.dto';
 
 const CREATE_OPERATION = 'CREATE_APPOINTMENT';
@@ -703,32 +703,6 @@ export class AppointmentsService {
     return this.change(actorId, true, id, key, 'finish', data);
   }
 
-  async clients(query: ClientSearchQueryDto) {
-    const where: Prisma.UserWhereInput = {
-      role: 'CLIENT',
-      OR: [
-        { name: { contains: query.search, mode: 'insensitive' } },
-        { email: { contains: query.search, mode: 'insensitive' } },
-        { phone: { contains: query.search } },
-      ],
-    };
-    const [total, clients] = await this.db.$transaction(
-      [
-        this.db.user.count({ where }),
-        this.db.user.findMany({
-          where,
-          select: { id: true, name: true, email: true, phone: true },
-          orderBy: [{ name: 'asc' }, { id: 'asc' }],
-          skip: (query.page - 1) * query.pageSize,
-          take: query.pageSize,
-        }),
-      ],
-      { isolationLevel: 'RepeatableRead' },
-    );
-
-    return { page: query.page, pageSize: query.pageSize, total, clients };
-  }
-
   async attention(managerId: string, query: AttentionQueryDto) {
     const unit = await this.units.managedUnit(managerId, query.unitId);
     const where: Prisma.ReservationWhereInput = {
@@ -755,6 +729,59 @@ export class AppointmentsService {
       pageSize: query.pageSize,
       total,
       appointments: reservations.map((reservation) => this.toManagementSummary(reservation)),
+    };
+  }
+
+  /**
+   * Resumo do painel: clientes da rede, faturamento do dia (concluídos) e serviços mais
+   * reservados da unidade. "Hoje" e o faturamento usam o fuso da unidade, não o do processo.
+   */
+  async overview(managerId: string, query: OverviewQueryDto) {
+    const unit = await this.units.managedUnit(managerId, query.unitId);
+    const dayStart = localDateTimeToUtc(
+      localDate(this.clock.now(), unit.timezone),
+      0,
+      unit.timezone,
+    );
+    const dayEnd = localDateTimeToUtc(
+      localDate(this.clock.now(), unit.timezone),
+      1440,
+      unit.timezone,
+    );
+
+    // Leituras independentes para um resumo; consistência aproximada basta no painel.
+    const [clients, revenue, ranking] = await Promise.all([
+      this.db.user.count({ where: { role: 'CLIENT', active: true } }),
+      this.db.reservation.aggregate({
+        _sum: { priceCents: true },
+        where: { unitId: unit.id, status: 'COMPLETED', startAt: { gte: dayStart, lt: dayEnd } },
+      }),
+      this.db.reservation.groupBy({
+        by: ['serviceId'],
+        where: { unitId: unit.id, status: { not: 'CANCELLED' } },
+        _count: { serviceId: true },
+        orderBy: { _count: { serviceId: 'desc' } },
+        take: 5,
+      }),
+    ]);
+
+    const names = new Map(
+      (
+        await this.db.service.findMany({
+          where: { id: { in: ranking.map((row) => row.serviceId) } },
+          select: { id: true, name: true },
+        })
+      ).map((service) => [service.id, service.name]),
+    );
+
+    return {
+      clients,
+      revenueTodayCents: revenue._sum.priceCents ?? 0,
+      topServices: ranking.map((row) => ({
+        serviceId: row.serviceId,
+        name: names.get(row.serviceId) ?? '',
+        count: row._count.serviceId,
+      })),
     };
   }
 

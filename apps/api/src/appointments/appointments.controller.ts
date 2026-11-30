@@ -20,11 +20,11 @@ import {
   AppointmentSlotsQueryDto,
   AttentionQueryDto,
   CancelAppointmentDto,
-  ClientSearchQueryDto,
   CreateAppointmentDto,
   FinishAppointmentDto,
   ManagementAgendaQueryDto,
   ManualAppointmentDto,
+  OverviewQueryDto,
   RescheduleAppointmentDto,
   ResizeAppointmentDto,
 } from './dto/appointment.dto';
@@ -36,7 +36,6 @@ import {
   ChangeAppointmentApi,
   ChangeSlotsApi,
   ClientAppointmentsApi,
-  ClientSearchApi,
   CreateAppointmentApi,
   DailyAgendaApi,
   FinishAppointmentApi,
@@ -44,6 +43,7 @@ import {
   ManagementAppointmentDetailApi,
   ManagementAppointmentsApi,
   ManualAppointmentApi,
+  OverviewApi,
   ResizeAppointmentApi,
 } from './http/appointments.openapi';
 import { ClientGuard, CurrentClientId } from './http/current-client';
@@ -154,11 +154,11 @@ export class AppointmentsManagementController {
     return this.appointments.manualCreate(request.authenticatedManagerId, key, body);
   }
 
-  @Get('clients')
+  @Get('overview')
   @Header('Cache-Control', 'no-store')
-  @ClientSearchApi()
-  clients(@Query() query: ClientSearchQueryDto) {
-    return this.appointments.clients(query);
+  @OverviewApi()
+  overview(@CurrentManagerId() managerId: string, @Query() query: OverviewQueryDto) {
+    return this.appointments.overview(managerId, query);
   }
 
   @Get('attention')

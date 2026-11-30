@@ -36,6 +36,13 @@ enum ReservationEventType {
   DURATION_CHANGED
 }
 
+enum PaymentMethod {
+  CASH
+  CARD
+  PIX
+  OTHER
+}
+
 model User {
   id                 String              @id @default(uuid()) @db.Uuid
   email              String              @unique @db.VarChar(254)
@@ -43,6 +50,11 @@ model User {
   phone              String              @db.VarChar(25)
   passwordHash       String
   role               Role                @default(CLIENT)
+  /// Cliente desativado pelo gestor: some das listas e não entra (soft delete, preserva histórico).
+  active             Boolean             @default(true)
+  /// Anotações internas do gestor sobre o cliente (não visíveis ao cliente).
+  notes              String?             @db.VarChar(2000)
+  birthDate          DateTime?           @db.Date
   createdAt          DateTime            @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime            @updatedAt @db.Timestamptz(3)
   sessions           Session[]
@@ -51,6 +63,24 @@ model User {
   reservationEvents  ReservationEvent[]
   idempotencyRecords IdempotencyRecord[]
   managedUnits       ManagerUnit[]
+  payments           ClientPayment[]     @relation("ClientPayments")
+  recordedPayments   ClientPayment[]     @relation("PaymentAuthor")
+}
+
+/// Pagamento lançado manualmente pelo gestor para um cliente (não é cobrança; sem gateway).
+model ClientPayment {
+  id              String        @id @default(uuid()) @db.Uuid
+  clientId        String        @db.Uuid
+  client          User          @relation("ClientPayments", fields: [clientId], references: [id], onDelete: Cascade)
+  amountCents     Int
+  method          PaymentMethod
+  paidOn          DateTime      @db.Date
+  note            String?       @db.VarChar(500)
+  createdByUserId String        @db.Uuid
+  createdBy       User          @relation("PaymentAuthor", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+
+  @@index([clientId, paidOn, id])
 }
 
 model Session {

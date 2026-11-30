@@ -272,21 +272,22 @@ export function FinishAppointmentApi() {
   );
 }
 
-export function ClientSearchApi() {
+export function OverviewApi() {
   return applyDecorators(
-    ApiQuery({ name: 'search', type: String, minLength: 2, maxLength: 100 }),
-    ...paginationDocumentation(),
+    ApiUnitQuery(),
     AppointmentResponse(
       z.object({
-        page: z.number(),
-        pageSize: z.number(),
-        total: z.number(),
-        clients: z.array(
-          z.object({ id: z.uuid(), name: z.string(), phone: z.string(), email: z.email() }),
+        clients: z.number().int().describe('Total de contas CLIENT na rede.'),
+        revenueTodayCents: z
+          .number()
+          .int()
+          .describe('Soma dos atendimentos concluídos hoje (fuso da unidade).'),
+        topServices: z.array(
+          z.object({ serviceId: z.uuid(), name: z.string(), count: z.number().int() }),
         ),
       }),
     ),
-    ApiBadRequestResponse({ description: 'Busca ou paginação inválida.' }),
+    ApiBadRequestResponse({ description: 'Unidade inválida.' }),
   );
 }
 

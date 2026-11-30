@@ -4,6 +4,7 @@ import { hashPassword } from '../src/auth/security/password';
 import { validateConfiguration } from '../src/config/configuration';
 import { PrismaClient } from '../src/generated/prisma/client';
 import { grantSeedUnit, seedCatalog } from './catalog-seed';
+import { seedClients } from './clients-seed';
 
 async function seed() {
   const config = validateConfiguration(process.env);
@@ -26,6 +27,7 @@ async function seed() {
       throw new Error('O e-mail demonstrativo já pertence a cliente; não foi promovido.');
     await seedCatalog(db);
     await grantSeedUnit(db, user.id);
+    await seedClients(db, user.id);
 
     // Dono da rede: acessa todas as unidades. Conta existente não é promovida.
     const owner = await db.user.upsert({
@@ -45,7 +47,7 @@ async function seed() {
       );
 
     console.log(
-      'Dono, gestor, unidade, catálogo e expedientes fictícios disponíveis. Dados existentes preservados. Credenciais locais no README.',
+      'Dono, gestor, unidade, catálogo, expedientes, clientes e histórico fictícios disponíveis. Dados existentes preservados. Credenciais locais no README.',
     );
   } finally {
     await db.$disconnect();

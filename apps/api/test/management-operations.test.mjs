@@ -142,35 +142,204 @@ test('operação do gestor: balcão, agenda manual, encerramento e impactos de c
     let counterReservation;
     let registeredReservation;
 
-    await test('busca de clientes é restrita, mínima, paginada e não promove papéis', async () => {
-      const search = await request(
-        `/management/appointments/clients?search=${namespace}&page=1&pageSize=1`,
-        { cookie },
-      );
+    await test('listagem de clientes é paginada, busca é opcional e restrita ao gestor', async () => {
+      const search = await request(`/management/clients?search=${namespace}&page=1&pageSize=1`, {
+        cookie,
+      });
       assert.equal(search.status, 200);
       assert.equal(search.body.total, 2);
       assert.equal(search.body.clients.length, 1);
       assert.deepEqual(Object.keys(search.body.clients[0]).sort(), [
+        'active',
         'email',
         'id',
         'name',
         'phone',
       ]);
-      const next = await request(
-        `/management/appointments/clients?search=${namespace}&page=2&pageSize=1`,
-        { cookie },
-      );
+      const next = await request(`/management/clients?search=${namespace}&page=2&pageSize=1`, {
+        cookie,
+      });
       assert.notEqual(next.body.clients[0].id, search.body.clients[0].id);
+
+      // Busca opcional: sem termo, lista todos os clientes da rede.
+      const all = await request('/management/clients?page=1&pageSize=1', { cookie });
+      assert.equal(all.status, 200);
+      assert.ok(all.body.total >= 2);
+      assert.equal(all.body.clients.length, 1);
       assert.equal(
-        (await request('/management/appointments/clients?search=a', { cookie })).status,
+        (await request(`/management/clients?search=${namespace}`, { access: clientAccess })).status,
+        403,
+      );
+    });
+
+    await test('gestor cria, edita, lança pagamentos e desativa cliente; resumo agrega', async () => {
+      const phone = '11955550000';
+      const email = `novo-${namespace}@barbearia.test`;
+
+      // E-mail obrigatório: cadastro sem e-mail é rejeitado.
+      assert.equal(
+        (
+          await request('/management/clients', {
+            method: 'POST',
+            cookie,
+            body: { name: 'X', phone },
+          })
+        ).status,
         400,
+      );
+
+      const created = await request('/management/clients', {
+        method: 'POST',
+        cookie,
+        body: { name: `Novo ${namespace}`, email, phone, birthDate: '1990-05-10', notes: 'VIP' },
+      });
+      assert.equal(created.status, 201);
+      assert.equal(created.body.active, true);
+      assert.deepEqual(Object.keys(created.body).sort(), [
+        'active',
+        'email',
+        'id',
+        'name',
+        'phone',
+      ]);
+      const clientId = created.body.id;
+
+      const detail = await request(`/management/clients/${clientId}`, { cookie });
+      assert.equal(detail.status, 200);
+      assert.equal(detail.body.birthDate, '1990-05-10');
+      assert.equal(detail.body.notes, 'VIP');
+      assert.deepEqual(detail.body.payments, []);
+      assert.deepEqual(detail.body.completedAppointments, []);
+      assert.equal(detail.body.totals.paidTotalCents, 0);
+
+      // E-mail duplicado conflita; campo extra (papel) é rejeitado.
+      assert.equal(
+        (
+          await request('/management/clients', {
+            method: 'POST',
+            cookie,
+            body: { name: 'Dup', email, phone },
+          })
+        ).status,
+        409,
       );
       assert.equal(
         (
-          await request(`/management/appointments/clients?search=${namespace}`, {
-            access: clientAccess,
+          await request('/management/clients', {
+            method: 'POST',
+            cookie,
+            body: { name: 'Papel', email: `p-${namespace}@x.test`, phone, role: 'OWNER' },
           })
         ).status,
+        400,
+      );
+
+      // Edição: renomeia, limpa a data e troca a anotação.
+      const edited = await request(`/management/clients/${clientId}`, {
+        method: 'PATCH',
+        cookie,
+        body: { name: `Renomeado ${namespace}`, birthDate: null, notes: 'Cliente antigo' },
+      });
+      assert.equal(edited.status, 200);
+      const afterEdit = await request(`/management/clients/${clientId}`, { cookie });
+      assert.equal(afterEdit.body.name, `Renomeado ${namespace}`);
+      assert.equal(afterEdit.body.birthDate, null);
+      assert.equal(afterEdit.body.notes, 'Cliente antigo');
+
+      // Pagamentos manuais: cria, soma no total e remove.
+      assert.equal(
+        (
+          await request(`/management/clients/${clientId}/payments`, {
+            method: 'POST',
+            cookie,
+            body: { amountCents: 0, method: 'PIX', paidOn: '2026-11-20' },
+          })
+        ).status,
+        400,
+      );
+      const payment = await request(`/management/clients/${clientId}/payments`, {
+        method: 'POST',
+        cookie,
+        body: { amountCents: 5000, method: 'PIX', paidOn: '2026-11-20', note: 'sinal' },
+      });
+      assert.equal(payment.status, 201);
+      assert.equal(payment.body.amountCents, 5000);
+      assert.equal(payment.body.paidOn, '2026-11-20');
+
+      const withPayment = await request(`/management/clients/${clientId}`, { cookie });
+      assert.equal(withPayment.body.payments.length, 1);
+      assert.equal(withPayment.body.totals.paidTotalCents, 5000);
+
+      assert.equal(
+        (
+          await request(`/management/clients/${clientId}/payments/${payment.body.id}`, {
+            method: 'DELETE',
+            cookie,
+          })
+        ).status,
+        200,
+      );
+      assert.equal(
+        (
+          await request(`/management/clients/${clientId}/payments/${payment.body.id}`, {
+            method: 'DELETE',
+            cookie,
+          })
+        ).status,
+        404,
+      );
+
+      // Desativar (soft delete) revoga o acesso do cliente; reativar devolve.
+      const toggle = await db.user.create({
+        data: {
+          name: `Toggle ${namespace}`,
+          email: `toggle-${namespace}@barbearia.test`,
+          phone,
+          passwordHash: await hashPassword(password),
+          role: 'CLIENT',
+        },
+      });
+      assert.equal(
+        (await request('/auth/login', { method: 'POST', body: { email: toggle.email, password } }))
+          .status,
+        201,
+      );
+      assert.equal(
+        (
+          await request(`/management/clients/${toggle.id}`, {
+            method: 'PATCH',
+            cookie,
+            body: { active: false },
+          })
+        ).status,
+        200,
+      );
+      assert.equal(await db.session.count({ where: { userId: toggle.id } }), 0);
+      assert.equal(
+        (await request('/auth/login', { method: 'POST', body: { email: toggle.email, password } }))
+          .status,
+        401,
+      );
+      await request(`/management/clients/${toggle.id}`, {
+        method: 'PATCH',
+        cookie,
+        body: { active: true },
+      });
+      assert.equal(
+        (await request('/auth/login', { method: 'POST', body: { email: toggle.email, password } }))
+          .status,
+        201,
+      );
+
+      // Resumo da unidade: conta clientes ativos, soma e ranking.
+      const overview = await request('/management/appointments/overview?unitId=1', { cookie });
+      assert.equal(overview.status, 200);
+      assert.ok(overview.body.clients >= 2);
+      assert.equal(typeof overview.body.revenueTodayCents, 'number');
+      assert.ok(Array.isArray(overview.body.topServices));
+      assert.equal(
+        (await request('/management/appointments/overview?unitId=1', { access: clientAccess }))
+          .status,
         403,
       );
     });
@@ -423,6 +592,8 @@ test('operação do gestor: balcão, agenda manual, encerramento e impactos de c
         priceCents: service.priceCents,
         durationMinutes: service.durationMinutes,
         active: false,
+        // Categoria "Corte" do seed; categoria é obrigatória na edição.
+        categoryId: '30000000-0000-4000-8000-000000000001',
       };
       const disabled = await request(`/management/catalog/services/${service.id}`, {
         method: 'PATCH',

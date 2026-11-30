@@ -110,14 +110,10 @@ export class FinishAppointmentDto {
   reason?: string;
 }
 
-export class ClientSearchQueryDto {
-  static readonly schema = z
-    .object({ search: z.string().trim().min(2).max(100), ...pagination })
-    .strict();
+export class OverviewQueryDto {
+  static readonly schema = z.object({ unitId }).strict();
 
-  search!: string;
-  page!: number;
-  pageSize!: number;
+  unitId!: number;
 }
 
 export class AttentionQueryDto {
