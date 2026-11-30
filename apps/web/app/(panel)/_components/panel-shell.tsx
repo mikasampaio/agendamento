@@ -56,7 +56,6 @@ const navigation = [
   { path: '/services', label: 'Serviços', icon: 'services' },
   { path: '/professionals', label: 'Profissionais', icon: 'professionals' },
   { path: '/availability', label: 'Expedientes e bloqueios', icon: 'clock' },
-  { path: '/settings', label: 'Configurações', icon: 'settings' },
 ];
 
 export function PanelShell({ children }: { children: ReactNode }) {
@@ -283,54 +282,15 @@ export function PanelShell({ children }: { children: ReactNode }) {
             <SidebarFooter>
               <SidebarMenu>
                 <SidebarMenuItem>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <SidebarMenuButton
-                        size="lg"
-                        tooltip={user?.name ?? 'Gestor'}
-                        className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-                      >
-                        <Avatar name={user?.name ?? ''} />
-                        <div className="flex flex-col text-left leading-tight">
-                          <span className="truncate font-semibold">{user?.name ?? '…'}</span>
-                          <span className="truncate text-xs text-sidebar-foreground/60">
-                            {owner ? 'Dono da rede' : 'Gestor'}
-                          </span>
-                        </div>
-                        <ChevronsUpDown className="ml-auto size-4 shrink-0" />
-                      </SidebarMenuButton>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                      side="top"
-                      align="end"
-                      sideOffset={4}
-                      className="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-lg font-[Manrope,sans-serif]"
-                    >
-                      {user && (
-                        <>
-                          <DropdownMenuLabel className="flex items-center gap-2 p-2">
-                            <Avatar name={user.name} />
-                            <div className="flex flex-col leading-tight">
-                              <span className="truncate font-semibold">{user.name}</span>
-                              <span className="truncate text-xs text-muted-foreground">
-                                {user.email}
-                              </span>
-                            </div>
-                          </DropdownMenuLabel>
-                          <DropdownMenuSeparator />
-                        </>
-                      )}
-                      <DropdownMenuItem onClick={() => navigate('/profile')}>
-                        <UserRound />
-                        Perfil
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => setLogoutConfirm(true)} disabled={busy}>
-                        <LogOut />
-                        {busy ? 'Saindo…' : 'Sair'}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  <SidebarMenuButton
+                    tooltip="Configurações"
+                    isActive={pathname === '/settings'}
+                    onClick={() => navigate('/settings')}
+                    className="pl-4"
+                  >
+                    <Icon name="settings" />
+                    <span>Configurações</span>
+                  </SidebarMenuButton>
                 </SidebarMenuItem>
               </SidebarMenu>
             </SidebarFooter>
@@ -346,6 +306,44 @@ export function PanelShell({ children }: { children: ReactNode }) {
                 <p className="demo-banner text-sm" role="status">
                   Modo demonstração — somente leitura.
                 </p>
+              )}
+              {user && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="ml-auto flex h-auto items-center gap-2 rounded-full px-2 py-1"
+                    >
+                      <Avatar name={user.name} />
+                      <span className="hidden text-sm font-semibold sm:inline">{user.name}</span>
+                      <ChevronsUpDown className="size-4 shrink-0 opacity-60" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    sideOffset={8}
+                    className="min-w-56 rounded-lg font-[Manrope,sans-serif]"
+                  >
+                    <DropdownMenuLabel className="flex items-center gap-2 p-2">
+                      <Avatar name={user.name} />
+                      <div className="flex flex-col leading-tight">
+                        <span className="truncate font-semibold">{user.name}</span>
+                        <span className="truncate text-xs text-muted-foreground">{user.email}</span>
+                      </div>
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => navigate('/profile')}>
+                      <UserRound />
+                      Perfil
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => setLogoutConfirm(true)} disabled={busy}>
+                      <LogOut />
+                      {busy ? 'Saindo…' : 'Sair'}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
             </header>
 
