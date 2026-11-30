@@ -210,11 +210,12 @@ A saúde HTTP indica que a API está em execução; a integração testa a conex
 
 ### 3. Acessar os dados demonstrativos
 
-| Perfil       | Acesso                                                                          |
-| ------------ | ------------------------------------------------------------------------------- |
-| Gestor local | E-mail `gestor@barbearia.test` · senha `Gestor-local-2026!`                     |
-| Dono local   | E-mail `dono@barbearia.test` · senha `Dono-local-2026!` (todas as unidades)     |
-| Cliente      | Crie uma conta no app com nome, e-mail, telefone e senha de 12 a 128 caracteres |
+| Perfil       | Acesso                                                                                         |
+| ------------ | ---------------------------------------------------------------------------------------------- |
+| Gestor local | E-mail `gestor@barbearia.test` · senha `Gestor-local-2026!`                                    |
+| Dono local   | E-mail `dono@barbearia.test` · senha `Dono-local-2026!` (todas as unidades)                    |
+| Clientes     | 8 contas fictícias com histórico (ex.: `joao.alves@example.com`) · senha `Cliente-local-2026!` |
+| Novo cliente | Crie uma conta no app com nome, e-mail, telefone e senha de 12 a 128 caracteres                |
 
 O painel aceita gestor e dono; o app, somente cliente. O seed local não redefine senhas, não promove contas existentes e é desabilitado em produção. O seed público separado exige modo somente leitura e banco dedicado; veja [demo](docs/demo.md). Se o e-mail demonstrativo já pertencer a um cliente, ele falha em vez de elevar o privilégio.
 
