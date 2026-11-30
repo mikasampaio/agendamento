@@ -54,10 +54,14 @@ export default function Login() {
               maxLength={254}
             />
           </label>
-          <PasswordField name="password" label="Senha" />
-          <Link className="forgot-link" href="/forgot-password">
-            Esqueci minha senha
-          </Link>
+
+          <div>
+            <PasswordField name="password" label="Senha" />
+            <Link className="forgot-link" href="/forgot-password">
+              Esqueci minha senha
+            </Link>
+          </div>
+
           <Button className="primary-action" type="submit">
             {busy ? 'Entrando…' : 'Entrar'}
           </Button>

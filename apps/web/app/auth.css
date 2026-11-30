@@ -13,9 +13,19 @@
   background: white;
 }
 .auth-brand {
-  background: #1a1916;
+  /* Mesmo clima do onboarding do app: foto com o verde da marca subindo só no rodapé. */
+  background:
+    linear-gradient(
+      180deg,
+      rgba(2, 79, 64, 0) 0%,
+      rgba(2, 79, 64, 0) 42%,
+      rgba(2, 79, 64, 0.72) 74%,
+      #024f40 100%
+    ),
+    url("/images/login.png") center / cover no-repeat;
+  background-color: #024f40;
   color: white;
-  padding: 56px;
+  padding: 64px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -25,53 +35,32 @@
 }
 .auth-brand .panel-brand {
   padding: 0;
-  height: 32px;
+  height: auto;
   color: white;
 }
 .auth-brand .panel-brand strong {
-  font-size: 20px;
+  font-size: 34px;
+  line-height: 40px;
+  color: white;
 }
 .auth-brand-message {
   position: relative;
   z-index: 1;
 }
 .auth-brand-message h2 {
-  font-size: 36px;
-  line-height: 44px;
+  font-family: "Titan One", sans-serif;
+  font-size: 44px;
+  line-height: 50px;
   letter-spacing: -0.4px;
-  font-weight: 700;
-  margin: 0 0 16px;
+  font-weight: 400;
+  color: #fef999;
+  margin: 0 0 8px;
 }
 .auth-brand-message p {
-  color: #cfc9bb;
+  color: white;
   font-size: 16px;
   line-height: 24px;
   margin: 0;
-}
-.auth-brand > small {
-  font-size: 12px;
-  line-height: 18px;
-  color: #cfc9bb;
-  z-index: 1;
-}
-.auth-pole {
-  position: absolute;
-  left: 75%;
-  top: 70.3125%;
-  width: 180px;
-  height: 560px;
-  border: 2px solid #ffffff14;
-  border-radius: 90px;
-}
-.auth-pole::before {
-  content: "";
-  position: absolute;
-  width: 240px;
-  height: 6px;
-  border-radius: 3px;
-  left: -32px;
-  top: -18px;
-  background: #ffffff14;
 }
 .auth-content {
   display: flex;
@@ -107,12 +96,14 @@
 .auth-fields {
   border: 0;
   padding: 0;
+  display: flex;
+  flex-direction: column;
   gap: 20px;
 }
 .auth-fields label,
 .password-field {
   display: grid;
-  gap: 8px;
+  gap: 4px;
   font-weight: 600;
 }
 .auth-page input,
@@ -181,7 +172,8 @@
   display: flex;
   align-items: center;
   border: 1px solid #cfc9bb;
-  border-radius: 12px;
+  /* Pílula igual aos outros inputs (o Input força rounded-full), sem o retângulo "quadriculado". */
+  border-radius: 999px;
   overflow: hidden;
 }
 .auth-page .password-control input {
@@ -198,6 +190,11 @@
   padding: 12px;
   display: flex;
   align-items: center;
+  background: transparent;
+  color: #5a564c;
+}
+.recover-fields {
+  gap: 28px;
 }
 .password-field small {
   color: #5a564c;
@@ -261,12 +258,6 @@
     gap: 20px;
   }
   .auth-brand-message {
-    display: none;
-  }
-  .auth-brand > small {
-    display: none;
-  }
-  .auth-pole {
     display: none;
   }
   .auth-content {

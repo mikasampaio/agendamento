@@ -12,8 +12,6 @@ export function AuthShell({ children }: { children: ReactNode }) {
             Acompanhe atendimentos, horários livres e bloqueios de cada profissional em um só lugar.
           </p>
         </div>
-        <small>Acesso restrito ao gestor do estabelecimento.</small>
-        <span className="auth-pole" aria-hidden="true" />
       </aside>
       <div className="auth-content">
         <div className="auth-card">{children}</div>

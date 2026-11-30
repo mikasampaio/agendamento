@@ -84,7 +84,7 @@ export default function Forgot() {
             </p>
           )}
           <form onSubmit={submit}>
-            <fieldset disabled={busy} className="auth-fields">
+            <fieldset disabled={busy} className="auth-fields recover-fields">
               <label>
                 E-mail
                 <Input
