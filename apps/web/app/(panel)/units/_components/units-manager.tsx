@@ -1,13 +1,19 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Plus } from 'lucide-react';
+import { MoreHorizontal, Plus, Power, Trash2, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { SelectField } from '../../../../components/form/form-field';
 import { AlertDialogFooter } from '../../../../components/ui/alert-dialog';
 import { Button } from '../../../../components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../../../../components/ui/dropdown-menu';
 import { isSessionError } from '../../../../lib/api';
 import {
   useAssignManager,
@@ -114,23 +120,37 @@ export function UnitsManager() {
                       </td>
                       {owner && (
                         <td className="px-5 py-4">
-                          <div className="flex justify-end gap-2">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              className="rounded-full"
-                              onClick={() => setManaging(unit)}
-                            >
-                              Gestores
-                            </Button>
-                            <Button
-                              type="button"
-                              variant={unit.active ? 'destructive' : 'outline'}
-                              className="rounded-full"
-                              onClick={() => setToggling(unit)}
-                            >
-                              {unit.active ? 'Desativar' : 'Reativar'}
-                            </Button>
+                          <div className="flex justify-end">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="icon"
+                                  className="rounded-full"
+                                  aria-label={`Ações de ${unit.name}`}
+                                >
+                                  <MoreHorizontal aria-hidden="true" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="min-w-44">
+                                <DropdownMenuItem onSelect={() => setManaging(unit)}>
+                                  <Users aria-hidden="true" />
+                                  Gestores
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onSelect={() => setToggling(unit)}
+                                  className={
+                                    unit.active
+                                      ? 'text-destructive focus:text-destructive'
+                                      : undefined
+                                  }
+                                >
+                                  <Power aria-hidden="true" />
+                                  {unit.active ? 'Desativar' : 'Reativar'}
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           </div>
                         </td>
                       )}
@@ -277,6 +297,7 @@ function ManagersDialog({ unit, onClose }: { unit: Unit; onClose: () => void }) 
   const accounts = useManagerAccounts();
   const change = useAssignManager(unit.id);
   const [selected, setSelected] = useState('');
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const available = (accounts.data ?? []).filter(
     (account) => !assigned.data?.some((manager) => manager.id === account.id),
   );
@@ -288,6 +309,7 @@ function ManagersDialog({ unit, onClose }: { unit: Unit; onClose: () => void }) 
       {
         onSuccess: () => {
           setSelected('');
+          setRemoving(null);
           toast.success(isAssigned ? 'Gestor atribuído.' : 'Acesso removido.');
         },
         onError: (cause) => {
@@ -313,35 +335,6 @@ function ManagersDialog({ unit, onClose }: { unit: Unit; onClose: () => void }) 
           }
         />
 
-        {assigned.isPending ? (
-          <p role="status" className="text-muted-foreground">
-            Carregando gestores…
-          </p>
-        ) : assigned.data?.length ? (
-          <ul className="divide-y rounded-xl border">
-            {assigned.data.map((manager) => (
-              <li key={manager.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0">
-                  <p className="truncate font-semibold">{manager.name}</p>
-                  <p className="truncate text-sm text-muted-foreground">{manager.email}</p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="rounded-full"
-                  disabled={change.isPending}
-                  aria-label={`Remover acesso de ${manager.name}`}
-                  onClick={() => run(manager.id, false)}
-                >
-                  Remover
-                </Button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-muted-foreground">Nenhum gestor atribuído.</p>
-        )}
-
         <div className="flex flex-wrap items-end gap-3">
           <SelectField
             className="min-w-60 flex-1"
@@ -364,10 +357,90 @@ function ManagersDialog({ unit, onClose }: { unit: Unit; onClose: () => void }) 
             Atribuir
           </Button>
         </div>
+
+        {assigned.isPending ? (
+          <p role="status" className="text-muted-foreground">
+            Carregando gestores…
+          </p>
+        ) : assigned.data?.length ? (
+          <div className="overflow-hidden rounded-xl border">
+            <table className="w-full border-collapse text-left text-sm">
+              <caption className="sr-only">Gestores com acesso a {unit.name}</caption>
+              <thead className="bg-[#faf8f3] text-muted-foreground">
+                <tr>
+                  <th scope="col" className="px-4 py-2 font-semibold">
+                    Gestor
+                  </th>
+                  <th scope="col" className="w-16 px-4 py-2">
+                    <span className="sr-only">Ações</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y border-t">
+                {assigned.data.map((manager) => (
+                  <tr key={manager.id}>
+                    <td className="px-4 py-2">
+                      <p className="truncate font-semibold">{manager.name}</p>
+                      <p className="truncate text-muted-foreground">{manager.email}</p>
+                    </td>
+                    <td className="px-4 py-2 text-right">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="rounded-full text-destructive hover:bg-[#fff0f0]! hover:text-destructive"
+                        disabled={change.isPending}
+                        aria-label={`Remover acesso de ${manager.name}`}
+                        onClick={() => setRemoving({ id: manager.id, name: manager.name })}
+                      >
+                        <Trash2 aria-hidden="true" />
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-muted-foreground">Nenhum gestor atribuído.</p>
+        )}
+
         <p className="text-sm text-muted-foreground">
           Contas de gestor são criadas fora do painel; aqui só se concede ou remove acesso.
         </p>
       </div>
+
+      {removing && (
+        <PanelDialog
+          confirm
+          title={`Remover acesso de ${removing.name}?`}
+          locked={change.isPending}
+          onClose={() => setRemoving(null)}
+        >
+          <p>
+            {removing.name} deixará de acessar {unit.name}. As reservas da unidade são mantidas.
+          </p>
+          <AlertDialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-full"
+              onClick={() => setRemoving(null)}
+            >
+              Voltar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              className="rounded-full"
+              disabled={change.isPending}
+              onClick={() => run(removing.id, false)}
+            >
+              Remover
+            </Button>
+          </AlertDialogFooter>
+        </PanelDialog>
+      )}
     </PanelDialog>
   );
 }
