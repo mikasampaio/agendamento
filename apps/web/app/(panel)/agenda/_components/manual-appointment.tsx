@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
-import { Check, Search, UserRound } from 'lucide-react';
+import { Check, ChevronsUpDown, Search, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
@@ -16,6 +16,7 @@ import { Pagination } from '../../../../components/pagination';
 import { PhoneInput } from '../../../../components/phone-input';
 import { Button } from '../../../../components/ui/button';
 import { Input } from '../../../../components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '../../../../components/ui/popover';
 import { shortDate } from '../../../../lib/agenda';
 import { ApiError, isSessionError } from '../../../../lib/api';
 import {
@@ -434,7 +435,7 @@ export function ManualAppointment({
         </Section>
 
         {service && chosen && (
-          <div className="grid gap-1 rounded-xl border bg-[#fafbfc] p-4">
+          <div className="grid gap-1 rounded-xl border bg-[#faf8f3] p-4">
             <p className="font-semibold">Resumo</p>
             <p className="text-sm">
               {kind === 'REGISTERED'
@@ -492,6 +493,7 @@ function ClientPicker({
   onChange: (client: ClientOption | null) => void;
   error?: string;
 }) {
+  const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [term, setTerm] = useState('');
   const [page, setPage] = useState(1);
@@ -507,98 +509,150 @@ function ClientPicker({
 
   const clients = useClientSearch(term, page);
 
-  if (value)
-    return (
-      <div className="flex items-center gap-3 rounded-xl border border-primary/40 bg-accent px-4 py-3">
-        <span className="grid size-9 flex-none place-items-center rounded-full bg-white">
-          <UserRound className="size-4 text-primary" aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold">{value.name}</p>
-          <p className="truncate text-sm text-muted-foreground">
-            {value.email} · {formatPhone(value.phone)}
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          className="rounded-full bg-white"
-          onClick={() => onChange(null)}
-        >
-          Trocar
-        </Button>
-      </div>
-    );
+  function select(candidate: ClientOption) {
+    onChange(candidate);
+    setOpen(false);
+    setSearch('');
+  }
 
   return (
-    <div className="grid min-w-0 gap-3">
-      <FormField
-        label="Buscar cliente"
-        required
-        error={error}
-        helper="Nome, e-mail ou telefone (2+ caracteres)."
-      >
-        {(controlProps) => (
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              {...controlProps}
-              type="search"
-              maxLength={100}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className={cn(fieldControlClass, 'pl-11!')}
-            />
-          </div>
-        )}
-      </FormField>
-
-      {clients.isFetching && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Buscando…
-        </p>
-      )}
-      {clients.isError && <ErrorBanner error={clients.error.message} />}
-
-      {clients.data && term.trim().length >= 2 && (
-        <>
-          {!clients.data.clients.length ? (
-            <p className="text-sm text-muted-foreground">
-              Nenhum cliente encontrado. Sem conta? Use “Cliente de balcão”.
-            </p>
-          ) : (
-            <ul className="grid min-w-0 gap-2" aria-label="Clientes encontrados">
-              {clients.data.clients.map((candidate) => (
-                <li key={candidate.id} className="min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => onChange(candidate)}
-                    className="flex w-full cursor-pointer items-center gap-3 rounded-xl border bg-white px-4 py-2.5 text-left transition-colors hover:border-primary hover:bg-accent"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{candidate.name}</span>
-                      <span className="block truncate text-sm text-muted-foreground">
-                        {candidate.email} · {formatPhone(candidate.phone)}
-                      </span>
+    <FormField
+      label="Buscar cliente"
+      required
+      error={error}
+      helper="Nome, e-mail ou telefone (2+ caracteres)."
+    >
+      {(controlProps) => (
+        <div className="flex min-w-0 gap-2">
+          <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
+              <button
+                {...controlProps}
+                type="button"
+                role="combobox"
+                aria-expanded={open}
+                className={cn(
+                  fieldControlClass,
+                  'flex min-w-0 flex-1 items-center justify-between gap-2 text-left',
+                )}
+              >
+                {value ? (
+                  <span className="flex min-w-0 items-center gap-2">
+                    <UserRound className="size-4 flex-none text-primary" aria-hidden="true" />
+                    <span className="truncate">
+                      {value.name}
+                      <span className="text-muted-foreground"> · {formatPhone(value.phone)}</span>
                     </span>
-                    <Check className="size-4 text-muted-foreground" aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
-            </ul>
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">Selecionar cliente…</span>
+                )}
+                <ChevronsUpDown className="size-4 flex-none opacity-60" aria-hidden="true" />
+              </button>
+            </PopoverTrigger>
+
+            <PopoverContent
+              className="p-0"
+              style={{ width: 'var(--radix-popover-trigger-width)' }}
+              onOpenAutoFocus={(event) => {
+                event.preventDefault();
+                (event.currentTarget as HTMLElement)
+                  .querySelector<HTMLInputElement>('input')
+                  ?.focus();
+              }}
+            >
+              <div className="relative border-b p-2">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  type="search"
+                  maxLength={100}
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Nome, e-mail ou telefone"
+                  aria-label="Buscar cliente"
+                  className={cn(fieldControlClass, 'pl-11!')}
+                />
+              </div>
+
+              <div className="max-h-72 overflow-y-auto p-1">
+                {clients.isFetching && (
+                  <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
+                    Buscando…
+                  </p>
+                )}
+                {clients.isError && (
+                  <div className="p-2">
+                    <ErrorBanner error={clients.error.message} />
+                  </div>
+                )}
+
+                {term.trim().length < 2 && !clients.isFetching && (
+                  <p className="px-3 py-2 text-sm text-muted-foreground">
+                    Digite 2+ caracteres para buscar.
+                  </p>
+                )}
+
+                {clients.data && term.trim().length >= 2 && (
+                  <>
+                    {!clients.data.clients.length ? (
+                      <p className="px-3 py-2 text-sm text-muted-foreground">
+                        Nenhum cliente encontrado. Sem conta? Use “Cliente de balcão”.
+                      </p>
+                    ) : (
+                      <ul className="grid min-w-0 gap-1" aria-label="Clientes encontrados">
+                        {clients.data.clients.map((candidate) => (
+                          <li key={candidate.id} className="min-w-0">
+                            <button
+                              type="button"
+                              onClick={() => select(candidate)}
+                              className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-accent"
+                            >
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate font-semibold">
+                                  {candidate.name}
+                                </span>
+                                <span className="block truncate text-sm text-muted-foreground">
+                                  {candidate.email} · {formatPhone(candidate.phone)}
+                                </span>
+                              </span>
+                              {value?.id === candidate.id && (
+                                <Check className="size-4 text-primary" aria-hidden="true" />
+                              )}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <div className="px-1 pt-1">
+                      <Pagination
+                        page={clients.data.page}
+                        pageSize={clients.data.pageSize}
+                        total={clients.data.total}
+                        label="clientes"
+                        onPage={setPage}
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+            </PopoverContent>
+          </Popover>
+
+          {value && (
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-full bg-white"
+              onClick={() => onChange(null)}
+            >
+              Limpar
+            </Button>
           )}
-          <Pagination
-            page={clients.data.page}
-            pageSize={clients.data.pageSize}
-            total={clients.data.total}
-            label="clientes"
-            onPage={setPage}
-          />
-        </>
+        </div>
       )}
-    </div>
+    </FormField>
   );
 }

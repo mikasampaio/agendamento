@@ -412,7 +412,7 @@ function ActionForm({
     <form
       noValidate
       data-dirty={isDirty}
-      className="grid gap-5 rounded-xl border bg-[#fafbfc] p-4"
+      className="grid gap-5 rounded-xl border bg-[#faf8f3] p-4"
       onSubmit={(event) => void handleSubmit(submit)(event)}
     >
       <h3 className="font-semibold">{modeTitles[mode]}</h3>

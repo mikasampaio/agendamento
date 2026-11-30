@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { appointmentRequest, type ClientOption, type Page } from '../appointments';
+import type { ClientOption, Page } from '../appointments';
+import { clientRequest } from '../clients';
 
 /** Busca paginada de contas CLIENT (somente gestor); só consulta com 2+ caracteres. */
 export function useClientSearch(search: string, page: number) {
@@ -8,8 +9,8 @@ export function useClientSearch(search: string, page: number) {
   return useQuery({
     queryKey: ['clients', term, page],
     queryFn: () =>
-      appointmentRequest<Page<{ clients: ClientOption[] }>>(
-        `/clients?${new URLSearchParams({ search: term, page: String(page), pageSize: '5' })}`,
+      clientRequest<Page<{ clients: ClientOption[] }>>(
+        `?${new URLSearchParams({ search: term, page: String(page), pageSize: '5' })}`,
       ),
     enabled: term.length >= 2,
     placeholderData: keepPreviousData,

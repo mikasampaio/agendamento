@@ -16,6 +16,9 @@ export const keys = {
   appointment: (id: string) => ['appointment', id] as const,
   appointmentSlots: (appointmentId: string, date: string) =>
     ['appointment', appointmentId, 'slots', date] as const,
+  overview: (unitId: number) => ['overview', unitId] as const,
+  clients: (search: string, page: number) => ['clients', search, page] as const,
+  client: (id: string) => ['client', id] as const,
   units: () => ['units'] as const,
   unitManagers: (unitId: number) => ['units', unitId, 'managers'] as const,
   managerAccounts: () => ['manager-accounts'] as const,

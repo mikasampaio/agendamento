@@ -3,11 +3,13 @@
 import {
   Building2,
   ChevronsUpDown,
+  LayoutDashboard,
   LoaderCircle,
   LogOut,
   ServerOff,
   Tags,
   UserRound,
+  Users,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
@@ -40,6 +42,7 @@ import {
 import { Toaster } from '../../../components/ui/sonner';
 import { ApiError, api, manager, signalSessionChange, type User } from '../../../lib/api';
 import { UnitProvider, useUnitState } from '../../../lib/unit-context';
+import { AccessDenied } from '../../_components/feedback';
 import { PanelDialog } from '../../_components/panel-dialog';
 import { Avatar, Brand, Icon } from '../../_components/panel-ui';
 import { QueryProvider } from '../../_components/query-provider';
@@ -47,7 +50,9 @@ import { UnitGate, UnitSwitcher } from './unit-switcher';
 import { UserContext } from './user-context';
 
 const navigation = [
+  { path: '/dashboard', label: 'Visão geral', icon: 'dashboard' },
   { path: '/agenda', label: 'Agenda', icon: 'agenda' },
+  { path: '/clients', label: 'Clientes', icon: 'clients' },
   { path: '/services', label: 'Serviços', icon: 'services' },
   { path: '/professionals', label: 'Profissionais', icon: 'professionals' },
   { path: '/availability', label: 'Expedientes e bloqueios', icon: 'clock' },
@@ -235,8 +240,10 @@ export function PanelShell({ children }: { children: ReactNode }) {
           </a>
           <Sidebar collapsible="icon">
             <SidebarHeader>
-              <div className="flex items-center gap-2 px-2 py-1">
+              <div className="panel-sidebar-header flex items-center justify-between gap-2 px-2 py-1">
                 <Brand />
+                {/* Alternância por dentro do sidebar (desktop); no mobile o gatilho fica na barra de topo. */}
+                <SidebarTrigger className="hidden md:flex" />
               </div>
             </SidebarHeader>
 
@@ -251,8 +258,13 @@ export function PanelShell({ children }: { children: ReactNode }) {
                           tooltip={label}
                           isActive={pathname === path}
                           onClick={() => navigate(path)}
+                          className="pl-4"
                         >
-                          {icon === 'units' ? (
+                          {icon === 'dashboard' ? (
+                            <LayoutDashboard aria-hidden="true" />
+                          ) : icon === 'clients' ? (
+                            <Users aria-hidden="true" />
+                          ) : icon === 'units' ? (
                             <Building2 aria-hidden="true" />
                           ) : icon === 'categories' ? (
                             <Tags aria-hidden="true" />
@@ -328,7 +340,7 @@ export function PanelShell({ children }: { children: ReactNode }) {
 
           <SidebarInset>
             <header className="panel-topbar flex h-12 items-center gap-2 border-b px-4">
-              <SidebarTrigger className="-ml-1" />
+              <SidebarTrigger className="-ml-1 md:hidden" />
               {user && <UnitSwitcherSlot guard={guarded} />}
               {readOnly && (
                 <p className="demo-banner text-sm" role="status">
@@ -353,7 +365,12 @@ export function PanelShell({ children }: { children: ReactNode }) {
                       owner={owner}
                       allowWithoutUnit={pathname === '/units' || pathname === '/categories'}
                     >
-                      {children}
+                      {/* Páginas exclusivas do dono: reforço visual; a autorização real é do servidor. */}
+                      {!owner && (pathname === '/units' || pathname === '/categories') ? (
+                        <AccessDenied description="Esta área é exclusiva do dono da rede." />
+                      ) : (
+                        children
+                      )}
                     </UnitGate>
                   </UserContext>
                 </div>
