@@ -6,9 +6,9 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
-import { TextareaField, TextField } from '../../../../components/form/form-field';
+import { SelectField, TextareaField, TextField } from '../../../../components/form/form-field';
 import { Button } from '../../../../components/ui/button';
-import { NativeSelect } from '../../../../components/ui/native-select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../../components/ui/tabs';
 import { isSessionError } from '../../../../lib/api';
 import { PAYMENT_METHODS, type PaymentMethod } from '../../../../lib/clients';
 import { centsFromInput, formatCents } from '../../../../lib/currency';
@@ -48,6 +48,10 @@ const civilDate = (date: string) =>
   );
 
 const today = () => new Date().toISOString().slice(0, 10);
+
+// Abas dentro do modal: os `!` vencem o estilo global de botões do painel (panel.css).
+const tabTrigger =
+  'h-12! min-h-0! flex-none rounded-none! border-0! bg-transparent! px-1! text-base! font-medium text-muted-foreground! shadow-none! after:hidden hover:bg-transparent! hover:text-foreground! data-[state=active]:text-foreground! data-[state=active]:shadow-[inset_0_-2px_0_var(--color-primary)]!';
 
 /** Conteúdo de uma ação do cliente (editar, pagamentos ou histórico) em diálogo próprio. */
 export function ClientPanel({
@@ -215,7 +219,7 @@ export function ClientPanel({
 
   if (mode === 'payments') {
     return (
-      <div className="grid gap-4 text-base leading-6">
+      <div className="grid gap-6 text-base leading-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-semibold">Registrar pagamento</h3>
           <span className="text-sm text-muted-foreground">
@@ -223,122 +227,177 @@ export function ClientPanel({
           </span>
         </div>
 
-        <div className="grid gap-3 rounded-xl border bg-white p-4">
-          <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
-            <label className="grid gap-1 text-sm">
-              <span className="font-medium">Valor</span>
-              <input
-                inputMode="numeric"
-                value={amount ? formatCents(amount) : ''}
-                onChange={(event) => setAmount(centsFromInput(event.target.value))}
-                placeholder="R$ 0,00"
-                className="h-11 rounded-md border bg-white px-3"
-                aria-label="Valor do pagamento"
-              />
-            </label>
-            <label className="grid gap-1 text-sm" htmlFor="payment-method">
-              <span className="font-medium">Forma</span>
-              <NativeSelect
-                id="payment-method"
-                value={method}
-                onChange={(event) => setMethod(event.target.value as PaymentMethod)}
-              >
-                {Object.entries(PAYMENT_METHODS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </NativeSelect>
-            </label>
-            <label className="grid gap-1 text-sm">
-              <span className="font-medium">Data</span>
-              <input
-                type="date"
-                value={paidOn}
-                onChange={(event) => setPaidOn(event.target.value)}
-                className="h-11 rounded-md border bg-white px-3"
-                aria-label="Data do pagamento"
-              />
-            </label>
-            <Button
-              type="button"
-              className="primary-action h-11"
-              disabled={busy || amount <= 0 || !paidOn}
-              onClick={submitPayment}
-            >
-              Registrar
-            </Button>
-          </div>
-
+        <fieldset className="grid min-w-0 gap-6 sm:grid-cols-2" disabled={busy}>
+          <TextField
+            label="Valor"
+            required
+            inputMode="numeric"
+            value={amount ? formatCents(amount) : ''}
+            onChange={(event) => setAmount(centsFromInput(event.target.value))}
+            placeholder="R$ 0,00"
+          />
+          <SelectField
+            label="Forma de pagamento"
+            value={method}
+            onChange={(event) => setMethod(event.target.value as PaymentMethod)}
+            options={Object.entries(PAYMENT_METHODS).map(([value, label]) => ({ value, label }))}
+          />
+          <TextField
+            label="Data"
+            required
+            type="date"
+            value={paidOn}
+            onChange={(event) => setPaidOn(event.target.value)}
+          />
           <TextField
             label="Observação (opcional)"
             value={note}
             onChange={(event) => setNote(event.target.value)}
             maxLength={500}
           />
-        </div>
+        </fieldset>
 
-        {client.payments.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nenhum pagamento registrado.</p>
-        ) : (
-          <ul className="grid gap-2">
-            {client.payments.map((payment) => (
-              <li
-                key={payment.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
-              >
-                <span className="font-semibold">{formatCents(payment.amountCents)}</span>
-                <span className="text-sm text-muted-foreground">
-                  {PAYMENT_METHODS[payment.method]}
-                </span>
-                <span className="text-sm text-muted-foreground">{civilDate(payment.paidOn)}</span>
-                <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-                  {payment.note}
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="icon-button text-destructive"
-                  disabled={busy}
-                  aria-label="Remover pagamento"
-                  onClick={() => deletePayment(payment.id)}
-                >
-                  <Trash2 className="size-4" aria-hidden="true" />
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="form-actions">
+          <Button
+            type="button"
+            className="primary-action"
+            disabled={busy || amount <= 0 || !paidOn}
+            onClick={submitPayment}
+          >
+            {addPayment.isPending ? 'Registrando…' : 'Registrar pagamento'}
+          </Button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="grid gap-4 text-base leading-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">Atendimentos concluídos</h3>
-        <span className="text-sm text-muted-foreground">
-          {client.totals.completedCount} · {formatCents(client.totals.completedTotalCents)}
-        </span>
+    <Tabs defaultValue="payments" className="gap-4 text-base leading-6">
+      <div className="border-b">
+        <TabsList
+          className="h-12! w-full justify-start gap-6 rounded-none bg-transparent p-0"
+          variant="line"
+        >
+          <TabsTrigger className={tabTrigger} value="payments">
+            Pagamentos ({client.payments.length})
+          </TabsTrigger>
+          <TabsTrigger className={tabTrigger} value="completed">
+            Atendimentos ({client.totals.completedCount})
+          </TabsTrigger>
+        </TabsList>
       </div>
 
-      {client.completedAppointments.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nenhum atendimento concluído.</p>
-      ) : (
-        <ul className="grid gap-2">
-          {client.completedAppointments.map((item) => (
-            <li
-              key={item.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
-            >
-              <span className="text-sm text-muted-foreground">{civilDate(item.date)}</span>
-              <span className="min-w-0 flex-1 truncate">{item.serviceName}</span>
-              <span className="text-sm text-muted-foreground">{item.unitName}</span>
-              <span className="font-semibold">{formatCents(item.priceCents)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+      <TabsContent value="payments" className="grid gap-3">
+        <span className="text-sm text-muted-foreground">
+          Total pago: {formatCents(client.totals.paidTotalCents)}
+        </span>
+
+        {client.payments.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nenhum pagamento registrado.</p>
+        ) : (
+          <div className="overflow-hidden rounded-xl border">
+            <table className="w-full border-collapse text-left text-sm">
+              <caption className="sr-only">Pagamentos registrados</caption>
+              <thead className="bg-[#faf8f3] text-muted-foreground">
+                <tr>
+                  <th scope="col" className="px-3 py-2 font-semibold">
+                    Data
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-semibold">
+                    Valor
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-semibold">
+                    Forma
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-semibold">
+                    Observação
+                  </th>
+                  <th scope="col" className="w-12 px-3 py-2">
+                    <span className="sr-only">Ações</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y border-t">
+                {client.payments.map((payment) => (
+                  <tr key={payment.id}>
+                    <td className="px-3 py-2 whitespace-nowrap tabular-nums">
+                      {civilDate(payment.paidOn)}
+                    </td>
+                    <td className="px-3 py-2 font-semibold tabular-nums">
+                      {formatCents(payment.amountCents)}
+                    </td>
+                    <td className="px-3 py-2 text-muted-foreground">
+                      {PAYMENT_METHODS[payment.method]}
+                    </td>
+                    <td className="max-w-40 truncate px-3 py-2 text-muted-foreground">
+                      {payment.note}
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="icon-button text-destructive"
+                        disabled={busy}
+                        aria-label="Remover pagamento"
+                        onClick={() => deletePayment(payment.id)}
+                      >
+                        <Trash2 className="size-4" aria-hidden="true" />
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </TabsContent>
+
+      <TabsContent value="completed" className="grid gap-3">
+        <span className="text-sm text-muted-foreground">
+          {client.totals.completedCount} atendimento(s) ·{' '}
+          {formatCents(client.totals.completedTotalCents)}
+        </span>
+
+        {client.completedAppointments.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nenhum atendimento concluído.</p>
+        ) : (
+          <div className="overflow-hidden rounded-xl border">
+            <table className="w-full border-collapse text-left text-sm">
+              <caption className="sr-only">Atendimentos concluídos</caption>
+              <thead className="bg-[#faf8f3] text-muted-foreground">
+                <tr>
+                  <th scope="col" className="px-3 py-2 font-semibold">
+                    Data
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-semibold">
+                    Serviço
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-semibold">
+                    Unidade
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-semibold">
+                    Valor
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y border-t">
+                {client.completedAppointments.map((item) => (
+                  <tr key={item.id}>
+                    <td className="px-3 py-2 whitespace-nowrap tabular-nums">
+                      {civilDate(item.date)}
+                    </td>
+                    <td className="px-3 py-2">{item.serviceName}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{item.unitName}</td>
+                    <td className="px-3 py-2 font-semibold tabular-nums">
+                      {formatCents(item.priceCents)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </TabsContent>
+    </Tabs>
   );
 }

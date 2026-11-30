@@ -43,8 +43,8 @@ type ClientValues = z.infer<typeof clientSchema>;
 
 const PANEL_TITLE: Record<ClientPanelMode, string> = {
   edit: 'Editar cliente',
-  payments: 'Pagamentos',
-  history: 'Histórico de atendimentos',
+  payments: 'Registrar pagamento',
+  history: 'Histórico',
 };
 
 export function ClientsManager() {

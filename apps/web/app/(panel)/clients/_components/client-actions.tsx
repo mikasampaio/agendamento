@@ -101,7 +101,7 @@ export function ClientActions({
             }}
           >
             <History aria-hidden="true" />
-            Histórico de atendimentos
+            Histórico
           </DropdownMenuItem>
 
           <DropdownMenuSeparator />
