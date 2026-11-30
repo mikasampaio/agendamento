@@ -147,6 +147,9 @@ export function CatalogTable({
                     <th scope="col" className="px-5 py-3 font-semibold">
                       Valor
                     </th>
+                    <th scope="col" className="px-5 py-3 font-semibold">
+                      Promoção
+                    </th>
                   </>
                 ) : (
                   <>
@@ -203,8 +206,9 @@ export function CatalogTable({
                     {'priceCents' in item ? (
                       <>
                         <td className="px-5 py-4 tabular-nums">{item.durationMinutes} min</td>
+                        <td className="px-5 py-4 tabular-nums">{money(item.priceCents)}</td>
                         <td className="px-5 py-4 tabular-nums">
-                          <ServicePrice service={item} today={today} />
+                          <ServicePromotion service={item} today={today} />
                         </td>
                       </>
                     ) : (
@@ -307,16 +311,13 @@ export function CatalogTable({
   );
 }
 
-function ServicePrice({ service, today }: { service: Service; today: string }) {
+function ServicePromotion({ service, today }: { service: Service; today: string }) {
   const active = today ? activePromotion(service.promotions, today) : null;
   const next = service.promotions?.find((promotion) => promotion.startDate > today);
 
   if (active)
     return (
       <div className="grid">
-        <span className="text-sm text-muted-foreground line-through">
-          {money(service.priceCents)}
-        </span>
         <span className="font-semibold text-[#146c43]">
           {money(promotionPrice(service.priceCents, active))}
         </span>
@@ -326,14 +327,12 @@ function ServicePrice({ service, today }: { service: Service; today: string }) {
       </div>
     );
 
-  return (
-    <div className="grid">
-      <span>{money(service.priceCents)}</span>
-      {next && today && (
-        <span className="text-xs text-muted-foreground">
-          Promoção a partir de {describePeriod({ ...next, endDate: next.startDate })}
-        </span>
-      )}
-    </div>
-  );
+  if (next && today)
+    return (
+      <span className="text-xs text-muted-foreground">
+        A partir de {describePeriod({ ...next, endDate: next.startDate })}
+      </span>
+    );
+
+  return <span className="text-muted-foreground">—</span>;
 }
