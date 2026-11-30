@@ -15,6 +15,8 @@ const serviceInput = {
   priceCents: 4567,
   durationMinutes: 35,
   active: true,
+  // Categoria "Corte" do seed; categoria é obrigatória.
+  categoryId: '30000000-0000-4000-8000-000000000001',
 };
 const establishmentInput = {
   name: 'Teste',
@@ -184,6 +186,10 @@ test('catálogo HTTP: permissão, projeções públicas e desativação sem excl
       ])
         assert.equal((await admin('services', data)).status, 400);
 
+      // Categoria é obrigatória: corpo sem categoryId é rejeitado.
+      const { categoryId: _omitCategory, ...withoutCategory } = serviceInput;
+      assert.equal((await admin('services', withoutCategory)).status, 400);
+
       assert.equal(
         (await admin('professionals', { ...professionalInput, serviceIds: [randomUUID()] })).status,
         400,
@@ -246,7 +252,15 @@ test('catálogo HTTP: permissão, projeções públicas e desativação sem excl
         assert.equal(detail.body.durationMinutes, 40);
         assert.deepEqual(
           Object.keys(detail.body).sort(),
-          ['id', 'name', 'description', 'priceCents', 'durationMinutes', 'categoryId', 'promotions'].sort(),
+          [
+            'id',
+            'name',
+            'description',
+            'priceCents',
+            'durationMinutes',
+            'categoryId',
+            'promotions',
+          ].sort(),
         );
 
         const list = await request(`/catalog/services/${service.id}/professionals`);

@@ -2,6 +2,7 @@
 
 import {
   ArrowRightLeft,
+  BadgePercent,
   CalendarClock,
   MoreHorizontal,
   Pencil,
@@ -24,6 +25,7 @@ export function CatalogActions({
   active,
   busy,
   onEdit,
+  onPromotion,
   onAvailability,
   onTransfer,
   onToggle,
@@ -32,6 +34,8 @@ export function CatalogActions({
   active: boolean;
   busy: boolean;
   onEdit: () => void;
+  /** Abre o serviço na aba de promoções (só serviços). */
+  onPromotion?: () => void;
   onAvailability?: () => void;
   /** Mudar o profissional de unidade (só quando há mais de uma unidade acessível). */
   onTransfer?: () => void;
@@ -90,6 +94,18 @@ export function CatalogActions({
             <Pencil aria-hidden="true" />
             Editar
           </DropdownMenuItem>
+
+          {onPromotion && (
+            <DropdownMenuItem
+              disabled={busy}
+              onSelect={() => {
+                actionAfterClose.current = onPromotion;
+              }}
+            >
+              <BadgePercent aria-hidden="true" />
+              Adicionar promoção
+            </DropdownMenuItem>
+          )}
 
           {onAvailability && (
             <DropdownMenuItem

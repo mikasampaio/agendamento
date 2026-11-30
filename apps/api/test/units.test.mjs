@@ -240,6 +240,8 @@ test('múltiplas unidades: escopo público, acesso do gestor, snapshot e conflit
             priceCents: 1,
             durationMinutes: 30,
             active: true,
+            // Categoria "Corte" do seed; obrigatória para o corpo passar na validação e atingir o 403 de acesso.
+            categoryId: '30000000-0000-4000-8000-000000000001',
           },
         ],
         [`/management/availability/professionals/${b.professional.id}`, 'GET'],

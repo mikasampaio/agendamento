@@ -57,7 +57,7 @@ export function AgendaList({
           <caption className="sr-only">
             Agendamentos de {agenda.date}, página {agenda.page}
           </caption>
-          <thead className="bg-[#fafbfc] text-sm text-muted-foreground">
+          <thead className="bg-[#faf8f3] text-sm text-muted-foreground">
             <tr>
               {['Horário', 'Cliente', 'Serviço', 'Profissional', 'Status'].map((title) => (
                 <th key={title} scope="col" className="px-5 py-3 font-semibold first:md:pl-6">
@@ -71,7 +71,7 @@ export function AgendaList({
           </thead>
           <tbody className="divide-y">
             {visible.map((item) => (
-              <tr key={item.id} className="transition-colors hover:bg-[#fafbfc]">
+              <tr key={item.id} className="transition-colors hover:bg-[#faf8f3]">
                 <td className="px-5 py-4 tabular-nums md:pl-6">
                   <p className="font-semibold">
                     {item.localTime}–{localClock(item.endAt, agenda.timezone)}

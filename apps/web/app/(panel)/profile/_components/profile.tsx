@@ -151,7 +151,7 @@ export function Profile() {
               </label>
             </fieldset>
 
-            <div className="flex flex-col gap-4 border-t bg-[#fafbfc] px-5 py-4 md:flex-row md:items-center md:justify-between md:px-6">
+            <div className="flex flex-col gap-4 border-t bg-[#faf8f3] px-5 py-4 md:flex-row md:items-center md:justify-between md:px-6">
               <span
                 className={cn(
                   'text-sm',

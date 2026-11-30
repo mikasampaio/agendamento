@@ -26,12 +26,20 @@
   font-weight: 700;
   font-display: swap;
 }
+/* Fonte da marca (TitanOne, mesma do app): wordmark BARBR e títulos de tela. */
+@font-face {
+  font-family: "Titan One";
+  src: url("/fonts/titan-one.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
 
 :root {
-  --panel-text: #182230;
-  --panel-muted: #596579;
-  --panel-border: #e2e6ec;
-  --panel-blue: #2457c5;
+  --panel-text: #1a1916;
+  --panel-muted: #5a564c;
+  --panel-border: #e6e1d6;
+  --panel-blue: #f87102;
 }
 
 /* Fix sidebar border — border-right inherits currentColor without an explicit color */
@@ -44,7 +52,12 @@
   height: 40px;
 }
 
-/* Active nav item — blue fill matching the panel design system */
+/* Itens do sidebar como pílula arredondada, seguindo o padrão do app */
+[data-slot="sidebar-menu-button"] {
+  border-radius: 999px;
+}
+
+/* Active nav item — preenchimento laranja no padrão do app */
 [data-slot="sidebar-menu-button"][data-active="true"] {
   background-color: var(--panel-blue);
   color: white;
@@ -65,7 +78,7 @@
 .panel-main input,
 .panel-main select,
 .panel-main textarea {
-  border: 1px solid #c9d0da;
+  border: 1px solid #cfc9bb;
   border-radius: 12px;
   padding: 11px 16px;
   margin: 0;
@@ -79,21 +92,21 @@
   font-weight: 500;
 }
 .panel-main button:hover:not(:disabled) {
-  background-color: #edf3ff;
+  background-color: #fff3e8;
 }
 .panel-main button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
 .panel-main :focus-visible {
-  outline: 3px solid #2457c5;
+  outline: 3px solid #f87102;
   outline-offset: 3px;
 }
 .panel-main input:focus-visible,
 .panel-main textarea:focus-visible,
 .panel-main select:focus-visible {
   outline: none;
-  border-color: #2457c5;
+  border-color: #f87102;
   box-shadow: 0 0 0 3px rgb(36 87 197 / 0.15);
 }
 .panel-main input,
@@ -114,45 +127,10 @@
   flex: none;
 }
 .panel-brand strong {
-  font-size: 18px;
+  font-family: "Titan One", sans-serif;
+  font-size: 20px;
   line-height: 24px;
-  letter-spacing: -0.2px;
-}
-.brand-symbol {
-  width: 32px;
-  height: 32px;
-  border-radius: 12px;
-  background: #182230;
-  position: relative;
-  flex: none;
-}
-.brand-pole {
-  position: absolute;
-  left: 10px;
-  top: 5px;
-  width: 12px;
-  height: 22px;
-  border-radius: 6px;
-  background: repeating-linear-gradient(
-    150deg,
-    white 0 4px,
-    #c94146 4px 8px,
-    white 8px 12px,
-    #2457c5 12px 16px
-  );
-}
-.brand-top,
-.brand-base {
-  position: absolute;
-  height: 3px;
-  width: 16px;
-  background: white;
-  border-radius: 1.5px;
-  left: 8px;
-  top: 4px;
-}
-.brand-base {
-  top: 25px;
+  color: var(--panel-blue);
 }
 .panel-avatar {
   display: inline-flex;
@@ -160,8 +138,8 @@
   height: 32px;
   flex: none;
   border-radius: 50%;
-  background: #edf3ff;
-  color: #1c47a3;
+  background: #fff3e8;
+  color: #d96200;
   font-size: 12px;
   align-items: center;
   justify-content: center;
@@ -179,10 +157,10 @@
   gap: 16px;
 }
 .panel-header h1 {
-  font-size: 28px;
+  font-family: "Titan One", sans-serif;
+  font-size: 26px;
   line-height: 36px;
-  letter-spacing: -0.4px;
-  font-weight: 700;
+  font-weight: 400;
   margin: 0;
 }
 .panel-header p {
@@ -202,7 +180,7 @@
   font-weight: 600;
 }
 .panel-main .primary-action:hover:not(:disabled) {
-  background: #1c47a3;
+  background: #d96200;
 }
 .panel-content {
   padding: 32px;
@@ -276,14 +254,14 @@
 }
 
 .agenda-list {
-  border: 1px solid #e2e6ec;
+  border: 1px solid #e6e1d6;
   border-radius: 16px;
   overflow: hidden;
 }
 .panel-main .text-action {
   border: 0;
   padding: 8px;
-  color: #2457c5;
+  color: #f87102;
   border-radius: 999px;
 }
 .status-badge {
@@ -291,9 +269,9 @@
   align-items: center;
   gap: 4px;
   border-radius: 999px;
-  background: #edf3ff;
-  border: 1px solid #d6e3ff;
-  color: #1c47a3;
+  background: #fff3e8;
+  border: 1px solid #fadbc0;
+  color: #d96200;
   padding: 3px 8px;
   font-size: 12px;
   line-height: 18px;
@@ -309,9 +287,9 @@
   border-color: #ffb8b8;
 }
 .badge-CANCELLED {
-  color: #596579;
-  background: #f0f2f5;
-  border-color: #e2e6ec;
+  color: #5a564c;
+  background: #f3f0e9;
+  border-color: #e6e1d6;
 }
 .catalog-table strong {
   font-weight: 500;
@@ -325,7 +303,7 @@
   gap: 4px;
   font-size: 12px;
   line-height: 18px;
-  color: #596579;
+  color: #5a564c;
   background: transparent;
 }
 .panel-main .icon-button {
@@ -349,11 +327,11 @@
   line-height: 28px;
 }
 .empty-panel p {
-  color: #596579;
+  color: #5a564c;
   margin: 0;
 }
 .field-help {
-  color: #596579;
+  color: #5a564c;
   font-size: 12px;
   line-height: 18px;
   font-weight: 400;
@@ -363,7 +341,7 @@
   gap: 12px;
   justify-content: flex-end;
   padding-top: 16px;
-  border-top: 1px solid #e2e6ec;
+  border-top: 1px solid #e6e1d6;
   margin-top: 16px;
 }
 .form-actions button {
@@ -411,12 +389,10 @@
   filter: brightness(0) invert(1);
 }
 
-/* Collapsed sidebar — hide brand text, keep only the symbol */
-[data-slot="sidebar"][data-state="collapsed"] .panel-brand strong {
-  display: none;
-}
-[data-slot="sidebar"][data-state="collapsed"] .panel-brand {
-  height: 56px;
-  padding: 0;
+/* Sidebar recolhida (ícone): esconde a marca e centraliza o botão de alternância. */
+[data-slot="sidebar"][data-state="collapsed"] .panel-sidebar-header {
   justify-content: center;
+}
+[data-slot="sidebar"][data-state="collapsed"] .panel-sidebar-header .panel-brand {
+  display: none;
 }

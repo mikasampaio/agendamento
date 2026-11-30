@@ -53,8 +53,15 @@ export function useCategoryWrite() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ path, body, method }: { path: string; body: unknown; method: 'POST' | 'PATCH' }) =>
-      catalogRequest<Category>(path, body, method),
+    mutationFn: ({
+      path,
+      body,
+      method,
+    }: {
+      path: string;
+      body: unknown;
+      method: 'POST' | 'PATCH';
+    }) => catalogRequest<Category>(path, body, method),
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['catalog'] }),

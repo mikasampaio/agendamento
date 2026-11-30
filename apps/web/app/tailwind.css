@@ -22,22 +22,22 @@
 
 @theme inline {
   --font-sans: Manrope, sans-serif;
-  --color-background: #fff;
-  --color-foreground: #182230;
-  --color-primary: #2457c5;
+  --color-background: #faf8f3;
+  --color-foreground: #1a1916;
+  --color-primary: #f87102;
   --color-primary-foreground: #fff;
-  --color-secondary: #f0f2f5;
-  --color-secondary-foreground: #182230;
-  --color-muted: #f0f2f5;
-  --color-muted-foreground: #596579;
-  --color-accent: #edf3ff;
-  --color-accent-foreground: #182230;
+  --color-secondary: #f3f0e9;
+  --color-secondary-foreground: #1a1916;
+  --color-muted: #f3f0e9;
+  --color-muted-foreground: #5a564c;
+  --color-accent: #fff3e8;
+  --color-accent-foreground: #1a1916;
   --color-popover: #fff;
-  --color-popover-foreground: #182230;
+  --color-popover-foreground: #1a1916;
   --color-destructive: #b42318;
-  --color-border: #e2e6ec;
-  --color-input: #c9d0da;
-  --color-ring: #2457c5;
+  --color-border: #e6e1d6;
+  --color-input: #cfc9bb;
+  --color-ring: #f87102;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -75,14 +75,14 @@
 }
 
 :root {
-  --sidebar: hsl(0 0% 98%);
-  --sidebar-foreground: hsl(240 5.3% 26.1%);
-  --sidebar-primary: hsl(240 5.9% 10%);
-  --sidebar-primary-foreground: hsl(0 0% 98%);
-  --sidebar-accent: hsl(240 4.8% 95.9%);
-  --sidebar-accent-foreground: hsl(240 5.9% 10%);
-  --sidebar-border: hsl(220 13% 91%);
-  --sidebar-ring: hsl(217.2 91.2% 59.8%);
+  --sidebar: #ffffff;
+  --sidebar-foreground: #5a564c;
+  --sidebar-primary: #1a1916;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f3f0e9;
+  --sidebar-accent-foreground: #1a1916;
+  --sidebar-border: #e6e1d6;
+  --sidebar-ring: #f87102;
 }
 
 .dark {

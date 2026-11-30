@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useBooking, useCatalogQuery } from '../../hooks';
 import { civilDays } from '../../lib/dates';
 import { priceOn } from '../../lib/promotions';
-import { getServiceDetails, getSlots } from '../../services/catalog';
+import { getProfessionalSchedule, getServiceDetails, getSlots } from '../../services/catalog';
 import { useSession } from '../../session';
 import type { Unit } from '../../units';
 
@@ -18,7 +18,7 @@ export function useServiceDetails(unit: Unit) {
 
   const [professionalChoice, setProfessionalChoice] = useState(professionalId ?? null);
   const [dateChoice, setDateChoice] = useState<string | null>(null);
-  const [startAt, setStartAt] = useState<string | null>(null);
+  const [startChoice, setStartChoice] = useState<string | null>(null);
 
   const query = useCatalogQuery(`service-${id}?unitId=${unit.id}`, (signal) =>
     getServiceDetails(unit.id, id, signal),
@@ -29,42 +29,67 @@ export function useServiceDetails(unit: Unit) {
   // selecionado para a data e os horários aparecerem direto (o cliente troca pelos chips).
   const professional =
     professionals.find((item) => item.id === professionalChoice) ?? professionals[0];
-  const date = dateChoice ?? query.data?.policy.today;
+
+  // Expediente do profissional: dias sem intervalos ficam desabilitados no seletor de data.
+  const schedule = useQuery({
+    queryKey: ['schedule', professional?.id],
+    enabled: !!professional,
+    queryFn: ({ signal }) => getProfessionalSchedule(professional?.id ?? '', signal),
+  });
+
+  const openWeekdays = new Set(
+    (schedule.data?.weekly ?? [])
+      .filter((week) => week.intervals.length)
+      .map((week) => week.weekday),
+  );
+  const weekdayOf = (civilDate: string) => new Date(`${civilDate}T00:00:00Z`).getUTCDay();
+
+  const days = (
+    query.data ? civilDays(query.data.policy.today, query.data.policy.maximumDate) : []
+  ).map((day) => ({ ...day, disabled: !!schedule.data && !openWeekdays.has(weekdayOf(day.date)) }));
+
+  // Padrão: primeiro dia atendido (pula hoje fechado); a escolha do cliente prevalece, salvo quando
+  // ela cai num dia que o profissional selecionado não atende.
+  const firstOpenDate = days.find((day) => !day.disabled)?.date;
+  const chosenOpen = dateChoice && !days.find((day) => day.date === dateChoice)?.disabled;
+  const date = (chosenOpen ? dateChoice : firstOpenDate) ?? query.data?.policy.today;
 
   const slots = useQuery({
     queryKey: ['slots', id, professional?.id, date],
-    enabled: !!professional && !!date,
+    // Espera o expediente para não buscar horários de um dia fechado antes de pular para o primeiro aberto.
+    enabled: !!professional && !!date && !schedule.isPending,
     staleTime: 0,
     queryFn: ({ signal }) =>
       getSlots({ serviceId: id, professionalId: professional?.id ?? '', date: date ?? '' }, signal),
   });
 
+  // Pré-seleciona o primeiro horário livre; a escolha explícita do cliente prevalece.
+  const startAt = startChoice ?? slots.data?.slots[0]?.startAt ?? null;
   const slot = slots.data?.slots.find((item) => item.startAt === startAt);
   const pricing = slots.data?.pricing;
 
   const booking = useBooking({
     onSlotTaken: () => {
-      setStartAt(null);
+      setStartChoice(null);
       void slots.refetch();
     },
   });
 
   const service = query.data?.service;
-  const days = query.data ? civilDays(query.data.policy.today, query.data.policy.maximumDate) : [];
   const priceCents = pricing?.priceCents ?? (service && date ? priceOn(service, date) : 0);
   const listPriceCents = pricing?.listPriceCents ?? service?.priceCents ?? 0;
 
   const onChooseProfessional = (choice: string) => {
     setProfessionalChoice(choice);
-    setStartAt(null);
+    setStartChoice(null);
   };
 
   const onChooseDate = (choice: string) => {
     setDateChoice(choice);
-    setStartAt(null);
+    setStartChoice(null);
   };
 
-  const onChooseTime = (choice: string) => setStartAt(choice);
+  const onChooseTime = (choice: string) => setStartChoice(choice);
 
   const onConfirm = () => {
     if (!query.data || !professional || !slot || !slots.data || !pricing) return;

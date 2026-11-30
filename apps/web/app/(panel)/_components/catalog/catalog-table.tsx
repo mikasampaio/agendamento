@@ -32,6 +32,7 @@ export function CatalogTable({
   onToggleSort,
   busy,
   onEdit,
+  onPromotion,
   onCreate,
   onAvailability,
   onTransfer,
@@ -50,6 +51,7 @@ export function CatalogTable({
   onToggleSort: () => void;
   busy: boolean;
   onEdit: (item: Service | Professional) => void;
+  onPromotion: (service: Service) => void;
   onCreate: () => void;
   onAvailability: (professional: Professional) => void;
   onTransfer?: (professional: Professional) => void;
@@ -120,7 +122,7 @@ export function CatalogTable({
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] border-collapse text-left">
             <caption className="sr-only">{title}</caption>
-            <thead className="bg-[#fafbfc] text-sm text-muted-foreground">
+            <thead className="bg-[#faf8f3] text-sm text-muted-foreground">
               <tr>
                 <th
                   scope="col"
@@ -173,7 +175,14 @@ export function CatalogTable({
                     : [];
 
                 return (
-                  <tr key={item.id} className="align-middle transition-colors hover:bg-[#fafbfc]">
+                  <tr
+                    key={item.id}
+                    className={cn(
+                      'align-middle transition hover:bg-[#faf8f3]',
+                      // Linha inativa esmaecida; o hover devolve o foco ao gestor.
+                      !item.active && 'bg-muted/30 opacity-60 hover:opacity-100',
+                    )}
+                  >
                     <td className="max-w-80 px-5 py-4 md:px-6">
                       <div className="flex items-center gap-3">
                         {!servicesView && <Avatar name={item.name} className="size-10! text-sm!" />}
@@ -228,6 +237,9 @@ export function CatalogTable({
                         active={item.active}
                         busy={busy}
                         onEdit={() => onEdit(item)}
+                        onPromotion={
+                          'priceCents' in item ? () => onPromotion(item as Service) : undefined
+                        }
                         onAvailability={
                           'priceCents' in item
                             ? undefined

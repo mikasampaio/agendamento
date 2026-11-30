@@ -19,7 +19,7 @@ function SheetOverlay({
     <DialogPrimitive.Overlay
       data-slot="sheet-overlay"
       className={cn(
-        'fixed inset-0 z-50 bg-[#182230]/48 motion-safe:data-[state=open]:animate-overlay-in',
+        'fixed inset-0 z-50 bg-[#1a1916]/48 motion-safe:data-[state=open]:animate-overlay-in',
         className,
       )}
       {...props}
@@ -28,7 +28,7 @@ function SheetOverlay({
 }
 
 const sheetVariants = cva(
-  'fixed z-50 flex flex-col bg-background text-foreground shadow-[0_24px_48px_-8px_#18223024,0_4px_12px_#18223014] outline-none',
+  'fixed z-50 flex flex-col bg-background text-foreground shadow-[0_24px_48px_-8px_#1a191624,0_4px_12px_#1a191614] outline-none',
   {
     variants: {
       side: {

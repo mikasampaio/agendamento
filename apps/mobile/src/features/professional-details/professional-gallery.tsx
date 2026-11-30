@@ -20,5 +20,10 @@ export function ProfessionalGallery() {
 
 const styles = StyleSheet.create({
   gallery: { flexDirection: 'row', gap: spacing.sm },
-  thumb: { flex: 1, height: THUMB_HEIGHT, borderRadius: radius.md, backgroundColor: color.bg.muted },
+  thumb: {
+    flex: 1,
+    height: THUMB_HEIGHT,
+    borderRadius: radius.md,
+    backgroundColor: color.bg.muted,
+  },
 });

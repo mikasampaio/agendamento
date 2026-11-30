@@ -6,7 +6,7 @@ import './panel.css';
 import './auth.css';
 
 export const metadata: Metadata = {
-  title: 'Barbearia | Acesso',
+  title: 'BARBR | Acesso',
   description: 'Painel da barbearia',
   referrer: 'no-referrer',
 };

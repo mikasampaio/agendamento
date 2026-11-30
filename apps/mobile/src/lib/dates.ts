@@ -34,9 +34,9 @@ export function longDate(civilDate: string) {
   return `${LONG_WEEKDAYS[date.getUTCDay()]}, ${date.getUTCDate()} de ${LONG_MONTHS[date.getUTCMonth()]}`;
 }
 
-/** Dias civis de `from` a `to`, inclusivos, com o rótulo do Chip Data ("SEG", "16"). */
+/** Dias civis de `from` a `to`, inclusivos, com o rótulo do Chip Data ("SEG", "16") e o mês ("nov"). */
 export function civilDays(from: string, to: string) {
-  const days: { date: string; weekday: string; day: string }[] = [];
+  const days: { date: string; weekday: string; day: string; month: string }[] = [];
 
   for (let time = civil(from).getTime(); time <= civil(to).getTime(); time += DAY_MS) {
     const date = new Date(time);
@@ -45,6 +45,7 @@ export function civilDays(from: string, to: string) {
       date: date.toISOString().slice(0, 10),
       weekday: WEEKDAYS[date.getUTCDay()].toUpperCase(),
       day: String(date.getUTCDate()),
+      month: MONTHS[date.getUTCMonth()],
     });
   }
 

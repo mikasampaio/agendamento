@@ -21,7 +21,7 @@ const timeLabel = (value: number) =>
   `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
 
 const statusStyle: Record<AppointmentStatus, string> = {
-  CONFIRMED: 'border-l-primary! bg-accent! text-foreground hover:bg-[#e3ecfd]!',
+  CONFIRMED: 'border-l-primary! bg-accent! text-foreground hover:bg-[#ffe8d4]!',
   COMPLETED: 'border-l-[#146c43]! bg-[#e7f5ee]! text-foreground hover:bg-[#d9efe4]!',
   NO_SHOW: 'border-l-destructive! bg-[#fff0f0]! text-foreground hover:bg-[#ffe4e4]!',
   CANCELLED: 'border-l-muted-foreground! bg-muted! text-muted-foreground',
@@ -402,7 +402,7 @@ export function DayGrid({
                   {outside.map((period) => (
                     <div
                       key={period.start}
-                      className="absolute right-0 left-0 bg-[repeating-linear-gradient(135deg,#f0f2f580_0_6px,#e2e6ec80_6px_7px)] px-3 py-2 text-xs text-muted-foreground"
+                      className="absolute right-0 left-0 bg-[repeating-linear-gradient(135deg,#f3f0e980_0_6px,#e6e1d680_6px_7px)] px-3 py-2 text-xs text-muted-foreground"
                       style={geometry(minutes(period.start), minutes(period.end))}
                     >
                       Fora do expediente
@@ -412,7 +412,7 @@ export function DayGrid({
                   {gaps.map((gap) => (
                     <div
                       key={gap.start}
-                      className="absolute right-1.5 left-1.5 flex items-start gap-1.5 rounded-lg border border-dashed bg-[#fafbfc] px-3 py-1.5 text-xs text-muted-foreground"
+                      className="absolute right-1.5 left-1.5 flex items-start gap-1.5 rounded-lg border border-dashed bg-[#faf8f3] px-3 py-1.5 text-xs text-muted-foreground"
                       style={geometry(minutes(gap.start), minutes(gap.end))}
                     >
                       <Coffee className="size-3.5 flex-none" aria-hidden="true" />
@@ -423,7 +423,7 @@ export function DayGrid({
                   {blocks.map((block) => (
                     <div
                       key={`${block.start}-${block.end}`}
-                      className="absolute right-1.5 left-1.5 z-10 grid content-start gap-0.5 overflow-hidden rounded-lg border border-dashed border-[#c9d0da] bg-muted px-3 py-1.5 text-xs"
+                      className="absolute right-1.5 left-1.5 z-10 grid content-start gap-0.5 overflow-hidden rounded-lg border border-dashed border-[#cfc9bb] bg-muted px-3 py-1.5 text-xs"
                       style={geometry(minutes(block.start), minutes(block.end))}
                     >
                       <span className="flex items-center gap-1.5 font-semibold text-muted-foreground">

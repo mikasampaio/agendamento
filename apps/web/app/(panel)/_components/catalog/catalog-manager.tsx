@@ -46,6 +46,7 @@ export function CatalogManager({ view }: { view: string }) {
     item: Service | Professional;
   } | null>(null);
   const [serviceEditor, setServiceEditor] = useState<Service | null | undefined>();
+  const [serviceTab, setServiceTab] = useState<'details' | 'promotions'>('details');
   const [professionalEditor, setProfessionalEditor] = useState<Professional | null | undefined>();
   const [availabilityProfessional, setAvailabilityProfessional] = useState<Professional>();
 
@@ -63,7 +64,7 @@ export function CatalogManager({ view }: { view: string }) {
     }
   }, [catalogQuery.error, onSessionExpired]);
 
-  function save(path: string, body: unknown, method: CatalogWrite['method']) {
+  function save(path: string, body: unknown, method: CatalogWrite['method'], keepService = false) {
     if (write.isPending) return;
 
     const {
@@ -78,16 +79,22 @@ export function CatalogManager({ view }: { view: string }) {
     write.mutate(
       { path, body: input, method },
       {
-        onSuccess: () => {
+        onSuccess: (created) => {
           toast.success('Alteração salva.', {
             description: 'Atualize o catálogo no app para ver a mudança.',
           });
           setDeactivate(null);
-          setServiceEditor(undefined);
           setProfessionalEditor(undefined);
+
+          // Serviço recém-criado: mantém o modal aberto na aba de promoções, para adicioná-las na hora.
+          if (keepService) {
+            setServiceEditor(created as Service);
+            setServiceTab('promotions');
+          } else setServiceEditor(undefined);
         },
         onError: (cause) => {
           if (isSessionError(cause)) onSessionExpired();
+          else toast.error(cause instanceof Error ? cause.message : 'Não foi possível concluir.');
         },
       },
     );
@@ -98,8 +105,10 @@ export function CatalogManager({ view }: { view: string }) {
   function openCreate() {
     write.reset();
 
-    if (servicesView) setServiceEditor(null);
-    else setProfessionalEditor(null);
+    if (servicesView) {
+      setServiceTab('details');
+      setServiceEditor(null);
+    } else setProfessionalEditor(null);
   }
   // Dados atualizados do serviço em edição (promoções mudam sem fechar o modal).
   const currentService =
@@ -117,6 +126,8 @@ export function CatalogManager({ view }: { view: string }) {
           serviceEditor ? `services/${serviceEditor.id}` : withUnit('services', unit?.id ?? 0),
           input,
           serviceEditor ? 'PATCH' : 'POST',
+          // Na criação, mantém o modal aberto para adicionar promoções ao novo serviço.
+          !serviceEditor,
         )
       }
     />
@@ -166,8 +177,15 @@ export function CatalogManager({ view }: { view: string }) {
             onEdit={(item) => {
               write.reset();
 
-              if ('priceCents' in item) setServiceEditor(item as Service);
-              else setProfessionalEditor(item as Professional);
+              if ('priceCents' in item) {
+                setServiceTab('details');
+                setServiceEditor(item as Service);
+              } else setProfessionalEditor(item as Professional);
+            }}
+            onPromotion={(service) => {
+              write.reset();
+              setServiceTab('promotions');
+              setServiceEditor(service);
             }}
             onCreate={openCreate}
             today={policy.data?.today ?? ''}
@@ -197,7 +215,11 @@ export function CatalogManager({ view }: { view: string }) {
         >
           <ErrorBanner error={error} />
           {serviceEditor && currentService ? (
-            <Tabs defaultValue="details" className="gap-6">
+            <Tabs
+              value={serviceTab}
+              onValueChange={(value) => setServiceTab(value as 'details' | 'promotions')}
+              className="gap-6"
+            >
               <TabsList variant="line" className="h-12 w-full justify-start gap-6 border-b p-0">
                 <TabsTrigger value="details" className={modalTab}>
                   Dados do serviço

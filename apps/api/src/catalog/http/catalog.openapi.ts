@@ -116,7 +116,12 @@ export function PublicCategoriesApi() {
 export function PublicServicesApi() {
   return applyDecorators(
     ApiUnitQuery(),
-    ApiQuery({ name: 'categoryId', required: false, type: String, description: 'Filtra por categoria.' }),
+    ApiQuery({
+      name: 'categoryId',
+      required: false,
+      type: String,
+      description: 'Filtra por categoria.',
+    }),
     CatalogResponse(z.array(publicServiceResponse)),
   );
 }

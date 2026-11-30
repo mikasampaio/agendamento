@@ -2,7 +2,7 @@
   font-family: Manrope, sans-serif;
   font-size: 14px;
   line-height: 20px;
-  color: #182230;
+  color: #1a1916;
   display: grid;
   grid-template-columns: minmax(350px, 38.8889%) minmax(0, 1fr);
   max-width: none;
@@ -13,7 +13,7 @@
   background: white;
 }
 .auth-brand {
-  background: #182230;
+  background: #1a1916;
   color: white;
   padding: 56px;
   display: flex;
@@ -43,7 +43,7 @@
   margin: 0 0 16px;
 }
 .auth-brand-message p {
-  color: #c9d0da;
+  color: #cfc9bb;
   font-size: 16px;
   line-height: 24px;
   margin: 0;
@@ -51,7 +51,7 @@
 .auth-brand > small {
   font-size: 12px;
   line-height: 18px;
-  color: #c9d0da;
+  color: #cfc9bb;
   z-index: 1;
 }
 .auth-pole {
@@ -80,7 +80,7 @@
   padding: 40px;
 }
 .auth-card {
-  border: 1px solid #e2e6ec;
+  border: 1px solid #e6e1d6;
   border-radius: 16px;
   padding: 40px;
   width: 440px;
@@ -97,7 +97,7 @@
   margin: 0 0 6px;
 }
 .auth-card header p {
-  color: #596579;
+  color: #5a564c;
   margin: 0;
 }
 .auth-card form {
@@ -120,17 +120,17 @@
   font: inherit;
   min-height: 44px;
   padding: 11px 12px;
-  border: 1px solid #c9d0da;
+  border: 1px solid #cfc9bb;
   border-radius: 12px;
   margin: 0;
   background: white;
-  color: #182230;
+  color: #1a1916;
 }
 .auth-page input {
   font-weight: 400;
 }
 .auth-page input::placeholder {
-  color: #6b7588;
+  color: #a8a295;
 }
 .auth-page button {
   cursor: pointer;
@@ -143,7 +143,7 @@
 .auth-primary-link {
   border: 0;
   border-radius: 999px;
-  background: #2457c5;
+  background: #f87102;
   color: white;
   text-align: center;
   font-weight: 600;
@@ -152,7 +152,7 @@
 }
 .auth-page a {
   margin: 0;
-  color: #2457c5;
+  color: #f87102;
   text-decoration: none;
 }
 .auth-page .auth-primary-link {
@@ -170,17 +170,17 @@
   font-weight: 600;
 }
 .auth-footnote {
-  border-top: 1px solid #e2e6ec;
+  border-top: 1px solid #e6e1d6;
   padding-top: 20px;
   font-size: 12px;
   line-height: 18px;
-  color: #596579;
+  color: #5a564c;
   margin: 0;
 }
 .password-control {
   display: flex;
   align-items: center;
-  border: 1px solid #c9d0da;
+  border: 1px solid #cfc9bb;
   border-radius: 12px;
   overflow: hidden;
 }
@@ -200,17 +200,17 @@
   align-items: center;
 }
 .password-field small {
-  color: #596579;
+  color: #5a564c;
   font-size: 12px;
   line-height: 18px;
   font-weight: 400;
 }
 .auth-page :focus-visible {
-  outline: 3px solid #2457c5;
+  outline: 3px solid #f87102;
   outline-offset: 3px;
 }
 .password-control:focus-within {
-  outline: 3px solid #2457c5;
+  outline: 3px solid #f87102;
   outline-offset: 3px;
 }
 .auth-page .password-control input:focus-visible {
@@ -228,11 +228,11 @@
   justify-content: center;
   width: 48px;
   height: 48px;
-  background: #edf3ff;
+  background: #fff3e8;
   border-radius: 12px;
 }
 .auth-page .auth-text-button {
-  color: #2457c5;
+  color: #f87102;
   background: transparent;
   border: 0;
   border-radius: 999px;

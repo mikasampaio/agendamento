@@ -22,12 +22,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/health",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "health"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["health"]
                 },
                 "description": "🌐 Rota pública."
               },
@@ -45,13 +41,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/demo/status",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "demo",
-                    "status"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["demo", "status"]
                 },
                 "description": "🌐 Rota pública.\n\nPúblico. Em DEMO_MODE, escritas retornam 403 DEMO_READ_ONLY, exceto login, refresh e logout. Autorização das consultas continua obrigatória."
               },
@@ -74,13 +65,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/auth/register",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "register"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["auth", "register"]
                 },
                 "description": "🌐 Rota pública.",
                 "body": {
@@ -107,13 +93,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/auth/login",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "login"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["auth", "login"]
                 },
                 "description": "🌐 Rota pública.",
                 "body": {
@@ -140,13 +121,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/auth/refresh",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "refresh"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["auth", "refresh"]
                 },
                 "description": "🌐 Rota pública.",
                 "body": {
@@ -173,13 +149,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/auth/logout",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "logout"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["auth", "logout"]
                 },
                 "description": "🌐 Rota pública.",
                 "body": {
@@ -206,13 +177,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/auth/forgot-password",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "forgot-password"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["auth", "forgot-password"]
                 },
                 "description": "🌐 Rota pública.",
                 "body": {
@@ -239,13 +205,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/auth/reset-password",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "reset-password"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["auth", "reset-password"]
                 },
                 "description": "🌐 Rota pública.",
                 "body": {
@@ -272,13 +233,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/catalog/units",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "catalog",
-                    "units"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["catalog", "units"]
                 },
                 "description": "🌐 Rota pública."
               },
@@ -291,13 +247,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/catalog/establishment",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "catalog",
-                    "establishment"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["catalog", "establishment"],
                   "query": [
                     {
                       "key": "unitId",
@@ -318,13 +269,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/catalog/services",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "catalog",
-                    "services"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["catalog", "services"],
                   "query": [
                     {
                       "key": "unitId",
@@ -345,14 +291,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/catalog/services/:id",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "catalog",
-                    "services",
-                    ":id"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["catalog", "services", ":id"],
                   "variable": [
                     {
                       "key": "id",
@@ -371,15 +311,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/catalog/services/:id/professionals",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "catalog",
-                    "services",
-                    ":id",
-                    "professionals"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["catalog", "services", ":id", "professionals"],
                   "variable": [
                     {
                       "key": "id",
@@ -398,13 +331,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/catalog/professionals",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "catalog",
-                    "professionals"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["catalog", "professionals"],
                   "query": [
                     {
                       "key": "unitId",
@@ -425,14 +353,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/catalog/professionals/:id",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "catalog",
-                    "professionals",
-                    ":id"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["catalog", "professionals", ":id"],
                   "variable": [
                     {
                       "key": "id",
@@ -451,16 +373,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/catalog/services/:id/professionals/:professionalId",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "catalog",
-                    "services",
-                    ":id",
-                    "professionals",
-                    ":professionalId"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["catalog", "services", ":id", "professionals", ":professionalId"],
                   "variable": [
                     {
                       "key": "id",
@@ -488,13 +402,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/availability/policy",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "availability",
-                    "policy"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["availability", "policy"],
                   "query": [
                     {
                       "key": "unitId",
@@ -515,13 +424,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/availability/slots",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "availability",
-                    "slots"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["availability", "slots"],
                   "query": [
                     {
                       "key": "date",
@@ -575,13 +479,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/auth/me",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "me"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["auth", "me"]
                 },
                 "description": "🔑 Requer Bearer do cliente (`{{access_token}}`).",
                 "auth": {
@@ -609,13 +508,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/auth/me",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "me"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["auth", "me"]
                 },
                 "description": "🔑 Requer Bearer do cliente (`{{access_token}}`).",
                 "auth": {
@@ -662,12 +556,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/appointments",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "appointments"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["appointments"]
                 },
                 "description": "🔑 Requer Bearer do cliente (`{{access_token}}`).\nHeader `Idempotency-Key` obrigatório.",
                 "auth": {
@@ -699,12 +589,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/appointments",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "appointments"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["appointments"],
                   "query": [
                     {
                       "key": "scope",
@@ -735,14 +621,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/appointments/attempts/:idempotencyKey",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "appointments",
-                    "attempts",
-                    ":idempotencyKey"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["appointments", "attempts", ":idempotencyKey"],
                   "variable": [
                     {
                       "key": "idempotencyKey",
@@ -781,14 +661,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/appointments/:id/cancel",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "appointments",
-                    ":id",
-                    "cancel"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["appointments", ":id", "cancel"],
                   "variable": [
                     {
                       "key": "id",
@@ -836,14 +710,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/appointments/:id/reschedule",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "appointments",
-                    ":id",
-                    "reschedule"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["appointments", ":id", "reschedule"],
                   "variable": [
                     {
                       "key": "id",
@@ -881,14 +749,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/appointments/:id/slots",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "appointments",
-                    ":id",
-                    "slots"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["appointments", ":id", "slots"],
                   "variable": [
                     {
                       "key": "id",
@@ -925,13 +787,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/appointments/:id",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "appointments",
-                    ":id"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["appointments", ":id"],
                   "variable": [
                     {
                       "key": "id",
@@ -983,14 +840,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/auth/web/login",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "web",
-                    "login"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["auth", "web", "login"]
                 },
                 "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie).",
                 "body": {
@@ -1017,14 +868,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/auth/web/refresh",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "web",
-                    "refresh"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["auth", "web", "refresh"]
                 },
                 "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie)."
               },
@@ -1042,14 +887,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/auth/web/logout",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "web",
-                    "logout"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["auth", "web", "logout"]
                 },
                 "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie)."
               },
@@ -1062,13 +901,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/management/me",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "me"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "me"]
                 },
                 "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado."
               },
@@ -1086,14 +920,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/management/catalog/establishment",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "catalog",
-                    "establishment"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "catalog", "establishment"],
                   "query": [
                     {
                       "key": "unitId",
@@ -1123,14 +951,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/management/catalog/establishment",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "catalog",
-                    "establishment"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "catalog", "establishment"],
                   "query": [
                     {
                       "key": "unitId",
@@ -1169,15 +991,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/management/catalog/establishment/timezone",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "catalog",
-                    "establishment",
-                    "timezone"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "catalog", "establishment", "timezone"],
                   "query": [
                     {
                       "key": "unitId",
@@ -1207,14 +1022,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/management/catalog/services",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "catalog",
-                    "services"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "catalog", "services"],
                   "query": [
                     {
                       "key": "unitId",
@@ -1244,14 +1053,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/management/catalog/services",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "catalog",
-                    "services"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "catalog", "services"],
                   "query": [
                     {
                       "key": "unitId",
@@ -1290,15 +1093,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/management/catalog/services/:id",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "catalog",
-                    "services",
-                    ":id"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "catalog", "services", ":id"],
                   "variable": [
                     {
                       "key": "id",
@@ -1335,16 +1131,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/management/catalog/services/:id/promotions",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "catalog",
-                    "services",
-                    ":id",
-                    "promotions"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "catalog", "services", ":id", "promotions"],
                   "variable": [
                     {
                       "key": "id",
@@ -1377,9 +1165,7 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/management/catalog/services/:id/promotions/:promotionId",
-                  "host": [
-                    "{{base_url}}"
-                  ],
+                  "host": ["{{base_url}}"],
                   "path": [
                     "management",
                     "catalog",
@@ -1410,14 +1196,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/management/catalog/professionals",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "catalog",
-                    "professionals"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "catalog", "professionals"],
                   "query": [
                     {
                       "key": "unitId",
@@ -1447,14 +1227,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/management/catalog/professionals",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "catalog",
-                    "professionals"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "catalog", "professionals"],
                   "query": [
                     {
                       "key": "unitId",
@@ -1493,15 +1267,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/management/catalog/professionals/:id",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "catalog",
-                    "professionals",
-                    ":id"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "catalog", "professionals", ":id"],
                   "variable": [
                     {
                       "key": "id",
@@ -1538,16 +1305,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/management/catalog/professionals/:id/unit",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "catalog",
-                    "professionals",
-                    ":id",
-                    "unit"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "catalog", "professionals", ":id", "unit"],
                   "variable": [
                     {
                       "key": "id",
@@ -1580,14 +1339,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/management/availability/slots",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "availability",
-                    "slots"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "availability", "slots"],
                   "query": [
                     {
                       "key": "date",
@@ -1620,15 +1373,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/management/availability/professionals/:professionalId",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "availability",
-                    "professionals",
-                    ":professionalId"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "availability", "professionals", ":professionalId"],
                   "variable": [
                     {
                       "key": "professionalId",
@@ -1656,15 +1402,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/management/availability/professionals/:professionalId",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "availability",
-                    "professionals",
-                    ":professionalId"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "availability", "professionals", ":professionalId"],
                   "variable": [
                     {
                       "key": "professionalId",
@@ -1697,13 +1436,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/management/units",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "units"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "units"]
                 },
                 "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado."
               },
@@ -1725,13 +1459,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/management/units",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "units"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "units"]
                 },
                 "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie).",
                 "body": {
@@ -1762,15 +1491,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/management/units/:id/active",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "units",
-                    ":id",
-                    "active"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "units", ":id", "active"],
                   "variable": [
                     {
                       "key": "id",
@@ -1798,15 +1520,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/management/units/:id/managers",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "units",
-                    ":id",
-                    "managers"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "units", ":id", "managers"],
                   "variable": [
                     {
                       "key": "id",
@@ -1830,16 +1545,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/management/units/:id/managers/:userId",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "units",
-                    ":id",
-                    "managers",
-                    ":userId"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "units", ":id", "managers", ":userId"],
                   "variable": [
                     {
                       "key": "id",
@@ -1867,16 +1574,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/management/units/:id/managers/:userId",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "units",
-                    ":id",
-                    "managers",
-                    ":userId"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "units", ":id", "managers", ":userId"],
                   "variable": [
                     {
                       "key": "id",
@@ -1899,13 +1598,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/management/managers",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "managers"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "managers"]
                 },
                 "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado."
               },
@@ -1923,13 +1617,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/management/appointments",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "appointments"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "appointments"],
                   "query": [
                     {
                       "key": "unitId",
@@ -1994,13 +1683,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/management/appointments",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "appointments"
-                  ]
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "appointments"]
                 },
                 "description": "🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.\nEnvia `Origin: {{web_origin}}` (exigido em escritas por cookie).\nHeader `Idempotency-Key` obrigatório.",
                 "body": {
@@ -2022,14 +1706,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/management/appointments/clients",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "appointments",
-                    "clients"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "appointments", "clients"],
                   "query": [
                     {
                       "key": "search",
@@ -2062,14 +1740,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/management/appointments/attention",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "appointments",
-                    "attention"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "appointments", "attention"],
                   "query": [
                     {
                       "key": "unitId",
@@ -2116,15 +1788,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/management/appointments/:id/duration",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "appointments",
-                    ":id",
-                    "duration"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "appointments", ":id", "duration"],
                   "variable": [
                     {
                       "key": "id",
@@ -2166,15 +1831,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/management/appointments/:id/finish",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "appointments",
-                    ":id",
-                    "finish"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "appointments", ":id", "finish"],
                   "variable": [
                     {
                       "key": "id",
@@ -2216,15 +1874,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/management/appointments/:id/cancel",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "appointments",
-                    ":id",
-                    "cancel"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "appointments", ":id", "cancel"],
                   "variable": [
                     {
                       "key": "id",
@@ -2266,15 +1917,8 @@
                 ],
                 "url": {
                   "raw": "{{base_url}}/management/appointments/:id/reschedule",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "appointments",
-                    ":id",
-                    "reschedule"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "appointments", ":id", "reschedule"],
                   "variable": [
                     {
                       "key": "id",
@@ -2302,15 +1946,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/management/appointments/:id/slots",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "appointments",
-                    ":id",
-                    "slots"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "appointments", ":id", "slots"],
                   "variable": [
                     {
                       "key": "id",
@@ -2337,14 +1974,8 @@
                 "header": [],
                 "url": {
                   "raw": "{{base_url}}/management/appointments/:id",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "management",
-                    "appointments",
-                    ":id"
-                  ],
+                  "host": ["{{base_url}}"],
+                  "path": ["management", "appointments", ":id"],
                   "variable": [
                     {
                       "key": "id",

@@ -90,6 +90,18 @@ export function availabilityRequest<T>(path: string, signal?: AbortSignal): Prom
   return publicGet<T>('availability', path, signal);
 }
 
+/** Dados da Home e da Busca: serviços, profissionais, categorias e política da unidade. */
+export async function getHome(unitId: number, signal?: AbortSignal) {
+  const [services, professionals, categories, policy] = await Promise.all([
+    publicRequest<Service[]>(`services?unitId=${unitId}`, signal),
+    publicRequest<ProfessionalSummary[]>(`professionals?unitId=${unitId}`, signal),
+    publicRequest<Category[]>(`categories?unitId=${unitId}`, signal),
+    availabilityRequest<AvailabilityPolicy>(`policy?unitId=${unitId}`, signal),
+  ]);
+
+  return { services, professionals, categories, policy };
+}
+
 /** Dados da tela de serviço: o serviço, quem o atende e a política de agenda da unidade. */
 export async function getServiceDetails(unitId: number, serviceId: string, signal?: AbortSignal) {
   const [service, professionals, policy] = await Promise.all([
@@ -129,6 +141,10 @@ export type ProfessionalSchedule = {
   openNow: boolean;
   weekly: { weekday: number; intervals: { start: string; end: string }[] }[];
 };
+
+/** Expediente semanal do profissional (para desabilitar no seletor os dias em que ele não atende). */
+export const getProfessionalSchedule = (professionalId: string, signal?: AbortSignal) =>
+  availabilityRequest<ProfessionalSchedule>(`professionals/${professionalId}/schedule`, signal);
 
 /** Dados da tela de perfil: profissional, política de agenda e expediente semanal da unidade. */
 export async function getProfessionalDetails(

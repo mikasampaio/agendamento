@@ -76,7 +76,7 @@ export function UnitsManager() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[720px] border-collapse text-left">
                 <caption className="sr-only">Unidades da rede</caption>
-                <thead className="bg-[#fafbfc] text-sm text-muted-foreground">
+                <thead className="bg-[#faf8f3] text-sm text-muted-foreground">
                   <tr>
                     <th scope="col" className="px-5 py-3 font-semibold">
                       Unidade
@@ -96,7 +96,14 @@ export function UnitsManager() {
                 </thead>
                 <tbody className="divide-y">
                   {units.map((unit) => (
-                    <tr key={unit.id}>
+                    <tr
+                      key={unit.id}
+                      className={
+                        unit.active
+                          ? undefined
+                          : 'bg-muted/30 opacity-60 transition hover:opacity-100'
+                      }
+                    >
                       <td className="px-5 py-4">
                         <p className="font-semibold">{unit.name}</p>
                         <p className="text-sm text-muted-foreground">{unit.address}</p>
@@ -174,6 +181,7 @@ function CreateUnitDialog({ onClose }: { onClose: () => void }) {
       onClose();
     } catch (cause) {
       if (isSessionError(cause)) onSessionExpired();
+      else toast.error(cause instanceof Error ? cause.message : 'Não foi possível concluir.');
     }
   }
 
@@ -247,6 +255,10 @@ function ToggleUnitDialog({ unit, onClose }: { unit: Unit; onClose: () => void }
                 },
                 onError: (cause) => {
                   if (isSessionError(cause)) onSessionExpired();
+                  else
+                    toast.error(
+                      cause instanceof Error ? cause.message : 'Não foi possível concluir.',
+                    );
                 },
               },
             )
@@ -280,6 +292,7 @@ function ManagersDialog({ unit, onClose }: { unit: Unit; onClose: () => void }) 
         },
         onError: (cause) => {
           if (isSessionError(cause)) onSessionExpired();
+          else toast.error(cause instanceof Error ? cause.message : 'Não foi possível concluir.');
         },
       },
     );

@@ -3,8 +3,8 @@
 // auth (Bearer no app, cookie + Origin na gestão), Idempotency-Key e corpo de exemplo.
 // Uso: node postman/build-collection.mjs  (rode depois de `pnpm docs:openapi`).
 import { readFileSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const spec = JSON.parse(readFileSync(resolve(root, 'docs/openapi.json'), 'utf8'));
@@ -49,14 +49,16 @@ const NAMES = {
   'POST /management/catalog/services': 'Criar serviço',
   'PATCH /management/catalog/services/{id}': 'Atualizar serviço',
   'POST /management/catalog/services/{id}/promotions': 'Criar promoção do serviço',
-  'DELETE /management/catalog/services/{id}/promotions/{promotionId}': 'Remover promoção do serviço',
+  'DELETE /management/catalog/services/{id}/promotions/{promotionId}':
+    'Remover promoção do serviço',
   'GET /management/catalog/professionals': 'Listar profissionais (gestão)',
   'POST /management/catalog/professionals': 'Criar profissional',
   'PATCH /management/catalog/professionals/{id}': 'Atualizar profissional',
   'PATCH /management/catalog/professionals/{id}/unit': 'Mover profissional de unidade',
   'GET /management/availability/slots': 'Horários livres (gestão)',
   'GET /management/availability/professionals/{professionalId}': 'Expediente do profissional',
-  'PUT /management/availability/professionals/{professionalId}': 'Definir expediente do profissional',
+  'PUT /management/availability/professionals/{professionalId}':
+    'Definir expediente do profissional',
   'GET /management/units': 'Listar unidades (rede)',
   'POST /management/units': 'Criar unidade',
   'PATCH /management/units/{id}/active': 'Ativar/desativar unidade',
@@ -79,9 +81,18 @@ const NAMES = {
 // Ordem das pastas por público e por tag.
 const AUDIENCES = ['Público', 'Cliente', 'Gestor'];
 const TAG_ORDER = [
-  'Health', 'Demo', 'Autenticação', 'Catálogo público', 'Disponibilidade pública',
-  'Conta', 'Agendamentos do cliente', 'Sessão do gestor', 'Gestão do catálogo',
-  'Gestão da disponibilidade', 'Unidades da rede', 'Agenda do gestor',
+  'Health',
+  'Demo',
+  'Autenticação',
+  'Catálogo público',
+  'Disponibilidade pública',
+  'Conta',
+  'Agendamentos do cliente',
+  'Sessão do gestor',
+  'Gestão do catálogo',
+  'Gestão da disponibilidade',
+  'Unidades da rede',
+  'Agenda do gestor',
 ];
 
 const audienceOf = (path, tag) => {
@@ -110,7 +121,8 @@ const example = (schema, depth = 0) => {
   if (schema.type === 'array') return [example(schema.items, depth + 1)].filter((v) => v !== null);
   if (schema.type === 'object' || schema.properties) {
     const out = {};
-    for (const [key, prop] of Object.entries(schema.properties || {})) out[key] = example(prop, depth + 1);
+    for (const [key, prop] of Object.entries(schema.properties || {}))
+      out[key] = example(prop, depth + 1);
     return out;
   }
   if (schema.type === 'integer' || schema.type === 'number') return 0;
@@ -120,8 +132,7 @@ const example = (schema, depth = 0) => {
   return '';
 };
 
-const humanize = (method, path) =>
-  `${method} ${path.replace(/\{(\w+)\}/g, ':$1')}`;
+const humanize = (method, path) => `${method} ${path.replace(/\{(\w+)\}/g, ':$1')}`;
 
 // --- Monta cada request ---
 const buildRequest = (method, path, op, audience) => {
@@ -133,8 +144,7 @@ const buildRequest = (method, path, op, audience) => {
   const queryParams = params.filter((p) => p.in === 'query');
   const bearer = sec.includes('mobileBearer') && audience === 'Cliente';
   const isWrite = method !== 'GET';
-  const needsOrigin =
-    path.startsWith('/auth/web') || (path.startsWith('/management') && isWrite);
+  const needsOrigin = path.startsWith('/auth/web') || (path.startsWith('/management') && isWrite);
 
   const header = [];
   if (op.requestBody) header.push({ key: 'Content-Type', value: 'application/json' });
@@ -142,11 +152,15 @@ const buildRequest = (method, path, op, audience) => {
     header.push({
       key: 'Idempotency-Key',
       value: '{{$guid}}',
-      description: 'Chave de idempotência, única por operação (reenvio com a mesma chave devolve o mesmo resultado).',
+      description:
+        'Chave de idempotência, única por operação (reenvio com a mesma chave devolve o mesmo resultado).',
     });
   if (needsOrigin) header.push({ key: 'Origin', value: '{{web_origin}}' });
 
-  const segments = path.replace(/^\//, '').split('/').map((s) => s.replace(/\{(\w+)\}/g, ':$1'));
+  const segments = path
+    .replace(/^\//, '')
+    .split('/')
+    .map((s) => s.replace(/\{(\w+)\}/g, ':$1'));
   const url = {
     raw: `{{base_url}}/${segments.join('/')}`,
     host: ['{{base_url}}'],
@@ -158,16 +172,21 @@ const buildRequest = (method, path, op, audience) => {
     url.query = queryParams.map((p) => ({
       key: p.name,
       value: p.schema?.example != null ? String(p.schema.example) : '',
-      description: `${p.required ? 'obrigatório' : 'opcional'}${p.description ? ' · ' + p.description : ''}`,
+      description: `${p.required ? 'obrigatório' : 'opcional'}${p.description ? ` · ${p.description}` : ''}`,
       disabled: !p.required,
     }));
 
   const descLines = [];
   if (bearer) descLines.push('🔑 Requer Bearer do cliente (`{{access_token}}`).');
-  else if (audience === 'Gestor') descLines.push('🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.');
+  else if (audience === 'Gestor')
+    descLines.push(
+      '🔑 Sessão do gestor por cookie — rode **Login do gestor (painel)** antes e mantenha o Cookie Jar ligado.',
+    );
   else descLines.push('🌐 Rota pública.');
-  if (needsOrigin) descLines.push('Envia `Origin: {{web_origin}}` (exigido em escritas por cookie).');
-  if (header.some((h) => h.key === 'Idempotency-Key')) descLines.push('Header `Idempotency-Key` obrigatório.');
+  if (needsOrigin)
+    descLines.push('Envia `Origin: {{web_origin}}` (exigido em escritas por cookie).');
+  if (header.some((h) => h.key === 'Idempotency-Key'))
+    descLines.push('Header `Idempotency-Key` obrigatório.');
   if (op.description) descLines.push('', op.description);
 
   const req = {
@@ -180,7 +199,11 @@ const buildRequest = (method, path, op, audience) => {
     },
     response: [],
   };
-  if (bearer) req.request.auth = { type: 'bearer', bearer: [{ key: 'token', value: '{{access_token}}', type: 'string' }] };
+  if (bearer)
+    req.request.auth = {
+      type: 'bearer',
+      bearer: [{ key: 'token', value: '{{access_token}}', type: 'string' }],
+    };
   if (op.requestBody) {
     const schema = op.requestBody.content?.['application/json']?.schema;
     req.request.body = {
@@ -200,20 +223,27 @@ for (const [path, ops] of Object.entries(spec.paths)) {
     const method = m.toUpperCase();
     const tag = tagOf(path, op.tags);
     const audience = audienceOf(path, op.tags?.[0]);
-    (tree[audience] ??= {})[tag] ??= [];
+    tree[audience] ??= {};
+    tree[audience][tag] ??= [];
     tree[audience][tag].push(buildRequest(method, path, op, audience));
   }
 }
 
 const folderAuth = {
   Público: { type: 'noauth' },
-  Cliente: { type: 'bearer', bearer: [{ key: 'token', value: '{{access_token}}', type: 'string' }] },
+  Cliente: {
+    type: 'bearer',
+    bearer: [{ key: 'token', value: '{{access_token}}', type: 'string' }],
+  },
   Gestor: { type: 'noauth' },
 };
 const audienceDesc = {
-  Público: 'Rotas abertas: diagnóstico, cadastro/login, catálogo e disponibilidade. Não exigem autenticação.',
-  Cliente: 'App do cliente. Autentica com **Login do cliente (app)** e usa o Bearer `{{access_token}}` (herdado da pasta).',
-  Gestor: 'Painel do gestor. Autentica com **Login do gestor (painel)** (cookies). Mantenha o Cookie Jar ligado; escritas enviam `Origin`.',
+  Público:
+    'Rotas abertas: diagnóstico, cadastro/login, catálogo e disponibilidade. Não exigem autenticação.',
+  Cliente:
+    'App do cliente. Autentica com **Login do cliente (app)** e usa o Bearer `{{access_token}}` (herdado da pasta).',
+  Gestor:
+    'Painel do gestor. Autentica com **Login do gestor (painel)** (cookies). Mantenha o Cookie Jar ligado; escritas enviam `Origin`.',
 };
 
 const item = AUDIENCES.filter((a) => tree[a]).map((audience) => ({
@@ -248,7 +278,8 @@ const collection = {
 const count = item.reduce((n, a) => n + a.item.reduce((k, t) => k + t.item.length, 0), 0);
 writeFileSync(
   resolve(root, 'postman/Barbearia-openapi.postman_collection.json'),
-  JSON.stringify(collection, null, 2) + '\n',
+  `${JSON.stringify(collection, null, 2)}\n`,
 );
 console.log(`ok: ${count} requisições em ${item.length} públicos`);
-for (const a of item) console.log(`  ${a.name}: ${a.item.map((t) => `${t.name}(${t.item.length})`).join(', ')}`);
+for (const a of item)
+  console.log(`  ${a.name}: ${a.item.map((t) => `${t.name}(${t.item.length})`).join(', ')}`);

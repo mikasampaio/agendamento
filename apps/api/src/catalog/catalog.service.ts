@@ -407,9 +407,7 @@ export class CatalogService {
   }
 
   /** Categoria só pode ser atribuída a um serviço se existir e estiver ativa. */
-  private async assertAssignableCategory(categoryId: string | null | undefined) {
-    if (!categoryId) return;
-
+  private async assertAssignableCategory(categoryId: string) {
     const category = await this.db.serviceCategory.findFirst({
       where: { id: categoryId, active: true },
       select: { id: true },
@@ -432,7 +430,10 @@ export class CatalogService {
   async updateCategory(managerId: string, id: string, data: CategoryDto) {
     await this.units.assertOwner(managerId);
 
-    const category = await this.db.serviceCategory.findUnique({ where: { id }, select: { id: true } });
+    const category = await this.db.serviceCategory.findUnique({
+      where: { id },
+      select: { id: true },
+    });
 
     if (!category) throw new NotFoundException('Categoria não encontrada.');
 

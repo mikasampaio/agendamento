@@ -148,9 +148,7 @@ test('disponibilidade HTTP respeita configuração, reservas e conflitos futuros
     // Expediente público não expõe bloqueios (com reason) da gestão.
     assert.equal('blocks' in schedule.body, false);
 
-    const missingSchedule = await request(
-      `/availability/professionals/${randomUUID()}/schedule`,
-    );
+    const missingSchedule = await request(`/availability/professionals/${randomUUID()}/schedule`);
     assert.equal(missingSchedule.status, 404);
 
     const params = new URLSearchParams({ serviceId, professionalId, date });

@@ -31,7 +31,7 @@ const serviceSchema = z.object({
     .max(1440, 'A duração máxima é 1440 minutos (24 h).'),
   priceCents: z.number().int().min(0).max(MAX_PRICE_CENTS, 'Valor acima do permitido.'),
   active: z.boolean(),
-  categoryId: z.string().nullable(),
+  categoryId: z.string().min(1, 'Selecione uma categoria.'),
 });
 
 type ServiceValues = z.infer<typeof serviceSchema>;
@@ -62,22 +62,19 @@ export function ServiceEditor({
       durationMinutes: service?.durationMinutes ?? 30,
       priceCents: service?.priceCents ?? 0,
       active: service?.active ?? true,
-      categoryId: service?.categoryId ?? null,
+      categoryId: service?.categoryId ?? '',
     },
   });
 
   const futureReservations = service?.futureReservationCount ?? 0;
 
   // Opções ativas; mantém a categoria atual mesmo se tiver sido desativada, para não descartá-la ao salvar.
-  const categoryOptions = [
-    { value: '', label: 'Sem categoria' },
-    ...categories
-      .filter((category) => category.active || category.id === service?.categoryId)
-      .map((category) => ({
-        value: category.id,
-        label: category.active ? category.name : `${category.name} (inativa)`,
-      })),
-  ];
+  const categoryOptions = categories
+    .filter((category) => category.active || category.id === service?.categoryId)
+    .map((category) => ({
+      value: category.id,
+      label: category.active ? category.name : `${category.name} (inativa)`,
+    }));
 
   return (
     <form
@@ -122,11 +119,14 @@ export function ServiceEditor({
           render={({ field }) => (
             <SelectField
               label="Categoria"
-              helper="Usada como filtro no aplicativo. Categorias são da rede, geridas pelo dono."
+              required
+              helper="Usada como filtro no aplicativo."
+              error={errors.categoryId?.message}
+              placeholder="Selecione uma categoria"
               ref={field.ref}
               name={field.name}
-              value={field.value ?? ''}
-              onChange={(event) => field.onChange(event.target.value || null)}
+              value={field.value}
+              onChange={(event) => field.onChange(event.target.value)}
               onBlur={field.onBlur}
               options={categoryOptions}
             />

@@ -79,6 +79,13 @@ export async function seedCatalog(db: PrismaClient) {
         update: {},
         create: { ...service, unitId: SEED_UNIT_ID },
       });
+
+      // Preenche a categoria só quando ainda não há uma: backfill de bases anteriores a
+      // `categoryId`, sem sobrescrever atribuição feita no painel.
+      await tx.service.updateMany({
+        where: { id: service.id, categoryId: null },
+        data: { categoryId: service.categoryId },
+      });
     }
 
     const professionals = [

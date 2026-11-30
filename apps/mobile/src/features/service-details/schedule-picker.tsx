@@ -1,4 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query';
+import { Fragment } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { RetryNotice } from '../../components/retry-notice';
 import { Chip, DateChip, Message } from '../../components/ui';
@@ -6,7 +7,7 @@ import { shortDate } from '../../lib/dates';
 import type { Availability } from '../../services/catalog';
 import { color, layout, spacing, typography } from '../../theme';
 
-type Day = { date: string; weekday: string; day: string };
+type Day = { date: string; weekday: string; day: string; month: string; disabled?: boolean };
 
 /** Seção "Data e horário": dias roláveis e os horários livres do dia escolhido. */
 export function SchedulePicker({
@@ -40,15 +41,22 @@ export function SchedulePicker({
         style={styles.bleed}
         contentContainerStyle={styles.dates}
       >
-        {days.map((day) => (
-          <DateChip
-            key={day.date}
-            weekday={day.weekday}
-            day={day.day}
-            selected={day.date === date}
-            accessibilityLabel={shortDate(day.date)}
-            onPress={() => onChooseDate(day.date)}
-          />
+        {days.map((day, index) => (
+          <Fragment key={day.date}>
+            {(index === 0 || day.month !== days[index - 1].month) && (
+              <View style={styles.month}>
+                <Text style={[typography.labelSm, styles.monthText]}>{day.month}</Text>
+              </View>
+            )}
+            <DateChip
+              weekday={day.weekday}
+              day={day.day}
+              selected={day.date === date}
+              disabled={day.disabled}
+              accessibilityLabel={shortDate(day.date)}
+              onPress={() => onChooseDate(day.date)}
+            />
+          </Fragment>
         ))}
       </ScrollView>
 
@@ -88,6 +96,8 @@ const styles = StyleSheet.create({
   heading: { gap: spacing['2xs'] },
   primary: { color: color.text.primary },
   bleed: { marginHorizontal: -layout.screenMargin },
-  dates: { gap: spacing.lg, paddingHorizontal: layout.screenMargin },
+  dates: { gap: spacing.lg, paddingHorizontal: layout.screenMargin, alignItems: 'center' },
+  month: { justifyContent: 'center' },
+  monthText: { color: color.text.muted, textTransform: 'uppercase' },
   times: { gap: spacing.sm + spacing['2xs'], paddingHorizontal: layout.screenMargin },
 });

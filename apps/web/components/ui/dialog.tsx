@@ -19,14 +19,14 @@ function DialogContent({
     <DialogPrimitive.Portal container={container}>
       <DialogPrimitive.Overlay
         data-slot="dialog-overlay"
-        className="fixed inset-0 z-50 bg-[#182230]/48 motion-safe:data-[state=open]:animate-overlay-in"
+        className="fixed inset-0 z-50 bg-[#1a1916]/48 motion-safe:data-[state=open]:animate-overlay-in"
       />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         // Clique fora não fecha: evita perder rascunhos; fechar é explícito (✕ ou Escape).
         onPointerDownOutside={(event) => event.preventDefault()}
         className={cn(
-          'fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-32px)] w-[min(640px,calc(100%-32px))] flex-col overflow-hidden rounded-2xl bg-background text-foreground shadow-[0_24px_48px_-8px_#18223024,0_4px_12px_#18223014] outline-none motion-safe:data-[state=open]:animate-dialog-in',
+          'fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-32px)] w-[min(640px,calc(100%-32px))] flex-col overflow-hidden rounded-2xl bg-background text-foreground shadow-[0_24px_48px_-8px_#1a191624,0_4px_12px_#1a191614] outline-none motion-safe:data-[state=open]:animate-dialog-in',
           className,
         )}
         {...props}

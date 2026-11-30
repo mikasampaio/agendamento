@@ -78,12 +78,7 @@ export function PageHeader({
 export function Brand() {
   return (
     <div className="panel-brand">
-      <span className="brand-symbol" aria-hidden="true">
-        <span className="brand-pole" />
-        <span className="brand-top" />
-        <span className="brand-base" />
-      </span>
-      <strong>Barbearia</strong>
+      <strong>BARBR</strong>
     </div>
   );
 }

@@ -38,7 +38,7 @@ export function ProfessionalOverview({
       </View>
 
       <View style={styles.address}>
-        <MapPin size={ICON_SM} color={color.text.muted} style={{ marginTop: spacing['xs'] }} />
+        <MapPin size={ICON_SM} color={color.text.muted} style={{ marginTop: spacing.xs }} />
         <Text style={[typography.bodySm, styles.secondary, styles.addressText]}>{address}</Text>
       </View>
 
@@ -65,7 +65,12 @@ export function ProfessionalOverview({
 const styles = StyleSheet.create({
   primary: { color: color.text.primary },
   secondary: { color: color.text.secondary },
-  title: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  title: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
   name: { flexShrink: 1 },
   badge: {
     paddingHorizontal: spacing.sm + spacing['2xs'],

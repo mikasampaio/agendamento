@@ -20,12 +20,12 @@ function AlertDialogContent({
     <AlertDialogPrimitive.Portal container={container}>
       <AlertDialogPrimitive.Overlay
         data-slot="alert-dialog-overlay"
-        className="fixed inset-0 z-50 bg-[#182230]/48 motion-safe:data-[state=open]:animate-overlay-in"
+        className="fixed inset-0 z-50 bg-[#1a1916]/48 motion-safe:data-[state=open]:animate-overlay-in"
       />
       <AlertDialogPrimitive.Content
         data-slot="alert-dialog-content"
         className={cn(
-          'fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-32px)] w-[min(440px,calc(100%-32px))] flex-col gap-5 overflow-y-auto rounded-2xl bg-background p-6 text-foreground shadow-[0_24px_48px_-8px_#18223024,0_4px_12px_#18223014] outline-none motion-safe:data-[state=open]:animate-dialog-in',
+          'fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-32px)] w-[min(440px,calc(100%-32px))] flex-col gap-5 overflow-y-auto rounded-2xl bg-background p-6 text-foreground shadow-[0_24px_48px_-8px_#1a191624,0_4px_12px_#1a191614] outline-none motion-safe:data-[state=open]:animate-dialog-in',
           className,
         )}
         {...props}

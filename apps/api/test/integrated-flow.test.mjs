@@ -11,8 +11,8 @@ import {
   hasPendingAppointment,
   listAppointments,
   recoverAppointment,
-} from '../../mobile/src/appointments.ts';
-import { ApiError, SessionClient } from '../../mobile/src/session-client.ts';
+} from '../../mobile/src/services/appointments.ts';
+import { ApiError, SessionClient } from '../../mobile/src/services/session-client.ts';
 import { AppModule } from '../dist-test/app.module.js';
 import { hashPassword } from '../dist-test/auth/security/password.js';
 import { AvailabilityClock } from '../dist-test/availability/availability-clock.js';
@@ -125,6 +125,8 @@ test('fluxo integrado: configuração → app → painel → reagendamento → c
         priceCents: 4500,
         durationMinutes: 30,
         active: true,
+        // Categoria "Corte" do seed; categoria é obrigatória.
+        categoryId: '30000000-0000-4000-8000-000000000001',
       },
       'POST',
     );

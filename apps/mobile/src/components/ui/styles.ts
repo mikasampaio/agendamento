@@ -108,7 +108,15 @@ export const styles = StyleSheet.create({
     borderRadius: radius.full,
     backgroundColor: color.bg.muted,
   },
-  searchInput: { ...typography.bodyMd, flex: 1, padding: 0, color: color.text.primary },
+  searchInput: {
+    ...typography.bodyMd,
+    flex: 1,
+    padding: 0,
+    // Android: sem o padding de fonte, o placeholder centraliza junto do ícone (evita desalinhamento).
+    includeFontPadding: false,
+    textAlignVertical: 'center',
+    color: color.text.primary,
+  },
   badge: {
     alignSelf: 'flex-start',
     paddingHorizontal: spacing.md,

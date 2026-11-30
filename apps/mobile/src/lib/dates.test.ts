@@ -17,9 +17,9 @@ test('civilDays inclui as duas pontas e atravessa a virada do mês', () => {
   const days = civilDays('2026-11-29', '2026-12-01');
 
   assert.deepEqual(days, [
-    { date: '2026-11-29', weekday: 'DOM', day: '29' },
-    { date: '2026-11-30', weekday: 'SEG', day: '30' },
-    { date: '2026-12-01', weekday: 'TER', day: '1' },
+    { date: '2026-11-29', weekday: 'DOM', day: '29', month: 'nov' },
+    { date: '2026-11-30', weekday: 'SEG', day: '30', month: 'nov' },
+    { date: '2026-12-01', weekday: 'TER', day: '1', month: 'dez' },
   ]);
   assert.equal(civilDays('2026-11-16', '2026-12-16').length, 31);
 });

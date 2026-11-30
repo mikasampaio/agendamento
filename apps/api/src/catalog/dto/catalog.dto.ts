@@ -21,8 +21,8 @@ export class ServiceDto {
       priceCents: z.number().int().min(0).max(2147483647),
       durationMinutes: z.number().int().min(1).max(1440),
       active: z.boolean(),
-      // Categoria da rede; nulo ou ausente = sem categoria (mantém compatível corpos anteriores).
-      categoryId: z.uuid().nullish(),
+      // Categoria da rede obrigatória: todo serviço pertence a uma categoria ativa.
+      categoryId: z.uuid(),
     })
     .strict();
 
@@ -31,7 +31,7 @@ export class ServiceDto {
   priceCents!: number;
   durationMinutes!: number;
   active!: boolean;
-  categoryId?: string | null;
+  categoryId!: string;
 }
 
 /** Categoria da rede (taxonomia da marca); desativar preserva as atribuições dos serviços. */

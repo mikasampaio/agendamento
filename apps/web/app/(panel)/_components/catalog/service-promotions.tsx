@@ -201,7 +201,7 @@ export function ServicePromotions({ service, today }: { service: Service; today:
       <form
         noValidate
         data-dirty={isDirty}
-        className="grid gap-5 rounded-xl border bg-[#fafbfc] p-4"
+        className="grid gap-5 rounded-xl border bg-[#faf8f3] p-4"
         onSubmit={(event) => void handleSubmit(add)(event).catch(() => undefined)}
       >
         <h3 className="font-semibold">Nova promoção</h3>
@@ -231,7 +231,7 @@ export function ServicePromotions({ service, today }: { service: Service; today:
             ))}
           </fieldset>
 
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-5">
             {kind === 'PERCENT' ? (
               <TextField
                 label="Desconto (%)"
@@ -265,16 +265,6 @@ export function ServicePromotions({ service, today }: { service: Service; today:
                 )}
               />
             )}
-
-            <div className="grid content-start gap-2">
-              <span className="font-semibold">Preço com desconto</span>
-              <p className="flex min-h-12 items-center gap-2 text-base">
-                <span className="text-muted-foreground line-through">
-                  {formatCents(service.priceCents)}
-                </span>
-                <span className="font-semibold text-[#146c43]">{formatCents(preview)}</span>
-              </p>
-            </div>
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
@@ -296,7 +286,14 @@ export function ServicePromotions({ service, today }: { service: Service; today:
             />
           </div>
 
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <p className="flex items-center gap-2 text-base">
+              <span className="sr-only">Preço com desconto:</span>
+              <span className="text-muted-foreground line-through">
+                {formatCents(service.priceCents)}
+              </span>
+              <span className="font-semibold text-[#146c43]">{formatCents(preview)}</span>
+            </p>
             <Button type="submit" className="rounded-full">
               {create.isPending ? 'Adicionando…' : 'Adicionar promoção'}
             </Button>

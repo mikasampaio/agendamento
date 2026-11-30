@@ -2,7 +2,7 @@ import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  FlatList,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProfessionalCard, ServiceTile } from '../../src/components/cards';
+import { CategoryFilter } from '../../src/components/category-filter';
 import {
   BOTTOM_NAV_SPACE,
   Button,
@@ -18,19 +19,11 @@ import {
   SearchInput,
   Section,
 } from '../../src/components/ui';
-import { Greeting, Hero, UnitBar } from '../../src/features/home';
+import { Greeting, Hero } from '../../src/features/home';
 import { useCatalogQuery } from '../../src/hooks';
 import { useOnboardingSeen } from '../../src/lib/onboarding';
 import { fromPrice, priceOn } from '../../src/lib/promotions';
-import { matchesSearch } from '../../src/lib/text';
-import {
-  type AvailabilityPolicy,
-  availabilityRequest,
-  demoStatus,
-  type ProfessionalSummary,
-  publicRequest,
-  type Service,
-} from '../../src/services/catalog';
+import { demoStatus, getHome } from '../../src/services/catalog';
 import { useSession } from '../../src/session';
 import { color, layout, spacing } from '../../src/theme';
 import { type Unit, UnitGate, unitPath, useUnits } from '../../src/units';
@@ -51,23 +44,17 @@ export default function Home() {
 function HomeContent({ unit }: { unit: Unit }) {
   const insets = useSafeAreaInsets();
   const { status, user, client, message } = useSession();
-  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState<string>();
   const demo = useCatalogQuery('demo-status', (signal) => demoStatus(signal));
-  const { units } = useUnits();
-  const query = useCatalogQuery(unitPath('home', unit.id), async (signal) => {
-    const [services, professionals, policy] = await Promise.all([
-      publicRequest<Service[]>(unitPath('services', unit.id), signal),
-      publicRequest<ProfessionalSummary[]>(unitPath('professionals', unit.id), signal),
-      availabilityRequest<AvailabilityPolicy>(unitPath('policy', unit.id), signal),
-    ]);
+  useUnits();
+  const query = useCatalogQuery(unitPath('home', unit.id), (signal) => getHome(unit.id, signal));
 
-    return { services, professionals, policy };
-  });
-
-  const services = query.data?.services.filter((service) => matchesSearch(service.name, search));
-  const professionals = query.data?.professionals.filter((professional) =>
-    matchesSearch(professional.name, search),
+  // shortcut: filtra categoria em memória (a Home já carrega todos os serviços); usar o
+  // parâmetro `categoryId` da API quando o catálogo da unidade crescer.
+  const services = query.data?.services.filter(
+    (service) => !category || service.categoryId === category,
   );
+  const professionals = query.data?.professionals;
 
   return (
     <View style={styles.screen}>
@@ -89,7 +76,7 @@ function HomeContent({ unit }: { unit: Unit }) {
       >
         <Greeting name={user?.name} />
 
-        <UnitBar name={unit.name} canSwitch={units.length > 1} />
+        {/* <UnitBar name={unit.name} canSwitch={units.length > 1} /> */}
 
         {demo.data?.readOnly && (
           <Message text="Demonstração pública somente leitura. Use a conta de cliente do README. Alterações e cadastro estão disponíveis na execução local." />
@@ -107,11 +94,24 @@ function HomeContent({ unit }: { unit: Unit }) {
           </View>
         )}
 
-        <SearchInput
-          placeholder="Buscar serviço ou profissional"
-          value={search}
-          onChangeText={setSearch}
-        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Buscar serviço ou profissional"
+          accessibilityHint="Abre a busca"
+          onPress={() => router.push('/search')}
+        >
+          <View pointerEvents="none">
+            <SearchInput placeholder="Buscar serviço ou profissional" editable={false} />
+          </View>
+        </Pressable>
+
+        {query.data && (
+          <CategoryFilter
+            categories={query.data.categories}
+            selectedId={category}
+            onSelect={setCategory}
+          />
+        )}
 
         <Hero />
 
@@ -152,7 +152,9 @@ function HomeContent({ unit }: { unit: Unit }) {
               ) : (
                 <Message
                   text={
-                    search ? 'Nenhum serviço encontrado.' : 'Nenhum serviço disponível no momento.'
+                    category
+                      ? 'Nenhum serviço nesta categoria.'
+                      : 'Nenhum serviço disponível no momento.'
                   }
                 />
               )}
@@ -160,11 +162,8 @@ function HomeContent({ unit }: { unit: Unit }) {
 
             <Section title="Profissionais" action={{ href: '/professionals', label: 'Ver todos' }}>
               {professionals.length ? (
-                <FlatList
-                  contentContainerStyle={{ gap: spacing.md }}
-                  data={professionals}
-                  keyExtractor={(professional) => professional.id}
-                  renderItem={({ item: professional }) => {
+                <View style={{ gap: spacing.md }}>
+                  {professionals.map((professional) => {
                     const open = () =>
                       router.push({
                         pathname: '/professionals/[id]',
@@ -173,6 +172,7 @@ function HomeContent({ unit }: { unit: Unit }) {
 
                     return (
                       <ProfessionalCard
+                        key={professional.id}
                         name={professional.name}
                         bio={professional.bio}
                         fromPriceCents={fromPrice(
@@ -184,16 +184,10 @@ function HomeContent({ unit }: { unit: Unit }) {
                         onBook={open}
                       />
                     );
-                  }}
-                />
+                  })}
+                </View>
               ) : (
-                <Message
-                  text={
-                    search
-                      ? 'Nenhum profissional encontrado.'
-                      : 'Nenhum profissional disponível no momento.'
-                  }
-                />
+                <Message text="Nenhum profissional disponível no momento." />
               )}
             </Section>
           </>
