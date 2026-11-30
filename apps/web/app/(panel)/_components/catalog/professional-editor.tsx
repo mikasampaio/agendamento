@@ -97,6 +97,23 @@ export function ProfessionalEditor({
 
         <Controller
           control={control}
+          name="serviceIds"
+          render={({ field }) => (
+            <MultiSelectField
+              label="Serviços que pode atender"
+              placeholder="Selecione os serviços"
+              emptyMessage="Nenhum serviço ativo. Cadastre ou reative um serviço."
+              options={activeServices}
+              value={field.value}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+              disabled={busy}
+            />
+          )}
+        />
+
+        <Controller
+          control={control}
           name="active"
           render={({ field }) => (
             <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border px-4 py-3">
@@ -115,23 +132,6 @@ export function ProfessionalEditor({
                 className="mt-1"
               />
             </label>
-          )}
-        />
-
-        <Controller
-          control={control}
-          name="serviceIds"
-          render={({ field }) => (
-            <MultiSelectField
-              label="Serviços que pode atender"
-              placeholder="Selecione os serviços"
-              emptyMessage="Nenhum serviço ativo. Cadastre ou reative um serviço."
-              options={activeServices}
-              value={field.value}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
-              disabled={busy}
-            />
           )}
         />
 
