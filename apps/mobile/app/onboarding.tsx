@@ -1,6 +1,6 @@
 import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Image,
   type NativeScrollEvent,
@@ -16,27 +16,28 @@ import { Button } from '../src/components/ui';
 import { markOnboardingSeen } from '../src/lib/onboarding';
 import { color, layout, radius, spacing, typography } from '../src/theme';
 
-// Sem `expo-env.d.ts` versionado, o `require` evita declarar módulos de imagem.
-const photo = require('../assets/images/onboarding.png') as number;
-
-/** Medidas fixas do Figma (13:3): parte visível da foto, deslocamento do recorte e pontos. */
+/** Medidas fixas do Figma (13:3): altura visível da foto e pontos. */
 const PHOTO_HEIGHT = 460;
-const PHOTO_SHIFT = 72;
-const PHOTO_RATIO = 782 / 1173;
 const DOT_SIZE = 8;
 const DOT_ACTIVE_WIDTH = 24;
 const DOT_INACTIVE_OPACITY = 0.35;
+/** Avanço automático do carrossel (ms). */
+const AUTO_ADVANCE = 4000;
 
+// Sem `expo-env.d.ts` versionado, o `require` evita declarar módulos de imagem.
 const slides = [
   {
+    image: require('../assets/images/onboarding_1.png') as number,
     title: 'Cortes clássicos,\nvisual moderno',
     text: 'Escolha o serviço, o profissional e o horário perfeito. Agende em segundos e chegue com hora marcada.',
   },
   {
+    image: require('../assets/images/onboarding_2.png') as number,
     title: 'Seu barbeiro,\nseu horário',
     text: 'Veja os horários livres de cada profissional e marque com quem você já confia — sem ligação, sem espera.',
   },
   {
+    image: require('../assets/images/onboarding_3.png') as number,
     title: 'Chegou, sentou,\ncortou',
     text: 'Confirmação na hora e pagamento direto na barbearia. Mudou o plano? Reagende ou cancele até 2 horas antes.',
   },
@@ -47,9 +48,22 @@ export default function Onboarding() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [page, setPage] = useState(0);
+  const pager = useRef<ScrollView>(null);
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) =>
     setPage(Math.round(event.nativeEvent.contentOffset.x / width));
+
+  // Carrossel automático: avança e volta ao início; o gesto lateral reinicia o relógio via `page`.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const next = (page + 1) % slides.length;
+
+      pager.current?.scrollTo({ x: next * width, animated: true });
+      setPage(next);
+    }, AUTO_ADVANCE);
+
+    return () => clearTimeout(timer);
+  }, [page, width]);
 
   async function finish(next: '/' | '/login') {
     await markOnboardingSeen();
@@ -65,8 +79,9 @@ export default function Onboarding() {
 
       <View style={styles.photo}>
         <Image
-          source={photo}
+          source={slides[page].image}
           style={styles.image}
+          resizeMode="cover"
           accessibilityIgnoresInvertColors
           accessible={false}
         />
@@ -80,6 +95,7 @@ export default function Onboarding() {
       </View>
 
       <ScrollView
+        ref={pager}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
@@ -124,7 +140,7 @@ const styles = StyleSheet.create({
     height: PHOTO_HEIGHT,
     overflow: 'hidden',
   },
-  image: { width: '100%', height: undefined, aspectRatio: PHOTO_RATIO, marginTop: -PHOTO_SHIFT },
+  image: { width: '100%', height: '100%' },
   // Degradê do Figma: transparente até ~74% da área visível, depois o verde do fundo.
   fade: {
     ...StyleSheet.absoluteFillObject,
