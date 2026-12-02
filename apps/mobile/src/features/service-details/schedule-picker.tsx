@@ -15,6 +15,8 @@ export function SchedulePicker({
   date,
   startAt,
   slots,
+  dateLabel,
+  timeLabel,
   onChooseDate,
   onChooseTime,
   onRetry,
@@ -23,17 +25,26 @@ export function SchedulePicker({
   date?: string;
   startAt: string | null;
   slots: UseQueryResult<Availability>;
+  /** Com rótulos por seção ("Escolha a data"/"Escolha o horário"), substitui o título único. */
+  dateLabel?: string;
+  timeLabel?: string;
   onChooseDate: (date: string) => void;
   onChooseTime: (startAt: string) => void;
   onRetry: () => void;
 }) {
   return (
     <View style={styles.section}>
-      <View style={styles.heading}>
-        <Text accessibilityRole="header" style={[typography.h3, styles.primary]}>
-          Data e horário
+      {dateLabel ? (
+        <Text accessibilityRole="header" style={[typography.h4, styles.label]}>
+          {dateLabel}
         </Text>
-      </View>
+      ) : (
+        <View style={styles.heading}>
+          <Text accessibilityRole="header" style={[typography.h3, styles.primary]}>
+            Data e horário
+          </Text>
+        </View>
+      )}
 
       <ScrollView
         horizontal
@@ -59,6 +70,12 @@ export function SchedulePicker({
           </Fragment>
         ))}
       </ScrollView>
+
+      {timeLabel && (
+        <Text accessibilityRole="header" style={[typography.h4, styles.label]}>
+          {timeLabel}
+        </Text>
+      )}
 
       {slots.isPending && <ActivityIndicator accessibilityLabel="Carregando horários" />}
 
@@ -94,6 +111,7 @@ export function SchedulePicker({
 const styles = StyleSheet.create({
   section: { gap: spacing.md },
   heading: { gap: spacing['2xs'] },
+  label: { color: color.text.primary },
   primary: { color: color.text.primary },
   bleed: { marginHorizontal: -layout.screenMargin },
   dates: { gap: spacing.lg, paddingHorizontal: layout.screenMargin, alignItems: 'center' },

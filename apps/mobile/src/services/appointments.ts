@@ -1,3 +1,4 @@
+import type { Availability } from './catalog';
 import { ApiError, type SessionClient } from './session-client';
 
 export type AppointmentRequest = {
@@ -150,6 +151,11 @@ export function listAppointments(client: AuthenticatedClient, scope: 'upcoming' 
 
 export function appointmentDetail(client: AuthenticatedClient, id: string) {
   return client.request<Appointment>(`/appointments/${id}`);
+}
+
+/** Horários livres para reagendar a reserva numa data civil da unidade. */
+export function rescheduleSlots(client: AuthenticatedClient, id: string, date: string) {
+  return client.request<Availability>(`/appointments/${id}/slots?date=${encodeURIComponent(date)}`);
 }
 
 type AppointmentChange = {

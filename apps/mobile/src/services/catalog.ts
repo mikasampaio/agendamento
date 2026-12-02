@@ -113,6 +113,11 @@ export async function getServiceDetails(unitId: number, serviceId: string, signa
   return { service, professionals, policy };
 }
 
+/** Política de agenda (hoje e data máxima) da unidade, no fuso dela. */
+export function getPolicy(unitId: number, signal?: AbortSignal) {
+  return availabilityRequest<AvailabilityPolicy>(`policy?unitId=${unitId}`, signal);
+}
+
 /** Horários livres de um profissional para o serviço numa data civil da unidade. */
 export function getSlots(
   params: { serviceId: string; professionalId: string; date: string },
