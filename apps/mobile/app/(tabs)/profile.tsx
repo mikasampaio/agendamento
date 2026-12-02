@@ -1,28 +1,31 @@
-import { Link, router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
-import { BOTTOM_NAV_SPACE, Button, Field, Loading, Message, Screen } from '../../src/components/ui';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BOTTOM_NAV_SPACE, Button, Loading, Message, Screen } from '../../src/components/ui';
+import { ProfileMenu } from '../../src/features/profile';
 import { useTask } from '../../src/hooks';
 import { useSession } from '../../src/session';
+import { color, layout, spacing, typography } from '../../src/theme';
 
 export default function Profile() {
+  const insets = useSafeAreaInsets();
   const { user, status, client, message } = useSession();
   const task = useTask();
-  const profileId = useRef<string | null>(null);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
+  const redirected = useRef(false);
 
-  useEffect(() => {
-    if (user && profileId.current !== user.id) {
-      profileId.current = user.id;
-      setName(user.name);
-      setPhone(user.phone);
-    } else if (status === 'anonymous') {
-      profileId.current = null;
-      setName('');
-      setPhone('');
-    }
-  }, [user, status]);
+  // Deslogado: empilha o login (push, não `Redirect`) para o voltar nativo retornar à aba.
+  // O ref evita reempilhar ao voltar; zera quando a sessão volta a ser válida. Igual em reservas.
+  useFocusEffect(
+    useCallback(() => {
+      if (status === 'anonymous' && !redirected.current) {
+        redirected.current = true;
+        router.push('/login');
+      }
+
+      if (status === 'authenticated') redirected.current = false;
+    }, [status]),
+  );
 
   if (status === 'loading') return <Loading />;
 
@@ -35,8 +38,6 @@ export default function Profile() {
       </Screen>
     );
 
-  // Portão na própria aba (não um `Redirect` que substitui a pilha): o voltar nativo retorna à
-  // aba inicial em vez de sair do app, e o login é empilhado por cima. Igual à aba de reservas.
   if (!user)
     return (
       <Screen title="Meu perfil">
@@ -46,42 +47,35 @@ export default function Profile() {
     );
 
   return (
-    <Screen title="Meu perfil">
-      <Link href="/">Catálogo e estabelecimento</Link>
-      <Message text={user.email} />
-      <Field
-        label="Nome"
-        value={name}
-        onChangeText={setName}
-        autoCapitalize="words"
-        maxLength={100}
-      />
-      <Field
-        label="Telefone"
-        value={phone}
-        onChangeText={setPhone}
-        keyboardType="phone-pad"
-        maxLength={25}
-      />
-      <Button
-        title={task.busy ? 'Salvando…' : 'Salvar perfil'}
-        disabled={task.busy}
-        onPress={() =>
-          void task.run(async () => {
-            await client.updateProfile(name, phone);
-            task.setMessage('Perfil atualizado.');
-          })
-        }
-      />
-      <Message text={task.message} />
-      <Button
-        title="Sair"
-        disabled={task.busy}
-        onPress={() => void task.run(() => client.logout())}
-      />
+    <View style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + BOTTOM_NAV_SPACE },
+        ]}
+      >
+        <Text accessibilityRole="header" style={[typography.displaySm, styles.primary]}>
+          Meu perfil
+        </Text>
 
-      {/* Reserva o espaço da pílula flutuante das abas sobre o conteúdo. */}
-      <View style={{ height: BOTTOM_NAV_SPACE }} />
-    </Screen>
+        <ProfileMenu
+          name={user.name}
+          email={user.email}
+          busy={task.busy}
+          onEdit={() => router.push('/profile/edit')}
+          onReservas={() => router.navigate('/appointments')}
+          onUnit={() => router.push('/units')}
+          onLogout={() => void task.run(() => client.logout())}
+        />
+
+        <Message text={task.message} />
+      </ScrollView>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: color.bg.default },
+  content: { flexGrow: 1, gap: spacing.xl, paddingHorizontal: layout.screenMargin },
+  primary: { color: color.text.primary },
+});

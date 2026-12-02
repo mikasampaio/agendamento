@@ -1,5 +1,5 @@
 import { type Href, router, usePathname } from 'expo-router';
-import { Calendar, Clock, House, type LucideIcon, User } from 'lucide-react-native';
+import { Clock, House, type LucideIcon, User } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { color, spacing } from '../../theme';
@@ -9,8 +9,6 @@ const ICON_NAV = 24;
 
 const navTabs: { key: string; label: string; icon: LucideIcon; href?: Href }[] = [
   { key: 'home', label: 'Início', icon: House, href: '/' },
-  // shortcut: Agendar ainda sem destino definido; fica desabilitada até o fluxo ser decidido.
-  { key: 'book', label: 'Agendar', icon: Calendar },
   { key: 'appointments', label: 'Reservas', icon: Clock, href: '/appointments' },
   { key: 'profile', label: 'Perfil', icon: User, href: '/profile' },
 ];

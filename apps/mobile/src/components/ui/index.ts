@@ -9,6 +9,7 @@ export { goBack } from './go-back';
 export { Grid } from './grid';
 export { IconButton } from './icon-button';
 export { Loading } from './loading';
+export { MenuRow } from './menu-row';
 export { Message } from './message';
 export { PasswordField } from './password-field';
 export { SaveButton } from './save-button';

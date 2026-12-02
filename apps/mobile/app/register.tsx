@@ -3,12 +3,15 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AuthLayout, Button, Field, goBack, Message, PasswordField } from '../src/components/ui';
 import { useTask } from '../src/hooks';
+import { maskPhone } from '../src/lib/phone';
 import { useSession } from '../src/session';
 import { color, spacing, typography } from '../src/theme';
 
 const BACK_ICON_SIZE = 24;
-// Regra da API (`auth.schemas.ts`); o Figma cita 8, mas a API exige 12.
-const MIN_PASSWORD = 12;
+// Regra da API (`auth.schemas.ts`), alinhada ao Figma.
+const MIN_PASSWORD = 8;
+// "(16) 99999-9999": DDD + 9 dígitos já mascarados.
+const PHONE_MAX_LENGTH = 15;
 
 /** Criar conta (13:70): cadastro público sempre como cliente; entra logo em seguida. */
 export default function Register() {
@@ -63,9 +66,9 @@ export default function Register() {
           placeholder="(16) 99999-9999"
           keyboardType="phone-pad"
           autoComplete="tel"
-          maxLength={25}
+          maxLength={PHONE_MAX_LENGTH}
           value={phone}
-          onChangeText={setPhone}
+          onChangeText={(text) => setPhone(maskPhone(text))}
         />
         <PasswordField
           hint={`Mínimo de ${MIN_PASSWORD} caracteres`}

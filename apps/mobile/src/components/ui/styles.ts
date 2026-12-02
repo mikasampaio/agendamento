@@ -18,6 +18,14 @@ export const styles = StyleSheet.create({
   sectionTitle: { color: color.text.primary },
   sectionLink: { color: color.text.brand },
   title: { ...typography.h2, color: color.text.primary },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.lg,
+  },
+  menuRowPressed: { backgroundColor: color.bg.muted },
   authScreen: { flex: 1, backgroundColor: color.bg.default },
   authContent: { flexGrow: 1, gap: spacing.xl, paddingHorizontal: layout.screenMargin },
   authSpacer: { flex: 1 },
@@ -109,10 +117,12 @@ export const styles = StyleSheet.create({
     backgroundColor: color.bg.muted,
   },
   searchInput: {
-    ...typography.bodyMd,
+    fontFamily: typography.bodyMd.fontFamily,
+    fontSize: typography.bodyMd.fontSize,
     flex: 1,
     padding: 0,
-    // Android: sem o padding de fonte, o placeholder centraliza junto do ícone (evita desalinhamento).
+    // Campo de uma linha: sem lineHeight e sem padding de fonte o texto centraliza no campo
+    // (lineHeight da escala empurrava o texto para o topo).
     includeFontPadding: false,
     textAlignVertical: 'center',
     color: color.text.primary,
