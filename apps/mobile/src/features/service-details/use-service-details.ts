@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useBooking, useCatalogQuery } from '../../hooks';
 import { civilDays } from '../../lib/dates';
 import { priceOn } from '../../lib/promotions';
@@ -19,6 +19,7 @@ export function useServiceDetails(unit: Unit) {
   const [professionalChoice, setProfessionalChoice] = useState(professionalId ?? null);
   const [dateChoice, setDateChoice] = useState<string | null>(null);
   const [startChoice, setStartChoice] = useState<string | null>(null);
+  const [skipToday, setSkipToday] = useState(false);
 
   const query = useCatalogQuery(`service-${id}?unitId=${unit.id}`, (signal) =>
     getServiceDetails(unit.id, id, signal),
@@ -44,15 +45,24 @@ export function useServiceDetails(unit: Unit) {
   );
   const weekdayOf = (civilDate: string) => new Date(`${civilDate}T00:00:00Z`).getUTCDay();
 
+  const today = query.data?.policy.today;
+
+  // Hoje fica indisponível quando o profissional não atende no dia ou quando já não há horários
+  // (a janela mínima de 60 min passou): a API devolve lista vazia e marcamos `skipToday`.
   const days = (
     query.data ? civilDays(query.data.policy.today, query.data.policy.maximumDate) : []
-  ).map((day) => ({ ...day, disabled: !!schedule.data && !openWeekdays.has(weekdayOf(day.date)) }));
+  ).map((day) => ({
+    ...day,
+    disabled:
+      (!!schedule.data && !openWeekdays.has(weekdayOf(day.date))) ||
+      (skipToday && day.date === today),
+  }));
 
-  // Padrão: primeiro dia atendido (pula hoje fechado); a escolha do cliente prevalece, salvo quando
-  // ela cai num dia que o profissional selecionado não atende.
+  // Padrão: primeiro dia atendido (pula hoje fechado ou sem horários); a escolha do cliente
+  // prevalece, salvo quando cai num dia que o profissional selecionado não atende.
   const firstOpenDate = days.find((day) => !day.disabled)?.date;
   const chosenOpen = dateChoice && !days.find((day) => day.date === dateChoice)?.disabled;
-  const date = (chosenOpen ? dateChoice : firstOpenDate) ?? query.data?.policy.today;
+  const date = (chosenOpen ? dateChoice : firstOpenDate) ?? today;
 
   const slots = useQuery({
     queryKey: ['slots', id, professional?.id, date],
@@ -62,6 +72,12 @@ export function useServiceDetails(unit: Unit) {
     queryFn: ({ signal }) =>
       getSlots({ serviceId: id, professionalId: professional?.id ?? '', date: date ?? '' }, signal),
   });
+
+  // Hoje atende no expediente mas voltou sem horários: desabilita o dia e deixa o padrão pular
+  // para o próximo aberto. Só vale para hoje; dias futuros vazios mantêm a mensagem.
+  useEffect(() => {
+    if (date === today && slots.data && !slots.data.slots.length) setSkipToday(true);
+  }, [date, today, slots.data]);
 
   // Pré-seleciona o primeiro horário livre; a escolha explícita do cliente prevalece.
   const startAt = startChoice ?? slots.data?.slots[0]?.startAt ?? null;
@@ -82,6 +98,7 @@ export function useServiceDetails(unit: Unit) {
   const onChooseProfessional = (choice: string) => {
     setProfessionalChoice(choice);
     setStartChoice(null);
+    setSkipToday(false);
   };
 
   const onChooseDate = (choice: string) => {
