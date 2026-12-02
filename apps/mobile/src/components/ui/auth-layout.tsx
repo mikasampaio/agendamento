@@ -1,6 +1,6 @@
 import { type Href, router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { color, spacing, typography } from '../../theme';
 import { styles } from './styles';
@@ -27,7 +27,9 @@ export function AuthLayout({
   return (
     <KeyboardAvoidingView
       style={styles.authScreen}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      // `padding` nas duas plataformas: com edge-to-edge (Android) o teclado cobre o conteúdo
+      // sem isso, e os campos ficam atrás dele.
+      behavior="padding"
     >
       <ScrollView
         keyboardShouldPersistTaps="handled"
