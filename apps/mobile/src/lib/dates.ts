@@ -34,6 +34,21 @@ export function longDate(civilDate: string) {
   return `${LONG_WEEKDAYS[date.getUTCDay()]}, ${date.getUTCDate()} de ${LONG_MONTHS[date.getUTCMonth()]}`;
 }
 
+const WEEKDAY_NAMES = [
+  'Domingo',
+  'Segunda-feira',
+  'Terça-feira',
+  'Quarta-feira',
+  'Quinta-feira',
+  'Sexta-feira',
+  'Sábado',
+];
+
+/** "Segunda-feira" a partir da data civil, sem usar o fuso do aparelho. */
+export function weekdayName(civilDate: string) {
+  return WEEKDAY_NAMES[civil(civilDate).getUTCDay()];
+}
+
 /** Dias civis de `from` a `to`, inclusivos, com o rótulo do Chip Data ("SEG", "16") e o mês ("nov"). */
 export function civilDays(from: string, to: string) {
   const days: { date: string; weekday: string; day: string; month: string }[] = [];

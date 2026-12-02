@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { civilDays, endTime, longDate, shortDate } from './dates';
+import { civilDays, endTime, longDate, shortDate, weekdayName } from './dates';
 
 test('shortDate formata a data civil sem depender do fuso do processo', () => {
   assert.equal(shortDate('2026-11-16'), 'Seg, 16 nov');
@@ -11,6 +11,12 @@ test('shortDate formata a data civil sem depender do fuso do processo', () => {
 test('longDate escreve dia da semana e mês por extenso', () => {
   assert.equal(longDate('2026-11-16'), 'Segunda, 16 de novembro');
   assert.equal(longDate('2027-03-06'), 'Sábado, 6 de março');
+});
+
+test('weekdayName usa o dia da semana por extenso com "-feira" quando há', () => {
+  assert.equal(weekdayName('2026-11-16'), 'Segunda-feira');
+  assert.equal(weekdayName('2026-11-21'), 'Sábado');
+  assert.equal(weekdayName('2027-01-03'), 'Domingo');
 });
 
 test('civilDays inclui as duas pontas e atravessa a virada do mês', () => {
