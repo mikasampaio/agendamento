@@ -1,6 +1,6 @@
 import { type StyleProp, Text, type TextStyle } from 'react-native';
 import { money } from '../services/catalog';
-import { color, fontFamily } from '../theme';
+import { color, typography } from '../theme';
 
 /** Preço com promoção: original riscado + valor com desconto. Leitores de tela ouvem "De … por …". */
 export function Price({
@@ -27,12 +27,18 @@ export function Price({
       style={style}
       accessibilityLabel={`De ${money(listPriceCents)} por ${money(priceCents)}${suffix}`}
     >
-      <Text style={{ textDecorationLine: 'line-through', color: color.text.muted }}>
+      <Text
+        style={{
+          textDecorationLine: 'line-through',
+          color: color.text.muted,
+          // Valor cortado menor que o promocional, independentemente do tamanho do pai.
+          fontSize: typography.bodyXs.fontSize,
+          lineHeight: typography.bodyXs.lineHeight,
+        }}
+      >
         {money(listPriceCents)}
       </Text>{' '}
-      <Text style={{ fontFamily: fontFamily.bold, color: color.text.brand }}>
-        {money(priceCents)}
-      </Text>
+      <Text style={{ color: color.text.brand }}>{money(priceCents)}</Text>
       {suffix}
     </Text>
   );

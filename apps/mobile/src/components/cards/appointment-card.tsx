@@ -40,11 +40,12 @@ export function AppointmentCard({
     );
 
   return (
-    <View style={[styles.appointment, { gap: history ? spacing.md : spacing.lg }]}>
+    <View style={[styles.appointment, { gap: spacing.xl }]}>
       <View style={styles.between}>
         {history && <StatusBadge status={appointment.status} />}
         <Text style={[typography.labelMd, styles.primary]}>{when}</Text>
       </View>
+
       <View style={styles.appointmentBody}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{initials(appointment.professional.name)}</Text>
@@ -61,6 +62,7 @@ export function AppointmentCard({
           {money(appointment.service.priceCents)}
         </Text>
       </View>
+
       {actions}
     </View>
   );

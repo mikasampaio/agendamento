@@ -42,7 +42,7 @@ export function ServiceTile({
             <Price
               listPriceCents={listPriceCents}
               priceCents={priceCents}
-              style={[typography.h4, styles.primary]}
+              style={[typography.h4, styles.primary, styles.tilePrice]}
             />
             <RoundIcon icon={Plus} size={ROUND_MD} iconSize={ICON_MD} />
           </View>

@@ -49,7 +49,7 @@ export function ServiceCard({
             <Price
               listPriceCents={listPriceCents}
               priceCents={priceCents}
-              style={[typography.labelMd, styles.brand]}
+              style={[typography.labelLg, styles.brand]}
             />
 
             <RoundIcon icon={Plus} size={ROUND_SM} iconSize={ICON_SM} />

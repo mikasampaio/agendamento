@@ -74,15 +74,24 @@ export const styles = StyleSheet.create({
     backgroundColor: color.action.primary,
   },
   tile: {
-    padding: spacing.sm,
+    paddingTop: spacing.xs + spacing['2xs'],
+    paddingHorizontal: spacing.xs + spacing['2xs'],
+    paddingBottom: spacing.md,
     borderRadius: radius.lg,
     backgroundColor: color.bg.surface,
     ...shadow.sm,
   },
   tileContent: { gap: spacing.md },
   tilePhoto: { height: TILE_PHOTO_HEIGHT },
-  tileInfo: { gap: spacing.xs },
-  tileFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  tileInfo: { gap: spacing.xs, paddingHorizontal: spacing.xs },
+  tileFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  // Preço encolhe e quebra no espaço (original acima, promocional abaixo) sem estourar o card.
+  tilePrice: { flexShrink: 1 },
   saveTile: { position: 'absolute', top: spacing.lg, right: spacing.lg },
   row: {
     flexDirection: 'row',
