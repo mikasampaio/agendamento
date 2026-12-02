@@ -1,4 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
+import { CalendarPlus } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -20,7 +21,7 @@ import {
   recoverAppointmentChange,
 } from '../../src/services/appointments';
 import { useSession } from '../../src/session';
-import { color, layout, spacing, typography } from '../../src/theme';
+import { color, layout, radius, spacing, typography } from '../../src/theme';
 
 type Scope = 'upcoming' | 'history';
 
@@ -46,6 +47,7 @@ export default function Appointments() {
   const [pendingChange, setPendingChange] = useState(false);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
+  const redirected = useRef(false);
 
   const load = useCallback(
     async (clearMessage = true) => {
@@ -96,12 +98,21 @@ export default function Appointments() {
 
   useFocusEffect(
     useCallback(() => {
+      // Deslogado: empilha o login (push, não `Redirect`) para o voltar nativo retornar à aba.
+      // O ref evita reempilhar ao voltar; zera quando a sessão volta a ser válida. Igual no perfil.
+      if (status === 'anonymous' && !redirected.current) {
+        redirected.current = true;
+        router.push('/login');
+      }
+
+      if (status === 'authenticated') redirected.current = false;
+
       void load();
 
       return () => {
         sequence.current++;
       };
-    }, [load]),
+    }, [load, status]),
   );
 
   async function recover(change = false) {
@@ -215,11 +226,22 @@ export default function Appointments() {
         {loaded && scope === 'upcoming' && (
           <>
             {!next && (
-              <View style={styles.notice}>
-                <Text style={[typography.bodyMd, styles.secondary]}>
-                  Você não tem reservas futuras.
-                </Text>
-                <Button title="Agendar um serviço" onPress={() => router.navigate('/')} />
+              <View style={styles.empty}>
+                <View style={styles.emptyIcon}>
+                  <CalendarPlus size={28} color={color.text.brand} />
+                </View>
+                <View style={styles.emptyText}>
+                  <Text style={[typography.h3, styles.primary]}>Nenhuma reserva por aqui</Text>
+                  <Text style={[typography.bodyMd, styles.emptyBody]}>
+                    Que tal marcar seu próximo corte? Escolha o serviço, o profissional e o horário
+                    em segundos.
+                  </Text>
+                </View>
+                <Button
+                  title="Agendar um serviço"
+                  onPress={() => router.navigate('/')}
+                  style={styles.emptyButton}
+                />
               </View>
             )}
             {next && (
@@ -283,4 +305,22 @@ const styles = StyleSheet.create({
   secondary: { color: color.text.secondary },
   muted: { color: color.text.muted },
   notice: { gap: spacing.md },
+  empty: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: spacing.xl,
+    paddingVertical: spacing['3xl'],
+  },
+  emptyIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: radius.full,
+    backgroundColor: color.bg.brandSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyText: { alignItems: 'center', gap: spacing.xs },
+  emptyBody: { color: color.text.secondary, textAlign: 'center' },
+  emptyButton: { alignSelf: 'stretch' },
 });
