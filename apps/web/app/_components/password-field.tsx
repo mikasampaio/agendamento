@@ -27,7 +27,7 @@ export function PasswordField({
           type={visible ? 'text' : 'password'}
           autoComplete={newPassword ? 'new-password' : 'current-password'}
           required
-          minLength={newPassword ? 12 : undefined}
+          minLength={newPassword ? 8 : undefined}
           maxLength={128}
           placeholder={newPassword ? 'Digite uma nova senha' : 'Digite sua senha'}
           aria-describedby={newPassword ? `${id}-help` : undefined}
@@ -41,7 +41,7 @@ export function PasswordField({
           <Icon name="eye" />
         </Button>
       </div>
-      {newPassword && <small id={`${id}-help`}>De 12 a 128 caracteres.</small>}
+      {newPassword && <small id={`${id}-help`}>De 8 a 128 caracteres.</small>}
     </div>
   );
 }

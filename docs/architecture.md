@@ -414,7 +414,9 @@ A mudança atravessa banco, todas as rotas, autorização e os dois clientes. O 
 
 - **Layout (13:25, 13:70):** `AuthLayout` reúne rolagem com teclado e o rodapé que troca entre as duas telas. O `Field` passou a seguir o Input do Figma (pill, rótulo Label/SM, ajuda opcional) em todas as telas; `PasswordField` traz cadeado e mostrar/ocultar senha.
 - **Depois de entrar ou criar a conta:** o app volta para a tela que pediu o login (por exemplo, confirmar a reserva) ou, sem histórico, para o início.
-- **Senha:** a ajuda diz "Mínimo de 12 caracteres", a regra da API; o Figma cita 8.
+- **Senha:** mínimo de 8 caracteres, a regra da API, alinhada ao Figma (30/11/2026; antes a API exigia 12). Vale para cadastro e troca de senha (`auth.schemas.ts`), refletida no app, no painel e no `openapi.json`.
+- **Teclado (Android):** `AuthLayout` usa `KeyboardAvoidingView` com `behavior="padding"` nas duas plataformas. Com edge-to-edge o Android não reduz a janela ao abrir o teclado, então sem isso os campos ficavam atrás dele (30/11/2026).
+- **Telefone:** o campo de celular usa máscara progressiva `(DD) 99999-9999` (`src/lib/phone.ts`), no mesmo formato do painel; a API continua validando dígitos (8 a 15).
 - **Fora do domínio:** "Lembrar de mim" mudaria a política de sessão de `docs/session.md` (o refresh já fica no SecureStore), e o aceite de termos depende de termos de uso que não existem. Os dois checkboxes não foram implementados.
 
 ### Categorias de serviço (autorizado em 28/11/2026)

@@ -14,8 +14,8 @@ import { useSession } from '../src/session';
 import { color, spacing, typography } from '../src/theme';
 
 const TOKEN_LENGTH = 64;
-// Regra da API (auth.schemas.ts): mínimo de 12 caracteres; o mockup do Figma cita 8.
-const MIN_PASSWORD = 12;
+// Regra da API (auth.schemas.ts), alinhada ao Figma.
+const MIN_PASSWORD = 8;
 
 /** Definir nova senha (77:2) com sucesso "Senha redefinida" (78:166). */
 export default function Reset() {

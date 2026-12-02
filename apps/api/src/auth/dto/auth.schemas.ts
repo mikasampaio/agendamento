@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 const email = z.string().trim().toLowerCase().email().max(254);
-const password = z.string().min(12, 'Use pelo menos 12 caracteres.').max(128);
+const password = z.string().min(8, 'Use pelo menos 8 caracteres.').max(128);
 const profile = {
   name: z.string().trim().min(2).max(100),
   phone: z
