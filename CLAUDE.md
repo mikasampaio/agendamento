@@ -1,4 +1,4 @@
-# Barbearia Aurora
+# BARBR
 
 Monorepo de portfólio: rede fictícia de barbearias **da mesma marca** com várias unidades (não é marketplace). App cliente Expo/React Native, painel Next.js, API NestJS e PostgreSQL/Prisma.
 

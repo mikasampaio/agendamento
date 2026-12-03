@@ -1,4 +1,4 @@
-# Barbearia Aurora
+# BARBR
 
 **Agendamento para barbearias: app do cliente, painel de gestão e API com as regras centralizadas.**
 

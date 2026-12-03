@@ -19,7 +19,7 @@ export async function seedCatalog(db: PrismaClient) {
       update: {},
       create: {
         id: SEED_UNIT_ID,
-        name: 'Barbearia Aurora',
+        name: 'BARBR — Aurora',
         address: 'Rua das Palmeiras, 120 — Centro, São Paulo/SP — CEP 01001-000',
         postalCode: '01001000',
         street: 'Rua das Palmeiras',
