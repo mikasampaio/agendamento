@@ -1,8 +1,8 @@
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Text } from 'react-native';
+import { Text, View } from 'react-native';
 import { Price } from '../../src/components/price';
-import { Button, Message, Screen } from '../../src/components/ui';
+import { Button, Message, Screen, Skeleton } from '../../src/components/ui';
 import {
   type AppointmentRequest,
   createAppointment,
@@ -11,6 +11,7 @@ import {
 import { getSlots, type Pricing, publicRequest, type Selection } from '../../src/services/catalog';
 import { ApiError } from '../../src/services/session-client';
 import { useSession } from '../../src/session';
+import { spacing } from '../../src/theme';
 import { useUnits } from '../../src/units';
 
 export default function AppointmentReview() {
@@ -162,7 +163,19 @@ export default function AppointmentReview() {
           <Button title="Verificar sessão novamente" onPress={() => void client.restore()} />
         </>
       )}
-      {loading && <ActivityIndicator accessibilityLabel="Carregando revisão" />}
+      {loading && (
+        <View
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel="Carregando revisão"
+          style={{ gap: spacing.md }}
+        >
+          <Skeleton height={22} width="70%" />
+          <Skeleton height={14} width="55%" />
+          <Skeleton height={14} width="60%" />
+          <Skeleton height={14} width="40%" />
+        </View>
+      )}
       {!loading && !selection && (
         <Button title="Tentar carregar revisão novamente" onPress={() => void loadSelection()} />
       )}

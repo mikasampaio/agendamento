@@ -1,15 +1,9 @@
 import { router } from 'expo-router';
-import {
-  ActivityIndicator,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ProfessionalCardSkeleton } from '../../src/components/cards';
 import { RetryNotice } from '../../src/components/retry-notice';
-import { goBack, IconButton, SearchInput } from '../../src/components/ui';
+import { goBack, Grid, IconButton, SearchInput } from '../../src/components/ui';
 import { ProfessionalsGrid, useProfessionals } from '../../src/features/professionals';
 import { color, layout, spacing, typography } from '../../src/theme';
 import { type Unit, UnitGate } from '../../src/units';
@@ -57,7 +51,18 @@ function ProfessionalsContent({ unit }: { unit: Unit }) {
         />
 
         {professionals.query.isPending && (
-          <ActivityIndicator accessibilityLabel="Carregando profissionais" />
+          <View
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel="Carregando profissionais"
+          >
+            <Grid
+              items={[0, 1, 2, 3]}
+              keyOf={(item) => String(item)}
+              render={() => <ProfessionalCardSkeleton />}
+              gap={spacing.sm}
+            />
+          </View>
         )}
 
         {professionals.query.isError && (

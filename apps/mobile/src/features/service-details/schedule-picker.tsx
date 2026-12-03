@@ -1,11 +1,11 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { Fragment } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { RetryNotice } from '../../components/retry-notice';
-import { Chip, DateChip, Message } from '../../components/ui';
+import { Chip, DateChip, Message, Skeleton } from '../../components/ui';
 import { shortDate } from '../../lib/dates';
 import type { Availability } from '../../services/catalog';
-import { color, layout, spacing, typography } from '../../theme';
+import { color, layout, radius, spacing, typography } from '../../theme';
 
 type Day = { date: string; weekday: string; day: string; month: string; disabled?: boolean };
 
@@ -77,7 +77,18 @@ export function SchedulePicker({
         </Text>
       )}
 
-      {slots.isPending && <ActivityIndicator accessibilityLabel="Carregando horários" />}
+      {slots.isPending && (
+        <View
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel="Carregando horários"
+          style={styles.slotsLoading}
+        >
+          {[0, 1, 2, 3, 4].map((item) => (
+            <Skeleton key={item} height={40} width={72} round={radius.full} />
+          ))}
+        </View>
+      )}
 
       {slots.isError && (
         <RetryNotice message={slots.error.message} disabled={slots.isFetching} onRetry={onRetry} />
@@ -118,4 +129,5 @@ const styles = StyleSheet.create({
   month: { justifyContent: 'center' },
   monthText: { color: color.text.muted, textTransform: 'uppercase' },
   times: { gap: spacing.sm + spacing['2xs'], paddingHorizontal: layout.screenMargin },
+  slotsLoading: { flexDirection: 'row', gap: spacing.sm + spacing['2xs'] },
 });

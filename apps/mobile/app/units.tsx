@@ -1,13 +1,6 @@
-import {
-  ActivityIndicator,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { UnitRow } from '../src/components/cards';
+import { UnitRow, UnitRowSkeleton } from '../src/components/cards';
 import { Button, goBack, IconButton, Message } from '../src/components/ui';
 import { color, layout, spacing, typography } from '../src/theme';
 import { useUnits } from '../src/units';
@@ -50,7 +43,18 @@ export default function Units() {
           </View>
         </View>
 
-        {query.isPending && <ActivityIndicator accessibilityLabel="Carregando unidades" />}
+        {query.isPending && (
+          <View
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel="Carregando unidades"
+            style={styles.list}
+          >
+            {[0, 1, 2].map((item) => (
+              <UnitRowSkeleton key={item} />
+            ))}
+          </View>
+        )}
 
         {query.isError && (
           <View style={styles.notice}>

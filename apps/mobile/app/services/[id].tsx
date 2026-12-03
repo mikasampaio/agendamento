@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ServiceRowSkeleton } from '../../src/components/cards';
 import { RetryNotice } from '../../src/components/retry-notice';
-import { goBack, IconButton } from '../../src/components/ui';
+import { goBack, IconButton, Skeleton } from '../../src/components/ui';
 import {
   BookingBar,
   ProfessionalPicker,
@@ -32,7 +33,20 @@ function ServiceContent({ unit }: { unit: Unit }) {
       <ScrollView contentContainerStyle={{ paddingBottom: barHeight + spacing.xl }}>
         <View style={styles.hero} />
         <View style={styles.panel}>
-          {details.query.isPending && <ActivityIndicator accessibilityLabel="Carregando serviço" />}
+          {details.query.isPending && (
+            <View
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityLabel="Carregando serviço"
+              style={styles.loading}
+            >
+              <Skeleton height={26} width="70%" />
+              <Skeleton height={14} width="95%" />
+              <Skeleton height={14} width="55%" />
+              <ServiceRowSkeleton />
+              <ServiceRowSkeleton />
+            </View>
+          )}
 
           {details.query.isError && (
             <RetryNotice
@@ -99,6 +113,7 @@ function ServiceContent({ unit }: { unit: Unit }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.default },
+  loading: { gap: spacing.lg },
   hero: { height: HERO_HEIGHT, backgroundColor: color.bg.muted },
   panel: {
     marginTop: -PANEL_OVERLAP,

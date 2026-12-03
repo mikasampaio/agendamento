@@ -17,6 +17,7 @@ export { Screen } from './screen';
 export { SearchInput } from './search-input';
 export { Section } from './section';
 export { Segmented } from './segmented';
+export { Skeleton } from './skeleton';
 export { Sheet } from './sheet';
 export { StatusBadge } from './status-badge';
 export { BOTTOM_NAV_SPACE } from './styles';

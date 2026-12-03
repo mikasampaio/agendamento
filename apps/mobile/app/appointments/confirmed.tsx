@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Calendar, MapPin } from 'lucide-react-native';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Confirmado from '../../assets/shapes/confirmado.svg';
-import { Button, Message } from '../../src/components/ui';
+import { Button, Message, Skeleton } from '../../src/components/ui';
 import { endTime, longDate } from '../../src/lib/dates';
 import { firstName } from '../../src/lib/text';
 import { appointmentDetail } from '../../src/services/appointments';
@@ -52,7 +52,15 @@ export default function AppointmentConfirmed() {
         </View>
 
         {query.isPending && status === 'authenticated' && (
-          <ActivityIndicator accessibilityLabel="Carregando reserva" />
+          <View
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel="Carregando reserva"
+            style={styles.card}
+          >
+            <Skeleton height={20} width="85%" />
+            <Skeleton height={20} width="70%" />
+          </View>
         )}
 
         {query.isError && (

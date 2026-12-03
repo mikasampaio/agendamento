@@ -1,8 +1,9 @@
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CategoryFilter } from '../src/components/category-filter';
 import { RetryNotice } from '../src/components/retry-notice';
 import { goBack, IconButton, SearchInput } from '../src/components/ui';
+import { CatalogSkeleton } from '../src/features/home';
 import { SearchResults, useSearch } from '../src/features/search';
 import { color, layout, spacing } from '../src/theme';
 import { type Unit, UnitGate } from '../src/units';
@@ -54,7 +55,7 @@ function SearchContent({ unit }: { unit: Unit }) {
           />
         )}
 
-        {query.isPending && <ActivityIndicator accessibilityLabel="Carregando catálogo" />}
+        {query.isPending && <CatalogSkeleton />}
 
         {query.isError && (
           <RetryNotice

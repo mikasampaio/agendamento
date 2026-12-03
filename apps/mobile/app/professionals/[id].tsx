@@ -1,7 +1,8 @@
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ServiceRowSkeleton } from '../../src/components/cards';
 import { RetryNotice } from '../../src/components/retry-notice';
-import { goBack, IconButton, SaveButton, Tabs } from '../../src/components/ui';
+import { goBack, IconButton, SaveButton, Skeleton, Tabs } from '../../src/components/ui';
 import {
   ProfessionalBookingBar,
   ProfessionalGallery,
@@ -11,7 +12,7 @@ import {
   type ProfessionalTab,
   useProfessionalDetails,
 } from '../../src/features/professional-details';
-import { color, layout, spacing, typography } from '../../src/theme';
+import { color, layout, radius, spacing, typography } from '../../src/theme';
 import { type Unit, UnitGate } from '../../src/units';
 
 /** Medidas fixas do Figma (61:598): foto-hero, quanto o painel sobe, altura do botão e gap do painel. */
@@ -47,7 +48,19 @@ function ProfessionalContent({ unit }: { unit: Unit }) {
         <View style={styles.hero} />
         <View style={styles.panel}>
           {details.query.isPending && (
-            <ActivityIndicator accessibilityLabel="Carregando profissional" />
+            <View
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityLabel="Carregando profissional"
+              style={styles.loading}
+            >
+              <Skeleton height={110} round={radius.lg} />
+              <Skeleton height={26} width="65%" />
+              <Skeleton height={14} width="80%" />
+              <Skeleton height={44} round={radius.full} />
+              <ServiceRowSkeleton />
+              <ServiceRowSkeleton />
+            </View>
           )}
 
           {details.query.isError && (
@@ -113,6 +126,7 @@ function ProfessionalContent({ unit }: { unit: Unit }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.default },
+  loading: { gap: spacing.lg },
   secondary: { color: color.text.secondary },
   hero: { height: HERO_HEIGHT, backgroundColor: color.bg.muted },
   panel: {

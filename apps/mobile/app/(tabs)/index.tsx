@@ -1,13 +1,6 @@
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProfessionalCard, ServiceTile } from '../../src/components/cards';
 import { CategoryFilter } from '../../src/components/category-filter';
@@ -19,7 +12,7 @@ import {
   SearchInput,
   Section,
 } from '../../src/components/ui';
-import { Greeting, Hero } from '../../src/features/home';
+import { CatalogSkeleton, Greeting, Hero } from '../../src/features/home';
 import { useCatalogQuery } from '../../src/hooks';
 import { useOnboardingSeen } from '../../src/lib/onboarding';
 import { fromPrice, priceOn } from '../../src/lib/promotions';
@@ -33,12 +26,37 @@ export default function Home() {
   const seen = useOnboardingSeen();
 
   // Espera saber se há sessão: o Onboarding é só para quem não entrou e ainda não o viu.
-  if (seen === null || (!seen && status === 'loading'))
-    return <ActivityIndicator style={styles.loading} accessibilityLabel="Carregando" />;
+  if (seen === null || (!seen && status === 'loading')) return <HomeSkeleton />;
 
   if (!seen && status === 'anonymous') return <Redirect href="/onboarding" />;
 
-  return <UnitGate>{(unit) => <HomeContent unit={unit} />}</UnitGate>;
+  return <UnitGate fallback={<HomeSkeleton />}>{(unit) => <HomeContent unit={unit} />}</UnitGate>;
+}
+
+/** Esqueleto da Home inteira: cobre os portões (sessão/onboarding e unidades) antes do catálogo. */
+function HomeSkeleton() {
+  const insets = useSafeAreaInsets();
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + BOTTOM_NAV_SPACE },
+        ]}
+      >
+        <Greeting />
+
+        <View pointerEvents="none">
+          <SearchInput placeholder="Buscar serviço ou profissional" editable={false} />
+        </View>
+
+        <Hero />
+
+        <CatalogSkeleton />
+      </ScrollView>
+    </View>
+  );
 }
 
 function HomeContent({ unit }: { unit: Unit }) {
@@ -115,7 +133,7 @@ function HomeContent({ unit }: { unit: Unit }) {
 
         <Hero />
 
-        {query.isPending && <ActivityIndicator accessibilityLabel="Carregando catálogo" />}
+        {query.isPending && <CatalogSkeleton />}
 
         {query.isError && (
           <View style={styles.notice}>
@@ -199,7 +217,6 @@ function HomeContent({ unit }: { unit: Unit }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg.default },
-  loading: { flex: 1, backgroundColor: color.bg.default },
   content: { gap: spacing.lg + spacing.xs, paddingHorizontal: layout.screenMargin },
   notice: { gap: spacing.sm },
 });

@@ -2,10 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { Redirect } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
+import { WifiOff } from 'lucide-react-native';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { Button, Message } from './components/ui';
+import { StateView } from './components/state-view';
+import { Button } from './components/ui';
 import { publicRequest } from './services/catalog';
-import { spacing } from './theme';
+import { color, spacing } from './theme';
 
 /** `GET /catalog/units`: unidades ativas da rede. */
 export type Unit = { id: number; name: string; address: string; phone: string; timezone: string };
@@ -72,20 +74,28 @@ export const unitPath = (path: string, unitId: number) =>
  * Exibe o conteúdo só com unidade escolhida; sem escolha, leva à lista de unidades. Cobre também
  * telas abertas diretamente por link.
  */
-export function UnitGate({ children }: { children: (unit: Unit) => ReactNode }) {
+export function UnitGate({
+  children,
+  fallback,
+}: {
+  children: (unit: Unit) => ReactNode;
+  /** Esqueleto da tela durante o carregamento das unidades; sem ele, um spinner centralizado. */
+  fallback?: ReactNode;
+}) {
   const { unit, query, restoring } = useUnits();
 
   if (query.isPending || restoring)
     return (
-      <View style={styles.center}>
-        <ActivityIndicator accessibilityLabel="Carregando unidades" />
-      </View>
+      fallback ?? (
+        <View style={styles.center}>
+          <ActivityIndicator accessibilityLabel="Carregando unidades" />
+        </View>
+      )
     );
 
   if (query.isError)
     return (
-      <View style={styles.center}>
-        <Message text={query.error.message} />
+      <StateView icon={WifiOff} title="Não foi possível carregar" message={query.error.message}>
         <Button
           title="Tentar novamente"
           variant="outline"
@@ -93,7 +103,7 @@ export function UnitGate({ children }: { children: (unit: Unit) => ReactNode }) 
           disabled={query.isFetching}
           onPress={() => void query.refetch()}
         />
-      </View>
+      </StateView>
     );
 
   if (!unit) return <Redirect href="/units" />;
@@ -102,5 +112,11 @@ export function UnitGate({ children }: { children: (unit: Unit) => ReactNode }) 
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, justifyContent: 'center', gap: spacing.sm, padding: spacing.xl },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.xl,
+    backgroundColor: color.bg.default,
+  },
 });

@@ -1,9 +1,11 @@
 import { router, useFocusEffect } from 'expo-router';
+import { LogOut, WifiOff } from 'lucide-react-native';
 import { useCallback, useRef } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BOTTOM_NAV_SPACE, Button, Loading, Message, Screen } from '../../src/components/ui';
-import { ProfileMenu } from '../../src/features/profile';
+import { StateView } from '../../src/components/state-view';
+import { BOTTOM_NAV_SPACE, Button, Message, Screen } from '../../src/components/ui';
+import { ProfileMenu, ProfileMenuSkeleton } from '../../src/features/profile';
 import { useTask } from '../../src/hooks';
 import { useSession } from '../../src/session';
 import { color, layout, spacing, typography } from '../../src/theme';
@@ -27,15 +29,43 @@ export default function Profile() {
     }, [status]),
   );
 
-  if (status === 'loading') return <Loading />;
+  if (status === 'loading')
+    return (
+      <View style={styles.screen}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.content,
+            { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + BOTTOM_NAV_SPACE },
+          ]}
+        >
+          <Text accessibilityRole="header" style={[typography.displaySm, styles.primary]}>
+            Meu perfil
+          </Text>
+          <ProfileMenuSkeleton />
+        </ScrollView>
+      </View>
+    );
 
   if (status === 'error')
     return (
-      <Screen title="Verificar sessão">
-        <Message text={message} />
-        <Button title="Tentar novamente" onPress={() => void client.restore()} />
-        <Button title="Sair" onPress={() => void task.run(() => client.logout())} />
-      </Screen>
+      <View style={styles.screen}>
+        <StateView icon={WifiOff} title="Não foi possível carregar" message={message}>
+          <Button
+            title="Tentar novamente"
+            variant="outline"
+            size="md"
+            onPress={() => void client.restore()}
+          />
+          <Button
+            title="Sair"
+            variant="destructive"
+            size="md"
+            icon={LogOut}
+            disabled={task.busy}
+            onPress={() => void task.run(() => client.logout())}
+          />
+        </StateView>
+      </View>
     );
 
   if (!user)

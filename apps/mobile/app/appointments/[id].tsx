@@ -1,9 +1,9 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Calendar, ChevronLeft } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, goBack, Message } from '../../src/components/ui';
+import { Button, goBack, Message, Skeleton } from '../../src/components/ui';
 import {
   AppointmentDetailView,
   CancelSheet,
@@ -163,7 +163,18 @@ export default function AppointmentDetails() {
           />
         )}
 
-        {loading && <ActivityIndicator accessibilityLabel="Carregando agendamento" />}
+        {loading && (
+          <View
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel="Carregando agendamento"
+            style={styles.loading}
+          >
+            <Skeleton height={180} round={radius.lg} />
+            <Skeleton height={16} width="80%" />
+            <Skeleton height={16} width="60%" />
+          </View>
+        )}
 
         {status === 'error' && (
           <View style={styles.notice}>
@@ -238,6 +249,7 @@ const styles = StyleSheet.create({
   primary: { color: color.text.primary },
   secondary: { color: color.text.secondary },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  loading: { gap: spacing.lg },
   notice: { gap: spacing.sm },
   footer: {
     gap: spacing.sm,

@@ -1,16 +1,15 @@
 import { router, useFocusEffect } from 'expo-router';
-import { CalendarPlus } from 'lucide-react-native';
+import { CalendarPlus, WifiOff } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppointmentCard, NextAppointmentCard } from '../../src/components/cards';
+import {
+  AppointmentCard,
+  AppointmentCardSkeleton,
+  NextAppointmentCard,
+  NextAppointmentCardSkeleton,
+} from '../../src/components/cards';
+import { StateView } from '../../src/components/state-view';
 import { BOTTOM_NAV_SPACE, Button, Message, Segmented } from '../../src/components/ui';
 import {
   type Appointment,
@@ -171,15 +170,14 @@ export default function Appointments() {
         )}
 
         {status === 'error' && (
-          <View style={styles.notice}>
-            <Message text={sessionMessage} />
+          <StateView icon={WifiOff} title="Não foi possível carregar" message={sessionMessage}>
             <Button
               title="Verificar sessão novamente"
               variant="outline"
               size="md"
               onPress={() => void client.restore()}
             />
-          </View>
+          </StateView>
         )}
 
         {authenticated && (pending || pendingChange) && (
@@ -210,8 +208,17 @@ export default function Appointments() {
 
         {authenticated && <Segmented options={scopes} value={scope} onChange={setScope} />}
 
-        {authenticated && loading && !loaded && (
-          <ActivityIndicator accessibilityLabel="Carregando reservas" />
+        {(status === 'loading' || (authenticated && loading && !loaded)) && (
+          <View
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel="Carregando reservas"
+            style={styles.loadingList}
+          >
+            <NextAppointmentCardSkeleton />
+            <AppointmentCardSkeleton />
+            <AppointmentCardSkeleton />
+          </View>
         )}
 
         {authenticated && !loaded && !loading && (
@@ -305,6 +312,7 @@ const styles = StyleSheet.create({
   secondary: { color: color.text.secondary },
   muted: { color: color.text.muted },
   notice: { gap: spacing.md },
+  loadingList: { gap: spacing.lg + spacing.xs },
   empty: {
     flex: 1,
     justifyContent: 'center',
